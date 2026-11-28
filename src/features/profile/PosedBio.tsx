@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BUNDLED_POSES, figurePoses, CLASSIC_FIGURE } from "@/features/marketplace/model";
+import {
+  BUNDLED_POSES,
+  figurePoses,
+  CLASSIC_FIGURE,
+  type FigureArt,
+} from "@/features/marketplace/model";
 import { useDripShelf } from "@/hooks/useMarketplace";
 import { cn } from "@/utils/cn";
 
@@ -27,24 +32,63 @@ import { cn } from "@/utils/cn";
  * there is only ever one figure on the page — the app had two stacked once and
  * the owner reported the double image on 2026-10-03.
  */
+const THEME_FIGURES = new Set([
+  "pink",
+  "catgirl",
+  "kitsune",
+  "shojo",
+  "idol",
+  "mecha",
+  "ronin",
+  "shinobi",
+  "toon",
+  "bubblegum",
+  "dino",
+  "windup",
+  "cutlass",
+  "astro",
+  "teddy",
+  "animeblue",
+  "alone",
+]);
+
 export function usePosedFigure(
   character?: string | null,
   show?: boolean | null,
+  theme?: string | null,
+  source?: string | null,
 ) {
   const shelf = useDripShelf();
+  const themeKey = (theme ?? "").trim().toLowerCase();
 
-  const figure = useMemo(() => {
-    const key = (character ?? "").trim() || (shelf.data?.worn ?? "").trim();
-    if (!key || key === CLASSIC_FIGURE) return null;
-    return shelf.data?.characters?.find((row) => row.key === key) ?? null;
+  const chosen = useMemo<FigureArt | null>(() => {
+    const key = (character ?? shelf.data?.worn ?? "").trim();
+    if (!key) return null;
+    if (key === CLASSIC_FIGURE) return BUNDLED_POSES;
+    const row = shelf.data?.characters?.find((entry) => entry.key === key);
+    return row ? figurePoses(row) : null;
   }, [character, shelf.data]);
 
+  const themed = useMemo<FigureArt | null>(() => {
+    if (!THEME_FIGURES.has(themeKey)) return null;
+    return {
+      wait: `/themes/${themeKey}/wait.png`,
+      typing: `/themes/${themeKey}/typing.png`,
+      bio: `/themes/${themeKey}/wait.png`,
+    };
+  }, [themeKey]);
+
   /**
-   * The three pictures, with the same fallback the shop's tiles use: a figure
-   * with no `bio` pose has nothing to say standing beside a profile, and the
-   * app's chain is applied rather than a second one invented here.
+   * The app's chain, answer for answer: the figure a theme brings and the one
+   * the account chose, ordered by *their* `figure_source` — `theme` leads by
+   * default, `chosen` is the other answer — and the bundled figure when the two
+   * have neither. Null on my own page reads this shelf's live value.
    */
-  const art = figure ? figurePoses(figure) : BUNDLED_POSES;
+  const art = useMemo<FigureArt>(() => {
+    const by = source ?? shelf.data?.figure_source ?? "theme";
+    const picked = by === "chosen" ? chosen ?? themed : themed ?? chosen;
+    return picked ?? BUNDLED_POSES;
+  }, [source, shelf.data, chosen, themed]);
 
   /**
    * Null means "read the shelf". A session that has not answered yet reads as
@@ -60,6 +104,8 @@ export function PosedBio({
   text,
   character,
   show,
+  theme,
+  source,
   className,
 }: {
   /** What the figure is saying. */
@@ -77,9 +123,13 @@ export function PosedBio({
    * choice and not mine.
    */
   show?: boolean | null;
+  /** The theme the page belongs to, for the figure a theme brings. */
+  theme?: string | null;
+  /** Their answer about which of the two figures is drawn. */
+  source?: string | null;
   className?: string;
 }) {
-  const { art, shows } = usePosedFigure(character, show);
+  const { art, shows } = usePosedFigure(character, show, theme, source);
 
   const letters = useMemo(() => Array.from(text), [text]);
   const [written, setWritten] = useState(0);
@@ -145,13 +195,17 @@ export function PosedBio({
 export function PosedFigure({
   character,
   show,
+  theme,
+  source,
   className,
 }: {
   character?: string | null;
   show?: boolean | null;
+  theme?: string | null;
+  source?: string | null;
   className?: string;
 }) {
-  const { art, shows } = usePosedFigure(character, show);
+  const { art, shows } = usePosedFigure(character, show, theme, source);
   if (!shows) return null;
 
   return (

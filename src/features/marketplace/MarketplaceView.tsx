@@ -23,12 +23,13 @@ import { useState } from "react";
 import { cn } from "@/utils/cn";
 import { DripView } from "./DripView";
 import { LogoShopView } from "./LogoShopView";
+import { RewardsView } from "./RewardsView";
 import { SparkPurse } from "./parts";
 import { useMarketWallet } from "@/hooks/useMarketplace";
 import { ThemeShopView } from "./ThemeShopView";
 
-/** Which of the three aisles the page opens on. See `ShopTab`. */
-export type MarketTab = "drip" | "themes" | "logos";
+/** Which of the four aisles the page opens on. See `ShopTab`. */
+export type MarketTab = "drip" | "themes" | "logos" | "rewards";
 
 /**
  * The strip, in the app's order.
@@ -42,6 +43,7 @@ export const MARKET_TABS: ReadonlyArray<{ key: MarketTab; label: string }> = [
   { key: "drip", label: "Drip" },
   { key: "themes", label: "Themes" },
   { key: "logos", label: "Logos" },
+  { key: "rewards", label: "Rewards" },
 ];
 
 /** The purse, for the header above the strip. One reading, one number. */
@@ -104,6 +106,7 @@ export function MarketplaceView({ initialTab = "drip" }: { initialTab?: MarketTa
         {tab === "drip" ? <DripView /> : null}
         {tab === "themes" ? <ThemeShopView /> : null}
         {tab === "logos" ? <LogoShopView /> : null}
+        {tab === "rewards" ? <RewardsView /> : null}
       </div>
     </div>
   );

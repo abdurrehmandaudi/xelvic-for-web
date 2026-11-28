@@ -72,6 +72,12 @@ export interface UserCard {
   last_seen?: string | null;
   theme?: string | null;
   /**
+   * Which figure wins when this account's theme brings one and it has also
+   * chosen one on the Drip shelf — `theme` or `chosen`. Read on a profile so the
+   * figure standing beside their bio is the one they answered for.
+   */
+  figure_source?: string | null;
+  /**
    * The figure this account wears, as a Drip key — `""` when none is chosen.
    *
    * `MeSerializer.character`, `ProfileSerializer.character` and

@@ -1,7 +1,13 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Info, Quote, Users, type LucideIcon } from "lucide-react";
+import {
+  ChevronRight,
+  Info,
+  Quote,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { AuthedImage } from "@/components/media/Media";
 import { Modal } from "@/components/overlays/Modal";
@@ -42,7 +48,8 @@ export const PROFILE_SECTION = "mt-4 sm:mt-5";
 export const PROFILE_HEAD =
   "lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:gap-6";
 
-export const PROFILE_FACE = "relative z-10 -mt-[80px] w-fit border-[2px] border-card bg-card rounded-full shadow-[0_10px_18px_-22px_color-mix(in_srgb,var(--ink)_82%,transparent)]";
+export const PROFILE_FACE =
+  "relative z-10 -mt-[80px] w-fit border-[2px] border-card bg-card rounded-full shadow-[0_10px_18px_-22px_color-mix(in_srgb,var(--ink)_82%,transparent)]";
 
 export const PROFILE_HEAD_TEXT = "mt-3.5 min-w-0 max-w-[760px] lg:mt-2";
 
@@ -177,7 +184,9 @@ export function ProfileCard({
     <section className={cn(PROFILE_CARD, "overflow-hidden", className)}>
       {title ? (
         <header className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
-          <h2 className="min-w-0 truncate text-[15px] font-semibold">{title}</h2>
+          <h2 className="min-w-0 truncate text-[15px] font-semibold">
+            {title}
+          </h2>
           {action}
         </header>
       ) : null}
@@ -212,11 +221,7 @@ export function ProfileStats({
 
   return (
     <div
-      className={cn(
-        "grid",
-        STAT_COLUMNS[Math.min(items.length, 4)],
-        className,
-      )}
+      className={cn("grid", STAT_COLUMNS[Math.min(items.length, 4)], className)}
     >
       {items.map(({ key, label, value, faded, onTap }) => {
         const body = (
@@ -325,7 +330,9 @@ export function ProfileAbout({
               <Quote className="size-[17px] text-accent" aria-hidden />
             </div>
 
-            <h2 className="text-[16px] font-bold tracking-tight">{t("About")}</h2>
+            <h2 className="text-[16px] font-bold tracking-tight">
+              {t("About")}
+            </h2>
           </div>
 
           <div className="mt-5">
@@ -501,7 +508,8 @@ export function Floating({
 
   const style = asking
     ? ({
-        animation: "xelvic-ask-breath 2s ease-in-out infinite, xelvic-ask-ring 6s ease-in-out infinite",
+        animation:
+          "xelvic-ask-breath 2s ease-in-out infinite, xelvic-ask-ring 6s ease-in-out infinite",
         "--ask-a": a,
         "--ask-b": b,
         "--ask-c": c,
@@ -563,7 +571,9 @@ export function SheetRow({
       <span className="text-dim">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-[14px] font-medium">{label}</span>
-        {line ? <span className="mt-0.5 block text-[12px] text-dim">{line}</span> : null}
+        {line ? (
+          <span className="mt-0.5 block text-[12px] text-dim">{line}</span>
+        ) : null}
       </span>
     </button>
   );
@@ -707,7 +717,9 @@ export function FaceDialog({
             fallback={<Avatar name={name} size={240} />}
           />
         </div>
-        <p className="mt-3 max-w-full truncate text-[16px] font-bold text-white">{name}</p>
+        <p className="mt-3 max-w-full truncate text-[16px] font-bold text-white">
+          {name}
+        </p>
       </div>
     </div>,
     document.body,
@@ -745,10 +757,7 @@ export function MutualStrip({
     <button
       type="button"
       onClick={onOpen}
-      className={cn(
-        "group flex w-full items-center gap-4 py-4",
-        className,
-      )}
+      className={cn("group flex w-full items-center gap-4 py-4", className)}
     >
       <span aria-hidden className="h-px flex-1 bg-line" />
 
@@ -839,7 +848,9 @@ export function MutualsModal({
             <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-dim">
               <Users className="size-5" aria-hidden />
             </span>
-            <p className="mt-3 text-[13px] font-semibold">{t("No friends in common")}</p>
+            <p className="mt-3 text-[13px] font-semibold">
+              {t("No friends in common")}
+            </p>
             <p className="mt-1 text-[12px] text-dim">
               {personName
                 ? t(`Nobody you and ${personName} both keep yet.`)
@@ -860,9 +871,14 @@ export function MutualsModal({
                   <span className="block truncate text-[14px] font-medium">
                     {person.name || person.username}
                   </span>
-                  <span className="block truncate text-[12px] text-dim">@{person.username}</span>
+                  <span className="block truncate text-[12px] text-dim">
+                    @{person.username}
+                  </span>
                 </span>
-                <ChevronRight className="size-[18px] shrink-0 text-dim" aria-hidden />
+                <ChevronRight
+                  className="size-[18px] shrink-0 text-dim"
+                  aria-hidden
+                />
               </button>
             ))}
           </div>

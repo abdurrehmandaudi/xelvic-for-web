@@ -20,6 +20,7 @@ export { circlesService } from "./circles.service";
 export { collabsService } from "./collabs.service";
 export { dealsService } from "./deals.service";
 export { dropsService } from "./drops.service";
+export { linksService } from "./links.service";
 export { marketplaceService } from "./marketplace.service";
 export { mediaService } from "./media.service";
 export { momentsService } from "./moments.service";

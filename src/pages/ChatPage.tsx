@@ -109,6 +109,9 @@ import {
   type SharablePlace,
 } from "@/features/convo/LocationSheet";
 import { MapPreview } from "@/features/convo/MapPreview";
+import { LinkCard, LinkDraft, LinkText } from "@/features/convo/LinkCard";
+import { isHome } from "@/features/convo/PreviewBody";
+import { externalLinkIn } from "@/features/convo/link";
 import { StickerSheet } from "@/features/convo/StickerSheet";
 import { TypingPeek, PEEK_CLEAR } from "@/features/convo/TypingPeek";
 import { VoiceBubble } from "@/features/convo/VoiceBubble";
@@ -161,6 +164,11 @@ import {
 import { apiPathFrom, apiUrl } from "@/config/urls";
 import { e2ee } from "@/crypto/e2ee";
 import { chatService } from "@/services/chat.service";
+import {
+  isThinPreview,
+  previewOf,
+  type LinkPreview,
+} from "@/services/links.service";
 import { cachedThread } from "@/store/seed";
 import { dropsService } from "@/services/drops.service";
 import { momentsService } from "@/services/moments.service";
@@ -3457,6 +3465,17 @@ function MessageBubble({
       ? (frame.find((row) => row.reply_to)?.reply_to ?? null)
       : null);
   const emojiCount = caption ? onlyEmojiCount(caption) : 0;
+  const storedPreview = previewOf(message.payload?.link_preview);
+  const storedLinkPreview = isThinPreview(storedPreview) ? null : storedPreview;
+  const link =
+    deleted || hasCard
+      ? null
+      : externalLinkIn(caption) ??
+        (message.kind === "text" ? storedLinkPreview?.url ?? null : null);
+  const storedPreviewIsFallback =
+    message.payload?.link_preview_status === "fallback" ||
+    (storedPreview !== null && storedLinkPreview === null);
+  const showsLinkCard = Boolean(link);
   const picture =
     !deleted &&
     !reply &&
@@ -3843,6 +3862,17 @@ function MessageBubble({
                         onReply={onReply}
                       />
                     ) : null}
+                    {showsLinkCard && link ? (
+                      <LinkCard
+                        url={link}
+                        preview={
+                          storedPreviewIsFallback
+                            ? undefined
+                            : storedLinkPreview ?? undefined
+                        }
+                        className="mb-1"
+                      />
+                    ) : null}
                     {caption &&
                     !hasCard &&
                     // A place's name is already on its own card; drawn again as a
@@ -3869,11 +3899,15 @@ function MessageBubble({
                         <p
                           className={cn(
                             "whitespace-pre-wrap break-words",
+                            showsLinkCard &&
+                              (link && isHome(link)
+                                ? "max-w-[360px]"
+                                : "max-w-[320px]"),
                             mediaCaption &&
                               "border-t border-[color-mix(in_srgb,var(--line)_70%,transparent)] pt-1.5",
                           )}
                         >
-                          <EmojiText text={caption} burst={burst} />
+                          <LinkText text={caption} burst={burst} />
                         </p>
                       )
                     ) : null}
@@ -5621,6 +5655,24 @@ export function ChatPage() {
   const cache = useMessageCache(threadId);
   const [text, setText] = useState("");
   const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [linkDropped, setLinkDropped] = useState<string | null>(null);
+  const draftLink = useMemo(() => externalLinkIn(text), [text]);
+  const [draftLinkPreview, setDraftLinkPreview] =
+    useState<LinkPreview | null>(null);
+  const [draftLinkPreviewStatus, setDraftLinkPreviewStatus] = useState<
+    "ready" | "fallback" | null
+  >(null);
+  useEffect(() => {
+    setDraftLinkPreview(null);
+    setDraftLinkPreviewStatus(null);
+  }, [draftLink]);
+  const captureLinkPreview = useCallback(
+    (preview: LinkPreview | null, status: "ready" | "fallback") => {
+      setDraftLinkPreview(preview);
+      setDraftLinkPreviewStatus(status);
+    },
+    [],
+  );
   /** What the picker handed over, waiting above the box for Send. */
   const [attachments, setAttachments] = useState<PendingFile[]>([]);
   const [fileDrag, setFileDrag] = useState(false);
@@ -6247,6 +6299,9 @@ export function ChatPage() {
     writeDraft(threadId, "");
     setReplyTo(null);
     setEmojiOpen(false);
+    setLinkDropped(null);
+    setDraftLinkPreview(null);
+    setDraftLinkPreviewStatus(null);
   }
 
   /**
@@ -6265,7 +6320,18 @@ export function ChatPage() {
     if (!body && !files.length) return;
     clearComposer();
     if (!files.length) {
-      await sendMessage({ body, replyTo: answering });
+      const linkPreview =
+        draftLink && draftLink !== linkDropped ? draftLinkPreview : null;
+      await sendMessage({
+        body,
+        payload: linkPreview && draftLinkPreviewStatus === "ready"
+          ? {
+              link_preview: linkPreview,
+              link_preview_status: draftLinkPreviewStatus,
+            }
+          : undefined,
+        replyTo: answering,
+      });
       return;
     }
     // Handed over as they are: each row owns its own preview from here, and
@@ -7435,6 +7501,17 @@ export function ChatPage() {
                     </div>
                   ))}
                 </div>
+              ) : null}
+              {draftLink && draftLink !== linkDropped ? (
+                <LinkDraft
+                  url={draftLink}
+                  onDrop={() => {
+                    setLinkDropped(draftLink);
+                    setDraftLinkPreview(null);
+                  }}
+                  onPreview={captureLinkPreview}
+                  className="mb-1.5"
+                />
               ) : null}
               {emojiOpen ? (
                 <Suspense

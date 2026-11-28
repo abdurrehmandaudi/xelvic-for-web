@@ -59,7 +59,6 @@ import {
   Floating,
   MutualsModal,
   MutualStrip,
-  PROFILE_CARD,
   PROFILE_FACE,
   PROFILE_GUTTER,
   PROFILE_HEAD,
@@ -71,7 +70,6 @@ import {
   ProfileStats,
   QUIET_PILL,
   SOLID_PILL,
-  SheetRow,
   TILE_CONTROL,
   ProfileAbout,
   askPulse,
@@ -94,6 +92,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useLooking } from "@/hooks/useLooking";
 import { usePreferences } from "@/hooks/usePreferences";
 import { useWideScreen } from "@/hooks/useWideScreen";
+import { Backdrop } from "@/components/layout/Backdrop";
 import { useTheme } from "@/hooks/useTheme";
 import { useToast } from "@/hooks/useToast";
 import { cn } from "@/utils/cn";
@@ -172,7 +171,7 @@ function ProfilePanel({
 export function PersonProfile() {
   const { username = "" } = useParams();
   const { user } = useAuth();
-  const { design, palette } = useTheme();
+  const { design, palette, profileBackdrop } = useTheme();
   useNames();
   const wide = useWideScreen("(min-width: 1024px)");
   const { t } = usePreferences();
@@ -595,6 +594,7 @@ export function PersonProfile() {
   const mutualCount = Number(profile.mutuals_count ?? 0);
   const mutualShown = !isMe && mutualCount > 0;
   const showsFigure = profile.show_character !== false;
+  const backdrop = profileBackdrop;
   const keepDoor =
     isPublic && !isMe && ((canKeep && !following) || (justKept && following));
   const first = firstName(name);
@@ -752,11 +752,14 @@ export function PersonProfile() {
   return (
     <div
       className={cn(
-        "relative isolate min-h-dvh bg-card pb-24 transition-[padding] duration-300 ease-out motion-reduce:transition-none sm:pb-[calc(26px+env(safe-area-inset-bottom,0px))]",
+        "relative isolate min-h-dvh pb-24 transition-[padding] duration-300 ease-out motion-reduce:transition-none sm:pb-[calc(26px+env(safe-area-inset-bottom,0px))]",
+        backdrop ? "bg-transparent" : "bg-card",
         convo && panelOpen && "md:pr-[350px]",
       )}
     >
-      <article className="overflow-hidden bg-card">
+      <Backdrop backdrop={backdrop} />
+
+      <article className={cn("overflow-hidden", backdrop ? "bg-transparent" : "bg-card")}>
         <ProfileCover url={profile.cover} art={design.coverArt}>
           <button
             type="button"
@@ -953,11 +956,13 @@ export function PersonProfile() {
           </div>
 
           {showsFigure ? (
-            <aside className="relative order-first flex min-h-[220px] items-center justify-center overflow-hidden border-b border-line px-6 py-8 lg:order-none lg:min-h-0 lg:border-b-0 lg:border-l">
+            <aside className="relative order-first flex min-h-[220px] lg:min-h-0 items-center justify-center overflow-hidden px-6 py-8 lg:order-none">
               <span className="pointer-events-none absolute bottom-8 h-4 w-2/5 rounded-full bg-[color-mix(in_srgb,var(--ink)_12%,transparent)] blur-lg" />
               <PosedFigure
                 character={profile.character ?? null}
                 show={profile.show_character ?? null}
+                theme={profile.theme ?? null}
+                source={profile.figure_source ?? null}
                 className="relative w-full max-w-[190px] drop-shadow-[0_8px_12px_color-mix(in_srgb,var(--ink)_18%,transparent)]"
               />
             </aside>
@@ -974,26 +979,28 @@ export function PersonProfile() {
           </div>
         ) : null}
 
-        <div className="mt-4 space-y-4 lg:mt-5 lg:space-y-5">
-          <MemoriesShelf
-            username={handle}
-            mine={false}
-            author={profile ?? null}
-            variant="showcase"
-            className={cn(PROFILE_CARD, "overflow-hidden p-4 sm:p-5")}
-          />
+        <div className={PROFILE_SECTION}>
+          <section className="overflow-hidden">
+            <MemoriesShelf
+              username={handle}
+              mine={false}
+              author={profile ?? null}
+              variant="showcase"
+              className="p-4 sm:p-5"
+            />
 
-          {canView ? (
-            <div className={cn(PROFILE_CARD, "overflow-hidden p-4 sm:p-5")}>
-              <PinnedStrip username={handle} className="pb-3" />
-              <ProfileShelf
-                username={handle}
-                mine={false}
-                hasShowcase={Boolean(profile.is_company)}
-                variant="showcase"
-              />
-            </div>
-          ) : null}
+            {canView ? (
+              <div className="border-t border-line p-4 sm:p-5">
+                <PinnedStrip username={handle} className="pb-3" />
+                <ProfileShelf
+                  username={handle}
+                  mine={false}
+                  hasShowcase={Boolean(profile.is_company)}
+                  variant="showcase"
+                />
+              </div>
+            ) : null}
+          </section>
         </div>
       </div>
 
@@ -1016,11 +1023,10 @@ export function PersonProfile() {
                   right: menuPos.right,
                   maxHeight: menuPos.maxHeight,
                 }}
-                className="absolute w-[min(19rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-[14px] border border-line bg-card p-1.5 shadow-[0_18px_50px_-18px_color-mix(in_srgb,var(--ink)_40%,transparent)]"
+                className="absolute w-[min(14rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain rounded-xl border border-line bg-card p-1 shadow-[0_14px_30px_-20px_color-mix(in_srgb,var(--ink)_45%,transparent)] animate-fade-up"
               >
-                <div className="py-1.5">
                   {!isMe ? (
-                    <SheetRow
+                    <ProfileMenuRow
                       icon={<BadgePlus className="size-[18px]" />}
                       label={mine ? t("Change the name") : t("Rename")}
                       line={t("A name only you see")}
@@ -1030,7 +1036,7 @@ export function PersonProfile() {
                       }}
                     />
                   ) : null}
-                  <SheetRow
+                  <ProfileMenuRow
                     icon={<VolumeX className="size-[18px]" />}
                     label={
                       muted ? t("Unmute their posts") : t("Mute their posts")
@@ -1038,9 +1044,10 @@ export function PersonProfile() {
                     onClick={() => void mutePosts()}
                   />
                   {!isMe ? (
-                    <SheetRow
+                    <ProfileMenuRow
                       icon={<Flag className="size-[18px]" />}
                       label={t("Report")}
+                      danger
                       onClick={() => {
                         setMenu(false);
                         setReportOpen(true);
@@ -1049,8 +1056,8 @@ export function PersonProfile() {
                   ) : null}
                   {convo ? (
                     <>
-                      <div className="my-1.5 border-t border-line" />
-                      <SheetRow
+                      <div className="mx-2.5 my-1.5 border-t border-line/70" />
+                      <ProfileMenuRow
                         icon={<Zap className="size-[18px]" />}
                         label={t("Spark")}
                         line={t("The run the two of you are on.")}
@@ -1060,10 +1067,9 @@ export function PersonProfile() {
                           setSparkOpen(true);
                         }}
                       />
-                      <SheetRow
+                      <ProfileMenuRow
                         icon={<Settings2 className="size-[18px]" />}
                         label={t("Convo settings")}
-                        line={t("Wallpaper, theme, disappearing and the rest.")}
                         onClick={() => {
                           setMenu(false);
                           setSparkOpen(false);
@@ -1072,7 +1078,6 @@ export function PersonProfile() {
                       />
                     </>
                   ) : null}
-                </div>
               </div>
             </div>,
             document.body,
@@ -1274,6 +1279,69 @@ export function PersonProfile() {
         user={profile}
       />
     </div>
+  );
+}
+
+/**
+ * One row of the profile menu: a tinted mark, a word, and — when it has one —
+ * the line that says what the tap does.
+ *
+ * Its own row rather than the shared `SheetRow`, because this menu hangs off a
+ * cover control and is read at a glance: the mark gets a soft tile, the whole
+ * row is the hit target, and a destructive row says so in the one colour the
+ * app reserves for it.
+ */
+function ProfileMenuRow({
+  icon,
+  label,
+  line,
+  danger,
+  onClick,
+}: {
+  icon: ReactNode;
+  label: string;
+  line?: string;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onClick}
+      className={cn(
+        "group flex w-full items-center gap-3 rounded-lg p-1 text-left transition-colors duration-150",
+        danger
+          ? "hover:bg-[color-mix(in_srgb,var(--bad)_10%,transparent)]"
+          : "hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]",
+      )}
+    >
+      <span
+        className={cn(
+          "flex size-9 shrink-0 items-center justify-center rounded-lg transition-colors duration-150",
+          danger
+            ? "bg-[color-mix(in_srgb,var(--bad)_12%,transparent)] text-[var(--bad)]"
+            : "bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-dim group-hover:bg-[color-mix(in_srgb,var(--accent)_11%,transparent)] group-hover:text-accent",
+        )}
+      >
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span
+          className={cn(
+            "block truncate text-[13.5px] font-semibold tracking-[-0.01em]",
+            danger ? "text-[var(--bad)]" : "text-ink",
+          )}
+        >
+          {label}
+        </span>
+        {line ? (
+          <span className="block text-[11.5px] leading-[1.35] text-dim">
+            {line}
+          </span>
+        ) : null}
+      </span>
+    </button>
   );
 }
 

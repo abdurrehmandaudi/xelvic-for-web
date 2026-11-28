@@ -168,7 +168,11 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
   }, [panel]);
 
   const me = user as Me | null;
-  const figure = usePosedFigure(me?.character ?? null, null);
+  const figure = usePosedFigure(
+    me?.character ?? null,
+    null,
+    me?.theme ?? design.key,
+  );
   const wide = useWideScreen("(min-width: 1024px)");
 
   /**
@@ -316,7 +320,8 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
   return (
     <div
       className={cn(
-        "relative isolate min-h-dvh bg-card pb-24 transition-[padding] duration-300 ease-out motion-reduce:transition-none sm:pb-[calc(26px+env(safe-area-inset-bottom,0px))]",
+        "relative isolate min-h-dvh pb-24 transition-[padding] duration-300 ease-out motion-reduce:transition-none sm:pb-[calc(26px+env(safe-area-inset-bottom,0px))]",
+        profileBackdrop ? "bg-transparent" : "bg-card",
         panel && "md:pr-[350px]",
       )}
     >
@@ -325,9 +330,9 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
           the five the shell holds. Drawn first so the card and everything in the
           list sit on it rather than under it — and only on this page, which is
           the half of the pair the app gives one to. */}
-      <Backdrop backdrop={profileBackdrop} position="absolute" />
+      <Backdrop backdrop={profileBackdrop} />
 
-      <article className="overflow-hidden bg-card">
+      <article className={cn("overflow-hidden", profileBackdrop ? "bg-transparent" : "bg-card")}>
         <ProfileCover url={me.cover} art={build.coverArt}>
           <button
             type="button"
@@ -475,6 +480,7 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
               <PosedFigure
                 character={me.character ?? null}
                 show={null}
+                theme={me.theme ?? design.key}
                 className="relative w-full max-w-[190px] drop-shadow-[0_8px_12px_color-mix(in_srgb,var(--ink)_18%,transparent)]"
               />
             </aside>

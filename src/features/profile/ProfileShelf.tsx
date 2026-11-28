@@ -252,8 +252,8 @@ export function PinnedStrip({
   return (
     <div className={className}>
       <div className="flex items-center gap-1.5 pb-2">
-        <Pin className="size-4 text-dim" aria-hidden />
-        <span className="text-[12px] font-medium text-dim">
+        <Pin className="size-4 text-accent" aria-hidden />
+        <span className="text-[12.5px] font-semibold text-ink">
           {t("Pinned")}
         </span>
       </div>
