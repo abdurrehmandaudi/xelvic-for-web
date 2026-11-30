@@ -25,6 +25,8 @@ import {
   MomentsPage,
   MutedPage,
   OwnQrPage,
+  PersonPostsPage,
+  PersonVibesPage,
   PlaylistPage,
   ProfilePage,
   PublicPlaylistPage,
@@ -132,6 +134,20 @@ export default function App() {
         <Route path="live" element={<LazyPage page={LivePage} />} />
         <Route path="live/:id" element={<LazyPage page={RoomPage} />} />
         <Route path="u/:username" element={<LazyPage page={ProfilePage} />} />
+        {/* A tap on a tile in a profile's grid opens the person's own posts as a
+            feed, landing on the one that was touched — the app's
+            `DropFeedScreen`, which a grid tile opens rather than the drop on its
+            own. `tab=audios` is the same feed over their sounds. */}
+        <Route
+          path="u/:username/posts"
+          element={<LazyPage page={PersonPostsPage} />}
+        />
+        {/* A tile in the Vibes tab opens that person's clips as a walk of their
+            own, on the one that was touched — the app's solo `VibesScreen`. */}
+        <Route
+          path="u/:username/vibes"
+          element={<LazyPage page={PersonVibesPage} />}
+        />
         {/* The two lists behind the counts on a profile, and the one place a
             Crew can be edited. The app reaches them by tapping the numbers, so
             the same two names are what the route carries. */}

@@ -23,6 +23,18 @@ export function seedOf(value: number | string | undefined | null) {
   return Number.isFinite(number) ? Math.abs(number) : 0;
 }
 
+export function waveShape(seed: number, bars: number) {
+  let state = (Math.abs(Math.trunc(seed)) || 1) >>> 0;
+  const out: number[] = [];
+  for (let index = 0; index < bars; index += 1) {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    const unit = (state >>> 8) / 0xffffff;
+    const envelope = 0.55 + 0.45 * Math.sin((index / bars) * Math.PI);
+    out.push(Math.round((0.22 + unit * 0.78) * envelope * 100));
+  }
+  return out;
+}
+
 export function coverTone(seed: number) {
   return COVER_TONES[seed % COVER_TONES.length];
 }

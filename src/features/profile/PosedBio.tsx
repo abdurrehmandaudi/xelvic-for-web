@@ -5,7 +5,7 @@ import {
   CLASSIC_FIGURE,
   type FigureArt,
 } from "@/features/marketplace/model";
-import { useDripShelf } from "@/hooks/useMarketplace";
+import { useDripShelf, useCatalogue } from "@/hooks/useMarketplace";
 import { cn } from "@/utils/cn";
 
 /**
@@ -59,6 +59,7 @@ export function usePosedFigure(
   source?: string | null,
 ) {
   const shelf = useDripShelf();
+  const catalogue = useCatalogue();
   const themeKey = (theme ?? "").trim().toLowerCase();
 
   const chosen = useMemo<FigureArt | null>(() => {
@@ -70,23 +71,31 @@ export function usePosedFigure(
   }, [character, shelf.data]);
 
   const themed = useMemo<FigureArt | null>(() => {
+    if (!themeKey) return null;
+    const row = catalogue.data?.themes?.find((entry) => entry.key === themeKey);
+    if (row) {
+      const wait = row.character_wait;
+      const typing = row.character_typing;
+      const bio = row.character_bio;
+      if (wait || typing || bio) {
+        return {
+          wait: wait ?? typing ?? bio,
+          typing: typing ?? wait ?? bio,
+          bio: bio ?? wait ?? typing,
+        };
+      }
+    }
     if (!THEME_FIGURES.has(themeKey)) return null;
     return {
       wait: `/themes/${themeKey}/wait.png`,
       typing: `/themes/${themeKey}/typing.png`,
       bio: `/themes/${themeKey}/wait.png`,
     };
-  }, [themeKey]);
+  }, [themeKey, catalogue.data]);
 
-  /**
-   * The app's chain, answer for answer: the figure a theme brings and the one
-   * the account chose, ordered by *their* `figure_source` — `theme` leads by
-   * default, `chosen` is the other answer — and the bundled figure when the two
-   * have neither. Null on my own page reads this shelf's live value.
-   */
   const art = useMemo<FigureArt>(() => {
-    const by = source ?? shelf.data?.figure_source ?? "theme";
-    const picked = by === "chosen" ? chosen ?? themed : themed ?? chosen;
+    const by = source ?? shelf.data?.figure_source ?? "chosen";
+    const picked = by === "theme" ? themed ?? chosen : chosen ?? themed;
     return picked ?? BUNDLED_POSES;
   }, [source, shelf.data, chosen, themed]);
 

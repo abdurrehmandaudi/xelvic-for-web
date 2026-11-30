@@ -3,13 +3,17 @@ import { Link } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import {
   AudioLines,
-  ChevronRight,
+  BarChart3,
+  Clock3,
+  Heart,
+  ImageIcon,
   LayoutGrid,
-  List,
   ListMusic,
+  MessageCircle,
   Pin,
   Play,
   Store,
+  Type,
 } from "lucide-react";
 import { AuthedImage } from "@/components/media/Media";
 import { apiPathFrom } from "@/config/urls";
@@ -17,6 +21,7 @@ import { dropsService } from "@/services/drops.service";
 import { ShowcaseShelf } from "@/features/showcase/ShowcaseShelf";
 import { errorMessage } from "@/utils/errors";
 import { cn } from "@/utils/cn";
+import { count } from "@/utils/format";
 import { usePreferences } from "@/hooks/usePreferences";
 import type { Drop, Page } from "@/types/api";
 
@@ -109,32 +114,123 @@ function stillOf(drop: Drop): string | null {
  * same door every other list of clips uses; a drop opens on its own page.
  */
 function dropTo(drop: Drop): string {
-  return drop.kind === "vibe"
-    ? `/app/drops?vibe=${encodeURIComponent(drop.id)}`
-    : `/app/drops/${drop.id}`;
+  const handle = String(drop.author?.username ?? "").trim();
+  if (drop.kind === "vibe") {
+    if (handle) {
+      return `/app/u/${encodeURIComponent(handle)}/vibes?at=${encodeURIComponent(String(drop.id))}`;
+    }
+    return `/app/drops?vibe=${encodeURIComponent(drop.id)}`;
+  }
+  if (!handle) return `/app/drops/${drop.id}`;
+  const tab = isSound(drop) ? "audios" : "drops";
+  return `/app/u/${encodeURIComponent(handle)}/posts?tab=${tab}&at=${encodeURIComponent(String(drop.id))}`;
+}
+
+/**
+ * Where a pinned tile goes: the post's own page, not the feed.
+ *
+ * The app's `openPost`, which is what the pinned strip is drawn with — one post
+ * on the page a profile's own tiles open, a Vibe where a Vibe is played. The
+ * strip is one post somebody chose to put on top, so a press opens that post
+ * rather than a walk through the shelf it sits above.
+ */
+function postTo(drop: Drop): string {
+  if (drop.kind === "vibe") return vibeTo(drop);
+  return `/app/drops/${drop.id}`;
+}
+
+/**
+ * Where a tile in the Vibes tab goes: that person's own walk, opened on the
+ * clip that was touched.
+ *
+ * The app's `_openVibe` — `VibesScreen(vibes: _vibes, start: id, solo: true)`. A
+ * walk of the shelf's own, so it plays exactly these clips and opens on the one
+ * pressed; the key is the author's so a plain video on the tab lands here too.
+ */
+function vibeTo(drop: Drop): string {
+  const handle = String(drop.author?.username ?? "").trim();
+  if (handle) {
+    return `/app/u/${encodeURIComponent(handle)}/vibes?at=${encodeURIComponent(String(drop.id))}`;
+  }
+  return `/app/drops?vibe=${encodeURIComponent(String(drop.id))}`;
 }
 
 /**
  * One square in the grid.
  *
- * Ported from `DropSquare`. A tile is a third of the row less the 18-point
- * gutters and the 4-point gaps, drawn at a 10-point corner, with the media-kind
- * mark in its own top corner: a clip gets a play, a sound gets its own mark,
- * and a note is the words it holds rather than a picture it does not have.
+ * The grid is a mosaic: five columns on a wide screen, dense flow, a repeating
+ * set of spans so the wall reads as a wall rather than a table. A tile is the
+ * media under a dark foot, the media-kind mark in its top corner, and the two
+ * counts under the words — the shape the reference's post grid draws.
  */
-export function Square({ drop, showcase = false }: { drop: Drop; showcase?: boolean }) {
+const MOSAIC =
+  "grid grid-flow-dense grid-cols-2 gap-1.5 auto-rows-[140px] md:grid-cols-3 sm:gap-2 sm:auto-rows-[170px] lg:grid-cols-5";
+
+const CELL_SPANS = [
+  "",
+  "",
+  "row-span-2",
+  "",
+  "",
+  "lg:col-span-2",
+  "row-span-2",
+  "",
+  "row-span-2",
+  "",
+  "",
+];
+
+const STAGGERED = ["h-[160px]", "h-[200px]", "h-[240px]", "h-[280px]"];
+
+function cellSpan(index: number): string {
+  return CELL_SPANS[index % CELL_SPANS.length];
+}
+
+function stagger(id: string): string {
+  let hash = 0;
+  for (let i = 0; i < id.length; i += 1) {
+    hash = (hash * 31 + id.charCodeAt(i)) | 0;
+  }
+  return STAGGERED[Math.abs(hash) % STAGGERED.length];
+}
+
+function clockOf(ms?: number | null): string | null {
+  const total = Math.floor(Number(ms ?? 0) / 1000);
+  if (!total) return null;
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
+}
+
+function mediaTitle(drop: Drop, t: (key: string) => string): string {
+  const words = String(drop.body ?? "").trim();
+  return (
+    String(drop.title ?? "").trim() ||
+    (isSound(drop) ? soundName(drop, t("Audio")) : words) ||
+    t("A drop")
+  );
+}
+
+export function Square({ drop, className }: { drop: Drop; className?: string }) {
   const { t } = usePreferences();
   const still = stillOf(drop);
-  const clip = drop.kind === "video" || drop.kind === "vibe";
   const sound = isSound(drop);
-  const words = String(drop.body ?? "").trim();
+  const clip = drop.kind === "video" || drop.kind === "vibe";
+  const title = mediaTitle(drop, t);
+  const Mark = sound
+    ? null
+    : clip
+      ? Play
+      : drop.kind === "image"
+        ? ImageIcon
+        : drop.kind === "poll"
+          ? BarChart3
+          : Type;
 
   return (
     <Link
       to={dropTo(drop)}
       className={cn(
-        "relative overflow-hidden bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]",
-        showcase ? "aspect-[4/5] rounded-[12px]" : "aspect-square rounded-[10px]",
+        "group relative overflow-hidden rounded-xl bg-[color-mix(in_srgb,var(--accent)_16%,var(--card))]",
+        className,
       )}
     >
       {still ? (
@@ -142,87 +238,144 @@ export function Square({ drop, showcase = false }: { drop: Drop; showcase?: bool
           src={still}
           alt=""
           className="absolute inset-0 h-full w-full"
-          imgClassName="h-full w-full"
+          imgClassName="h-full w-full transition duration-500 group-hover:scale-[1.03]"
         />
-      ) : sound ? (
-        // A sound's asset is its audio and an image handed an mp3 would draw a
-        // red clock, so a sound with no artwork draws what a sound looks like:
-        // its mark, over the name it was given.
-        <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-2">
-          <SoundMark kind={drop.sound_kind} className="size-[26px] text-accent" />
-          <span className="line-clamp-2 text-center text-[12px] font-medium leading-[1.3]">
-            {soundName(drop, t("Audio"))}
-          </span>
-        </span>
       ) : (
-        <span className="absolute inset-0 flex items-center justify-center p-2">
-          <span className="line-clamp-5 text-center text-[12px] leading-[1.3]">
-            {words || t("A drop")}
-          </span>
+        <span className="absolute inset-0 flex items-center justify-center bg-[linear-gradient(135deg,color-mix(in_srgb,var(--accent)_85%,#13131A),color-mix(in_srgb,var(--ink)_70%,#13131A))]">
+          {sound ? (
+            <SoundMark kind={drop.sound_kind} className="size-7 text-white" />
+          ) : Mark ? (
+            <Mark className="size-7 text-white/80" aria-hidden />
+          ) : null}
         </span>
       )}
 
-      {clip ? (
-        <span className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-[6px] bg-black/55 text-white">
-          <Play className="size-[15px] fill-current" aria-hidden />
+      <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+
+      <span className="absolute right-2 top-2 flex size-8 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur">
+        {sound ? (
+          <SoundMark kind={drop.sound_kind} className="size-4" />
+        ) : Mark ? (
+          <Mark className="size-4" aria-hidden />
+        ) : null}
+      </span>
+
+      <span className="absolute inset-x-0 bottom-0 p-3">
+        {drop.kind !== "text" ? (
+          <span className="line-clamp-2 max-h-10 overflow-hidden text-[13px] font-medium leading-[1.35] text-white/95">
+            {title}
+          </span>
+        ) : null}
+        <span className="mt-0.5 flex items-center gap-3 text-[11px] font-medium text-white/80">
+          <span className="flex items-center gap-1">
+            <Heart className="size-3.5" aria-hidden />
+            {count(drop.likes)}
+          </span>
+          <span className="flex items-center gap-1">
+            <MessageCircle className="size-3.5" aria-hidden />
+            {count(drop.comments)}
+          </span>
         </span>
-      ) : null}
-      {/* The same corner mark a clip wears, with a speaker in place of the
-          arrow — and only over a cover, because a sound with no cover has its
-          own mark in the middle of the tile already. */}
-      {sound && still ? (
-        <span className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center rounded-[6px] bg-black/55 text-white">
-          <SoundMark kind={drop.sound_kind} className="size-[15px]" />
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * One clip in the Vibes wall: a staggered card, the play disc over the still,
+ * the length in the corner and a play tag beside it.
+ */
+function VibeCard({ drop }: { drop: Drop }) {
+  const still = stillOf(drop);
+  const time = clockOf(drop.asset?.duration_ms);
+
+  return (
+    <Link
+      to={vibeTo(drop)}
+      className={cn(
+        "group relative block break-inside-avoid overflow-hidden rounded-xl bg-black",
+        stagger(String(drop.id)),
+      )}
+    >
+      {still ? (
+        <AuthedImage
+          src={still}
+          alt=""
+          className="absolute inset-0 h-full w-full"
+          imgClassName="h-full w-full transition duration-500 group-hover:scale-[1.03]"
+        />
+      ) : (
+        <span className="absolute inset-0 flex items-center justify-center bg-[linear-gradient(135deg,#1F2937,#111827)]">
+          <Play className="size-10 text-white/70" aria-hidden />
+        </span>
+      )}
+
+      <span className="pointer-events-none absolute inset-0 bg-black/20 transition-colors duration-200 group-hover:bg-black/40" />
+
+      <span className="absolute inset-0 flex items-center justify-center">
+        <span className="flex size-12 items-center justify-center rounded-full bg-white/20 text-white backdrop-blur">
+          <Play className="size-5 fill-current" aria-hidden />
+        </span>
+      </span>
+
+      <span className="absolute left-2 top-2 flex items-center rounded-full bg-black/50 p-2 text-white">
+        <Play className="size-3 fill-current" aria-hidden />
+      </span>
+
+      {time ? (
+        <span className="absolute right-2 top-2 flex items-center gap-1 rounded-full bg-black/50 px-2 py-1 text-[10px] text-white">
+          <Clock3 className="size-3" aria-hidden />
+          {time}
         </span>
       ) : null}
     </Link>
   );
 }
 
-function ShelfRow({ drop }: { drop: Drop }) {
+/** One sound in the Audios tab: its cover, its name, who put it up, how long. */
+function AudioCard({ drop }: { drop: Drop }) {
   const { t } = usePreferences();
-  const still = stillOf(drop);
-  const sound = isSound(drop);
-  const clip = drop.kind === "video" || drop.kind === "vibe";
-  const title =
-    String(drop.title ?? "").trim() ||
-    (sound ? soundName(drop, t("Audio")) : String(drop.body ?? "").trim()) ||
-    t("A drop");
+  const cover = stillOf(drop);
+  const time = clockOf(drop.asset?.duration_ms);
 
   return (
     <Link
       to={dropTo(drop)}
-      className="flex items-center gap-3 rounded-[12px] border border-line bg-card p-2.5 transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_3%,transparent)]"
+      className="flex w-full items-center gap-3 rounded-lg border border-line bg-[color-mix(in_srgb,var(--ink)_4%,var(--card))] px-3 py-2 text-left transition-colors duration-150 hover:bg-card"
     >
-      <span className="relative flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]">
-        {still ? (
+      <span className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[color-mix(in_srgb,var(--accent)_15%,var(--card))]">
+        {cover ? (
           <AuthedImage
-            src={still}
+            src={cover}
             alt=""
             className="absolute inset-0 h-full w-full"
             imgClassName="h-full w-full"
           />
-        ) : sound ? (
-          <SoundMark kind={drop.sound_kind} className="size-5 text-accent" />
-        ) : clip ? (
-          <Play className="size-5 fill-current text-accent" aria-hidden />
         ) : (
-          <span className="line-clamp-3 px-1 text-center text-[8px] leading-[1.25]">
-            {String(drop.body ?? "").trim() || t("A drop")}
-          </span>
+          <SoundMark kind={drop.sound_kind} className="size-6 text-accent" />
         )}
+        <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/35 to-transparent" />
       </span>
+
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[14px] font-medium">{title}</span>
+        <span className="block truncate text-[14px] font-semibold">
+          {soundName(drop, t("Audio"))}
+        </span>
         <span className="mt-0.5 block truncate text-[12px] text-dim">
-          {kindLabel(drop, t)}
-          {drop.created_at ? ` \u00b7 ${new Date(drop.created_at).toLocaleDateString()}` : ""}
+          @{drop.author?.username ?? ""}
         </span>
       </span>
-      <ChevronRight className="size-4 shrink-0 text-dim" aria-hidden />
+
+      {time ? (
+        <span className="flex shrink-0 items-center gap-1 text-[12px] text-dim">
+          <Clock3 className="size-3" aria-hidden />
+          {time}
+        </span>
+      ) : null}
     </Link>
   );
 }
+
 
 function kindLabel(drop: Drop, t: (key: string) => string): string {
   if (isSound(drop)) return t("Audio");
@@ -278,7 +431,11 @@ function PinnedTile({ drop }: { drop: Drop }) {
     t("A drop");
 
   return (
-    <Link to={dropTo(drop)} className="flex min-w-0 flex-col">
+    <Link
+      to={postTo(drop)}
+      state={drop.kind === "vibe" ? { vibe: drop } : undefined}
+      className="flex min-w-0 flex-col"
+    >
       <span className="relative block aspect-square overflow-hidden rounded-[12px] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]">
         {still ? (
           <AuthedImage
@@ -339,7 +496,6 @@ export function ProfileShelf({
   const { t } = usePreferences();
   const showcase = variant === "showcase";
   const [tab, setTab] = useState<Shelf>("drops");
-  const [layout, setLayout] = useState<"grid" | "list">("grid");
 
   const shelf = useInfiniteQuery<ShelfPage>({
     queryKey: ["profile-shelf", username],
@@ -441,31 +597,32 @@ export function ProfileShelf({
 
     const grid = (list: Drop[], busy: boolean) => (
       <div className={showcase ? undefined : "px-[18px]"}>
-        <div
-          className={cn(
-            "grid",
-            showcase ? "grid-cols-3 gap-2 sm:grid-cols-5" : "grid-cols-3 gap-1",
-          )}
-        >
-          {list.map((drop) => (
-            <Square key={String(drop.id)} drop={drop} showcase={showcase} />
-          ))}
-        </div>
+        {tab === "vibes" ? (
+          <div className="columns-2 gap-1.5 space-y-3 sm:columns-4 lg:gap-2">
+            {list.map((drop) => (
+              <VibeCard key={String(drop.id)} drop={drop} />
+            ))}
+          </div>
+        ) : tab === "audios" ? (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {list.map((drop) => (
+              <AudioCard key={String(drop.id)} drop={drop} />
+            ))}
+          </div>
+        ) : (
+          <div className={MOSAIC}>
+            {list.map((drop, index) => (
+              <Square
+                key={String(drop.id)}
+                drop={drop}
+                className={cellSpan(index)}
+              />
+            ))}
+          </div>
+        )}
         {busy ? spinner : null}
       </div>
     );
-
-    const rows = (list: Drop[], busy: boolean) => (
-      <div className={cn("flex flex-col gap-2", showcase ? undefined : "px-[18px]")}>
-        {list.map((drop) => (
-          <ShelfRow key={String(drop.id)} drop={drop} />
-        ))}
-        {busy ? spinner : null}
-      </div>
-    );
-
-    const shelfView = (list: Drop[], busy: boolean) =>
-      showcase && layout === "list" ? rows(list, busy) : grid(list, busy);
 
     if (tab === "vibes") {
       if (vibes.isLoading && !vibeRows.length) return spinner;
@@ -473,11 +630,11 @@ export function ProfileShelf({
       if (!vibeRows.length) {
         return line(mine ? t("No vibes yet") : t("Nothing here yet"));
       }
-      return shelfView(vibeRows, vibes.isFetchingNextPage);
+      return grid(vibeRows, vibes.isFetchingNextPage);
     }
 
     const list = tab === "audios" ? sounds : drops;
-    if (list.length) return shelfView(list, shelf.isFetchingNextPage);
+    if (list.length) return grid(list, shelf.isFetchingNextPage);
     // A private account does not drop — "private" and "posted where anybody can
     // read it" are two answers to one question — so the empty line says so
     // rather than offering a way in that is not there.
@@ -533,38 +690,6 @@ export function ProfileShelf({
             </button>
           );
         })}
-        {showcase && tab !== "showcase" ? (
-          <div className="ml-auto flex shrink-0 items-center gap-1 rounded-[12px] border border-line bg-card p-1">
-            <button
-              type="button"
-              onClick={() => setLayout("grid")}
-              aria-label={t("Grid")}
-              aria-pressed={layout === "grid"}
-              className={cn(
-                "flex size-8 items-center justify-center rounded-[8px] transition-colors duration-150",
-                layout === "grid"
-                  ? "bg-accent text-on-accent shadow-[0_10px_20px_-12px_color-mix(in_srgb,var(--accent)_90%,transparent)]"
-                  : "text-dim hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]",
-              )}
-            >
-              <LayoutGrid className="size-[17px]" aria-hidden />
-            </button>
-            <button
-              type="button"
-              onClick={() => setLayout("list")}
-              aria-label={t("List")}
-              aria-pressed={layout === "list"}
-              className={cn(
-                "flex size-8 items-center justify-center rounded-[8px] transition-colors duration-150",
-                layout === "list"
-                  ? "bg-accent text-on-accent shadow-[0_10px_20px_-12px_color-mix(in_srgb,var(--accent)_90%,transparent)]"
-                  : "text-dim hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]",
-              )}
-            >
-              <List className="size-[17px]" aria-hidden />
-            </button>
-          </div>
-        ) : null}
       </div>
       <div className="mt-1">{body()}</div>
       <div ref={foot} className="h-px" />

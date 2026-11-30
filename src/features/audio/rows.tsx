@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Heart, LoaderCircle, MoreVertical, Pause, Play, Plus } from "lucide-react";
 import { AuthedImage } from "@/components/media/Media";
 import { cn } from "@/utils/cn";
@@ -9,7 +9,7 @@ import { audioService } from "@/services/audio.service";
 import { dropsService } from "@/services/drops.service";
 import { usePlayer } from "@/hooks/usePlayer";
 import { useToast } from "@/hooks/useToast";
-import type { AudioCreator, AudioRow, Playlist, Track } from "@/types/api";
+import type { AudioCreator, AudioRow, Drop, Playlist, Track } from "@/types/api";
 import { CoverArt, coverTone, seedOf, trackIsPodcast, trackLine, trackUnder } from "./parts";
 
 /**
@@ -108,6 +108,10 @@ export function LikeButton({
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  useEffect(() => {
+    setLiked(Boolean(initial));
+  }, [initial, id]);
+
   async function press() {
     if (busy) return;
     setBusy(true);
@@ -119,6 +123,13 @@ export function LikeButton({
       const landed = answer.liked ?? answer.data?.liked ?? want;
       setLiked(landed);
       void queryClient.invalidateQueries({ queryKey: ["audio-home"] });
+      if (drop) {
+        void queryClient.invalidateQueries({ queryKey: ["drop", String(id)] });
+      } else {
+        void queryClient.invalidateQueries({
+          queryKey: ["audio-track", String(id)],
+        });
+      }
     } catch (error) {
       toast({
         title: "That could not be saved",
@@ -168,6 +179,55 @@ function RowCover({ row, size = 46, radius }: { row: AudioRow; size?: number; ra
 }
 
 /**
+ * The heart on a row whose like lives somewhere other than the row.
+ *
+ * A sound's row on the audio tab always answers `liked: false` — the shelf has
+ * never carried a sound's like, and the drop's own surfaces are the ones that
+ * do. So a sound's heart is read from the drop itself, once, and the row's own
+ * value is only what is drawn until that answer lands.
+ */
+export function RowLike({
+  id,
+  liked,
+  drop,
+  size = "sm",
+}: {
+  id: string;
+  liked?: boolean;
+  drop?: boolean;
+  size?: "sm" | "md" | "lg";
+}) {
+  const detail = useQuery({
+    queryKey: ["drop", String(id)],
+    queryFn: () => dropsService.detail<{ drop: Drop }>("drops", id),
+    enabled: Boolean(drop),
+    staleTime: 15_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: 20_000,
+    retry: false,
+  });
+  const known = drop ? detail.data?.drop?.liked : undefined;
+  if (drop && detail.isPending && !detail.isError) {
+    const box = size === "lg" ? "size-[38px]" : size === "md" ? "size-[34px]" : "size-[30px]";
+    const glyph = size === "lg" ? "size-[19px]" : size === "md" ? "size-[22px]" : "size-[16px]";
+    return (
+      <span className={cn("flex shrink-0 items-center justify-center", box)} aria-hidden>
+        <Heart className={cn(glyph, "text-dim opacity-40")} />
+      </span>
+    );
+  }
+  return (
+    <LikeButton
+      key={`${id}:${String(known)}`}
+      id={id}
+      liked={typeof known === "boolean" ? known : liked}
+      drop={drop}
+      size={size}
+    />
+  );
+}
+
+/**
  * One shelf row, drawn the way `AudioRowTile` draws it on the phone: sleeve,
  * what it is, who it is, how long, and a play that toggles.
  */
@@ -211,7 +271,7 @@ export function AudioRowTile({
       {/* Every row wears its heart, an uploaded sound included: a drop is felt
           at its own door, which is why the button is told which half of the
           catalogue this row came from. */}
-      <LikeButton id={row.id} liked={row.liked} drop={row.source === "drop"} />
+      <RowLike id={row.id} liked={row.liked} drop={row.source === "drop"} />
       <button
         type="button"
         onClick={() => player.play(track, queue)}

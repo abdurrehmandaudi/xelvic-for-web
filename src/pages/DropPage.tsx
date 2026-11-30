@@ -33,7 +33,11 @@ export function DropPage() {
   return (
     <div className="pb-[calc(92px+env(safe-area-inset-bottom,0px))] md:pb-24">
       <PageHeader
-        title="Drop"
+        title={
+          drop.data?.drop.author?.username
+            ? `@${drop.data.drop.author.username}`
+            : "Post"
+        }
         back
         actions={
           <Link to="/app/drops" className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" aria-label="Back to the feed">

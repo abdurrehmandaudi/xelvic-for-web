@@ -82,6 +82,7 @@ export function DropCard({
   detailed,
   asPost,
   read = true,
+  flat = false,
   onOpen,
 }: {
   drop: Drop;
@@ -118,6 +119,16 @@ export function DropCard({
    * is a post whose page has no reason to exist.
    */
   asPost?: boolean;
+  /**
+   * The app's feed card: a full-width row with a hairline under it rather than a
+   * boxed card.
+   *
+   * `DropCard` in `app/lib/screens/drops.dart` is not a rounded box on a page
+   * with no picture — it is the page's own width with one line under it and six
+   * points of air, the way a column of posts is drawn. A feed opened from a
+   * profile is that column, so this draws it the same way.
+   */
+  flat?: boolean;
   /**
    * Whether this card is being read by somebody whom a look belongs to.
    *
@@ -301,8 +312,15 @@ export function DropCard({
     <article
       ref={seen}
       className={cn(
-        "rounded-control border border-line bg-card overflow-hidden transition duration-200",
-        detailed ? "rounded-[20px]" : "rounded-[16px] hover:shadow-[0_12px_32px_rgb(19_19_26_/_0.06)]",
+        "transition duration-200",
+        flat
+          ? "border-b border-line pb-1.5"
+          : cn(
+              "rounded-control border border-line bg-card overflow-hidden",
+              detailed
+                ? "rounded-[20px]"
+                : "rounded-[16px] hover:shadow-[0_12px_32px_rgb(19_19_26_/_0.06)]",
+            ),
       )}
     >
       <header className="flex items-center gap-2.5 px-3.5 pb-2 pt-2.5">

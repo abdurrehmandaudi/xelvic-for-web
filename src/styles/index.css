@@ -386,6 +386,11 @@
  * their animation inline — the one animation in the app a person asks for by
  * name, and one that has to run wherever the bubble is drawn.
  */
+@keyframes xelvic-wave-pulse {
+  0%, 100% { transform: scaleY(0.8); opacity: 0.85; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
 @keyframes voice-dance {
   0%, 100% { transform: scaleY(0.55); opacity: 0.8; }
   50% { transform: scaleY(1); opacity: 1; }
@@ -497,3 +502,88 @@
 
 [data-dark='true'] .wordmark-auto { filter: invert(1) brightness(1.6); }
 
+
+.range-line {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.range-line::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--seek, 0%),
+    color-mix(in srgb, var(--ink) 14%, transparent) var(--seek, 0%)
+  );
+}
+
+.range-line::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border-radius: 9999px;
+  background: var(--accent);
+  border: 2px solid var(--card);
+  box-shadow: 0 1px 2px rgb(19 19 26 / 0.22);
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.range-line:hover::-webkit-slider-thumb,
+.range-line:focus-visible::-webkit-slider-thumb {
+  opacity: 1;
+}
+
+.range-line::-moz-range-track {
+  height: 3px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+}
+
+.range-line::-moz-range-progress {
+  height: 3px;
+  border-radius: 9999px;
+  background: var(--accent);
+}
+
+.range-line::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--accent);
+  border: 2px solid var(--card);
+  opacity: 0;
+}
+
+.range-line:hover::-moz-range-thumb,
+.range-line:focus-visible::-moz-range-thumb {
+  opacity: 1;
+}
+
+.range-theme {
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.range-theme::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--accent);
+  border: 2px solid var(--card);
+  box-shadow: 0 1px 2px rgb(19 19 26 / 0.22);
+}
+
+.range-theme::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--accent);
+  border: 2px solid var(--card);
+}

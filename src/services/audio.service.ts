@@ -138,14 +138,38 @@ interface StudioAudience {
 
 /** One track opened: the row, its trend, what may be done with it, its neighbours. */
 interface AudioTrackPage {
-  row?: Track;
-  track?: Track;
-  components?: { key: string; outcome?: string; why?: string; value?: number | null; weight?: number }[];
+  id?: string;
+  kind?: string;
+  title?: string;
+  artist?: string;
+  seed?: number;
+  seconds?: number;
+  duration?: number;
+  plays?: number;
+  liked?: boolean;
+  language?: string;
+  country?: string;
+  genres?: string[];
+  moods?: string[];
+  score?: number | null;
   band?: string | null;
-  outcome?: string;
   why?: string;
+  stream?: string | null;
+  trend?: {
+    value?: number | null;
+    band?: string | null;
+    outcome?: string;
+    why?: string;
+    components?: {
+      key: string;
+      outcome?: string;
+      why?: string;
+      value?: number | null;
+      weight?: number;
+    }[];
+  };
   rights?: Record<string, boolean>;
-  related?: unknown[];
+  related?: AudioRow[];
 }
 
 /** The like road's answer, in either of the two shapes it has been read in. */

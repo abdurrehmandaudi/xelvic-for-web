@@ -57,6 +57,7 @@ import { count, timeAgoShort } from "@/utils/format";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
 import { useWideScreen } from "@/hooks/useWideScreen";
+import { dropsService } from "@/services/drops.service";
 import type { Drop, Page } from "@/types/api";
 
 function Aside() {
@@ -454,11 +455,29 @@ export function DropsPage() {
   // only a deep link has to read one.
   const editId = params.get("edit");
 
+  const carried = useRef<string | null>(null);
   useEffect(() => {
-    if (!vibeParam || !shelf.length) return;
+    if (!vibeParam) return;
     const index = shelf.findIndex((vibe) => String(vibe.id) === vibeParam);
-    if (index >= 0) setVibeIndex(index);
-  }, [vibeParam, shelf]);
+    if (index >= 0) {
+      setVibeIndex(index);
+      return;
+    }
+    if (vibes.isLoading || carried.current === vibeParam) return;
+    carried.current = vibeParam;
+    void dropsService
+      .detail<{ vibe?: Drop; drop?: Drop }>("vibes", vibeParam)
+      .then((answer) => {
+        const one = answer.vibe ?? answer.drop;
+        if (!one) return;
+        setWalkLead(one);
+        setVibeIndex(0);
+      })
+      .catch(() => {
+        // A clip that will not come is a link that opens the feed, which is
+        // still a page rather than a screen with nothing on it.
+      });
+  }, [vibeParam, shelf, vibes.isLoading]);
 
   function closeVibe() {
     setVibeIndex(null);

@@ -44,6 +44,10 @@ const load = {
   live: () => import("@/pages/LivePage").then((m) => ({ default: m.LivePage })),
   room: () => import("@/pages/RoomPage").then((m) => ({ default: m.RoomPage })),
   profile: () => import("@/pages/ProfilePage").then((m) => ({ default: m.ProfilePage })),
+  personPosts: () =>
+    import("@/pages/PersonPostsPage").then((m) => ({ default: m.PersonPostsPage })),
+  personVibes: () =>
+    import("@/pages/PersonVibesPage").then((m) => ({ default: m.PersonVibesPage })),
   crew: () => import("@/pages/CrewPage").then((m) => ({ default: m.CrewPage })),
   insights: () =>
     import("@/features/insights/InsightsPage").then((m) => ({ default: m.InsightsPage })),
@@ -101,6 +105,8 @@ export const PlaylistPage = lazy(load.playlist);
 export const LivePage = lazy(load.live);
 export const RoomPage = lazy(load.room);
 export const ProfilePage = lazy(load.profile);
+export const PersonPostsPage = lazy(load.personPosts);
+export const PersonVibesPage = lazy(load.personVibes);
 export const CrewPage = lazy(load.crew);
 export const InsightsPage = lazy(load.insights);
 export const SearchPage = lazy(load.search);
@@ -189,7 +195,9 @@ function loaderFor(pathname: string): PageLoader | null {
     case "live":
       return second ? load.room : load.live;
     case "u":
-      return third === "crew" ? load.crew : load.profile;
+      if (third === "crew") return load.crew;
+      if (third === "posts") return load.personPosts;
+      return third === "vibes" ? load.personVibes : load.profile;
     case "insights":
       return load.insights;
     case "search":

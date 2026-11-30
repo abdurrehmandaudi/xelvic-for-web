@@ -22,6 +22,8 @@ export const STORAGE_KEYS = {
   /** Appearance, remembered per device. */
   preferences: "xelvic.preferences",
   theme: "xelvic.theme",
+  /** The last theme the account itself named, for the day the shelf stops serving it. */
+  accountTheme: "xelvic.theme.account",
   mode: "xelvic.mode",
 
   /**

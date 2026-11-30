@@ -40,7 +40,6 @@ import {
   Modal,
   PromptDialog,
 } from "@/components/overlays/Modal";
-import { PageSkeleton } from "@/components/ui/States";
 import { ConvoSheet } from "@/features/convo/ConvoSheet";
 import { aliasOf, rememberName, useNames } from "@/features/convo/names";
 import { MomentViewer } from "@/features/moments/MomentViewer";
@@ -72,8 +71,8 @@ import {
   SOLID_PILL,
   TILE_CONTROL,
   ProfileAbout,
+  ProfileSkeleton,
   askPulse,
-  profileArt,
   type ProfileDetail,
   type ProfileStat,
 } from "@/features/profile/parts";
@@ -92,7 +91,6 @@ import { useAuth } from "@/hooks/useAuth";
 import { useLooking } from "@/hooks/useLooking";
 import { usePreferences } from "@/hooks/usePreferences";
 import { useWideScreen } from "@/hooks/useWideScreen";
-import { Backdrop } from "@/components/layout/Backdrop";
 import { useTheme } from "@/hooks/useTheme";
 import { useToast } from "@/hooks/useToast";
 import { cn } from "@/utils/cn";
@@ -171,7 +169,7 @@ function ProfilePanel({
 export function PersonProfile() {
   const { username = "" } = useParams();
   const { user } = useAuth();
-  const { design, palette, profileBackdrop } = useTheme();
+  const { styled, palette } = useTheme();
   useNames();
   const wide = useWideScreen("(min-width: 1024px)");
   const { t } = usePreferences();
@@ -539,11 +537,7 @@ export function PersonProfile() {
   }
 
   if (answer.isLoading) {
-    return (
-      <div className="mx-auto max-w-[760px] px-4 py-4">
-        <PageSkeleton rows={4} />
-      </div>
-    );
+    return <ProfileSkeleton />;
   }
 
   if (deleted) {
@@ -594,7 +588,6 @@ export function PersonProfile() {
   const mutualCount = Number(profile.mutuals_count ?? 0);
   const mutualShown = !isMe && mutualCount > 0;
   const showsFigure = profile.show_character !== false;
-  const backdrop = profileBackdrop;
   const keepDoor =
     isPublic && !isMe && ((canKeep && !following) || (justKept && following));
   const first = firstName(name);
@@ -633,13 +626,12 @@ export function PersonProfile() {
   const address = String(profile.address ?? "").trim();
   const email = String(profile.contact_email ?? "").trim();
   if (address) {
-    details.push({ icon: MapPin, text: address, tone: "var(--tone-teal)" });
+    details.push({ icon: MapPin, text: address });
   }
   if (email) {
     details.push({
       icon: Mail,
       text: email,
-      tone: "var(--tone-blue)",
       onClick: () => {
         window.location.href = `mailto:${email}`;
       },
@@ -656,7 +648,6 @@ export function PersonProfile() {
     details.push({
       icon: Globe,
       text: websiteAddress(url),
-      tone: "var(--tone-violet)",
       onClick: () => setGoing({ url, word }),
     });
   }
@@ -752,15 +743,12 @@ export function PersonProfile() {
   return (
     <div
       className={cn(
-        "relative isolate min-h-dvh pb-24 transition-[padding] duration-300 ease-out motion-reduce:transition-none sm:pb-[calc(26px+env(safe-area-inset-bottom,0px))]",
-        backdrop ? "bg-transparent" : "bg-card",
+        "relative isolate min-h-dvh bg-page pb-24 transition-[padding] duration-300 ease-out motion-reduce:transition-none sm:pb-[calc(26px+env(safe-area-inset-bottom,0px))]",
         convo && panelOpen && "md:pr-[350px]",
       )}
     >
-      <Backdrop backdrop={backdrop} />
-
-      <article className={cn("overflow-hidden", backdrop ? "bg-transparent" : "bg-card")}>
-        <ProfileCover url={profile.cover} art={design.coverArt}>
+      <article className="overflow-hidden bg-page">
+        <ProfileCover url={profile.cover} art={styled.coverArt}>
           <button
             type="button"
             aria-label={t("Back")}
@@ -932,7 +920,6 @@ export function PersonProfile() {
               bio={bio}
               character={profile.character ?? null}
               empty={t("No bio yet")}
-              art={profileArt(personId || username)}
               details={details}
             >
               {gate?.title && gate.text_only !== true ? (
@@ -959,7 +946,7 @@ export function PersonProfile() {
             <aside className="relative order-first flex min-h-[220px] lg:min-h-0 items-center justify-center overflow-hidden px-6 py-8 lg:order-none">
               <span className="pointer-events-none absolute bottom-8 h-4 w-2/5 rounded-full bg-[color-mix(in_srgb,var(--ink)_12%,transparent)] blur-lg" />
               <PosedFigure
-                character={profile.character ?? null}
+                character={profile.character ?? ""}
                 show={profile.show_character ?? null}
                 theme={profile.theme ?? null}
                 source={profile.figure_source ?? null}
@@ -986,11 +973,11 @@ export function PersonProfile() {
               mine={false}
               author={profile ?? null}
               variant="showcase"
-              className="p-4 sm:p-5"
+              className="border-b border-line p-4 sm:p-5"
             />
 
             {canView ? (
-              <div className="border-t border-line p-4 sm:p-5">
+              <div className="p-4 sm:p-5">
                 <PinnedStrip username={handle} className="pb-3" />
                 <ProfileShelf
                   username={handle}
