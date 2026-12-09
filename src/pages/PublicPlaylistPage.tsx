@@ -32,13 +32,13 @@ function PublicPlayerBar() {
           <span className="block truncate text-[12px] font-bold">{track.title}</span>
           <span className="block truncate text-[10px] text-[var(--nav-quiet)]">{track.artist}</span>
         </span>
-        <button type="button" onClick={player.previous} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] active:scale-[0.94] text-[var(--nav-quiet)] hover:bg-[color-mix(in_srgb,var(--nav-ink)_10%,transparent)] hover:text-[var(--nav-ink)]" aria-label="Previous">
+        <button type="button" onClick={player.previous} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] active:scale-[0.94] text-[var(--nav-quiet)] hover:bg-[color-mix(in_srgb,var(--nav-ink)_10%,transparent)] hover:text-[var(--nav-ink)]" aria-label="Previous" title="Previous">
           <SkipBack className="size-4" />
         </button>
-        <button type="button" onClick={player.toggle} className="flex size-9 items-center justify-center rounded-full bg-[var(--nav-ink)] text-[rgb(var(--nav))]" aria-label={player.playing ? "Pause" : "Play"}>
+        <button type="button" onClick={player.toggle} className="flex size-9 items-center justify-center rounded-full bg-[var(--nav-ink)] text-[rgb(var(--nav))]" aria-label={player.playing ? "Pause" : "Play"} title={player.playing ? "Pause" : "Play"}>
           {player.playing ? <Pause className="size-4 fill-current" /> : <Play className="ml-0.5 size-4 fill-current" />}
         </button>
-        <button type="button" onClick={player.next} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] active:scale-[0.94] text-[var(--nav-quiet)] hover:bg-[color-mix(in_srgb,var(--nav-ink)_10%,transparent)] hover:text-[var(--nav-ink)]" aria-label="Next">
+        <button type="button" onClick={player.next} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] active:scale-[0.94] text-[var(--nav-quiet)] hover:bg-[color-mix(in_srgb,var(--nav-ink)_10%,transparent)] hover:text-[var(--nav-ink)]" aria-label="Next" title="Next">
           <SkipForward className="size-4" />
         </button>
       </div>
@@ -70,7 +70,7 @@ export function PublicPlaylistPage() {
     <div className="min-h-dvh bg-page text-ink">
       <header className="border-b border-line">
         <div className="mx-auto flex w-full max-w-[860px] items-center gap-3 px-4 py-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-2" aria-label="Sign in to Xelvic">
+          <Link to="/" className="flex items-center gap-2" aria-label="Sign in to Xelvic" title="Sign in to Xelvic">
             <BrandMark size={30} />
             <span className="text-[15px] font-extrabold tracking-[-0.04em]">Xelvic</span>
           </Link>

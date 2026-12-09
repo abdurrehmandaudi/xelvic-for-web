@@ -27,6 +27,10 @@ const load = {
   videos: () => import("@/pages/VideosPage").then((m) => ({ default: m.VideosPage })),
   videosWatchLater: () =>
     import("@/pages/WatchLaterPage").then((m) => ({ default: m.WatchLaterPage })),
+  videoWatch: () =>
+    import("@/pages/VideoWatchPage").then((m) => ({ default: m.VideoWatchPage })),
+  videoSearch: () =>
+    import("@/pages/VideoSearchPage").then((m) => ({ default: m.VideoSearchPage })),
   kids: () => import("@/pages/KidsPage").then((m) => ({ default: m.KidsPage })),
   audio: () => import("@/pages/AudioPage").then((m) => ({ default: m.AudioPage })),
   audioCategory: () =>
@@ -95,6 +99,8 @@ export const ChatPage = lazy(load.chat);
 export const ConvoLayout = lazy(load.convo);
 export const VideosPage = lazy(load.videos);
 export const WatchLaterPage = lazy(load.videosWatchLater);
+export const VideoWatchPage = lazy(load.videoWatch);
+export const VideoSearchPage = lazy(load.videoSearch);
 export const KidsPage = lazy(load.kids);
 export const AudioPage = lazy(load.audio);
 export const AudioCategoryPage = lazy(load.audioCategory);
@@ -183,7 +189,9 @@ function loaderFor(pathname: string): PageLoader | null {
         ? () => Promise.all([load.convo(), load.chat()]).then(() => load.convo())
         : load.convo;
     case "videos":
-      return second === "watch-later" ? load.videosWatchLater : load.videos;
+      if (second === "watch-later") return load.videosWatchLater;
+      if (second === "search") return load.videoSearch;
+      return second === "w" ? load.videoWatch : load.videos;
     case "kids":
       return load.kids;
     case "audio":

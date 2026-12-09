@@ -7,12 +7,14 @@ import {
   useNavigate,
 } from "react-router-dom";
 import {
+  Baby,
   Bell,
   Bookmark,
   ChevronDown,
   Clapperboard,
   GalleryVerticalEnd,
   Headphones,
+  LayoutGrid,
   LogOut,
   MessageCircle,
   Palette,
@@ -28,7 +30,9 @@ import {
 import { Avatar } from "@/components/ui/Avatar";
 import { Backdrop } from "@/components/layout/Backdrop";
 import { BrandMark } from "@/components/icons/Brand";
+import { MoreSheet } from "@/components/layout/MoreSheet";
 import { PlayerBar } from "@/components/layout/PlayerBar";
+import { VideoMini } from "@/components/layout/VideoMini";
 import { cn } from "@/utils/cn";
 import { useAuth } from "@/hooks/useAuth";
 import { useIdlePrefetch, useRoutePrefetch } from "@/hooks/useRoutePrefetch";
@@ -96,6 +100,7 @@ const secondary = [
   { to: "/app/search", label: "Search", icon: Search },
   { to: "/app/alerts", label: "Notifications", icon: Bell },
   { to: "/app/saved", label: "Saved", icon: Bookmark },
+  { to: "/app/kids", label: "Kids", icon: Baby },
   // Named for where it goes. The screen behind this row is the app's Wallet —
   // the balance, the two numbers beside it, and the ledger that explains them —
   // so a row called "Sparks" would be promising a different page.
@@ -235,6 +240,7 @@ export function AppShell() {
   const backdrop = backdropFor(page);
   const art = backdrop?.art ?? null;
   const inChat = location.pathname.startsWith("/app/convo");
+  const [moreOpen, setMoreOpen] = useState(false);
 
   // The five tabs behind the bottom bar are the pages a signed-in reader moves
   // between most, so their code is fetched in the first quiet moment after the
@@ -269,7 +275,7 @@ export function AppShell() {
               ? "justify-center"
               : "justify-center lg:justify-start lg:px-3",
           )}
-          aria-label="Xelvic home"
+          aria-label="Xelvic home" title="Xelvic home"
         >
           <BrandMark size={36} />
           <span
@@ -283,7 +289,7 @@ export function AppShell() {
         </PrefetchLink>
 
         <div className="scroll-thin -mx-1 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 [mask-image:linear-gradient(to_bottom,black_calc(100%_-_18px),transparent)]">
-          <nav className="space-y-0.5" aria-label="Main">
+          <nav className="space-y-0.5" aria-label="Main" >
             {primary.map((item) => (
               <PrefetchNavLink
                 key={item.to}
@@ -315,7 +321,7 @@ export function AppShell() {
 
           <div className="my-2 h-px bg-line" />
 
-          <nav className="space-y-0.5" aria-label="More">
+          <nav className="space-y-0.5" aria-label="More" >
             {secondary.map((item) => (
               <PrefetchNavLink
                 key={item.to}
@@ -344,6 +350,27 @@ export function AppShell() {
               </PrefetchNavLink>
             ))}
           </nav>
+
+          <button
+            type="button"
+            onClick={() => setMoreOpen(true)}
+            title="More"
+            className={cn(
+              "flex w-full items-center gap-2.5 rounded-[10px] py-2 text-[13px] font-medium text-dim transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink",
+              inChat
+                ? "justify-center px-0"
+                : "justify-center px-0 lg:justify-start lg:px-3",
+            )}
+          >
+            <LayoutGrid
+              className="size-[18px] shrink-0"
+              strokeWidth={1.75}
+              aria-hidden
+            />
+            <span className={cn(inChat ? "hidden" : "hidden lg:block")}>
+              More
+            </span>
+          </button>
         </div>
 
         <div className="mt-auto shrink-0 space-y-2 border-t border-line pt-3">
@@ -397,7 +424,7 @@ export function AppShell() {
           <PrefetchLink
             to="/app/convo"
             className="flex items-center gap-2"
-            aria-label="Xelvic home"
+            aria-label="Xelvic home" title="Xelvic home"
           >
             <BrandMark size={30} />
             <span className="text-[15px] font-extrabold tracking-[-0.04em]">
@@ -405,31 +432,39 @@ export function AppShell() {
             </span>
           </PrefetchLink>
           <div className="ml-auto flex items-center gap-0.5">
+            <button
+              type="button"
+              onClick={() => setMoreOpen(true)}
+              className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
+              aria-label="More" title="More"
+            >
+              <LayoutGrid className="size-[18px]" />
+            </button>
             <PrefetchLink
               to="/app/search"
               className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
-              aria-label="Search"
+              aria-label="Search" title="Search"
             >
               <Search className="size-[18px]" />
             </PrefetchLink>
             <PrefetchLink
               to="/app/alerts"
               className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
-              aria-label="Notifications"
+              aria-label="Notifications" title="Notifications"
             >
               <Bell className="size-[18px]" />
             </PrefetchLink>
             <PrefetchLink
               to="/app/sparks"
               className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
-              aria-label="Rewards and themes"
+              aria-label="Rewards and themes" title="Rewards and themes"
             >
               <Sparkles className="size-[18px]" />
             </PrefetchLink>
             {user ? (
               <PrefetchLink
                 to={`/app/u/${user.username}`}
-                aria-label="Your profile"
+                aria-label="Your profile" title="Your profile"
                 className="ml-1"
               >
                 <Avatar user={user} size={32} />
@@ -450,8 +485,10 @@ export function AppShell() {
         </main>
       </div>
 
-      <PlayerBar offset="desktop" compact={inChat} />
+      <PlayerBar offset="desktop" rail={inChat} />
       <PlayerBar offset="mobile" />
+      <VideoMini />
+      <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
 
       {!inChat ? (
         <nav

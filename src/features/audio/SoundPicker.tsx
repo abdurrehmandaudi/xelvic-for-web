@@ -407,7 +407,7 @@ export function SoundPicker({
               type="button"
               onClick={() => inputRef.current?.click()}
               className="flex size-10 items-center justify-center rounded-full text-ink hover:bg-surface-2"
-              aria-label="Upload audio"
+              aria-label="Upload audio" title="Upload audio"
             >
               <Plus className="size-5" />
             </button>
@@ -419,7 +419,7 @@ export function SoundPicker({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search..."
-            aria-label="Search audio"
+            aria-label="Search audio" title="Search audio"
             className="h-full min-w-0 flex-1 bg-transparent text-[15px] font-medium outline-none placeholder:text-dim"
           />
         </div>
@@ -456,8 +456,12 @@ export function SoundPicker({
                     if (playing) player.toggle();
                     else preview(featured);
                   }}
-                  className="relative size-[56px] shrink-0 overflow-hidden rounded-xl bg-surface-2 text-ink"
+                  className="relative size-[56px] shrink-0 overflow-hidden rounded-lg bg-surface-2 text-ink"
                   aria-label={
+                    player.current?.id === featured.id && player.playing
+                      ? `Pause ${featured.title}`
+                      : `Play ${featured.title}`
+                  } title={
                     player.current?.id === featured.id && player.playing
                       ? `Pause ${featured.title}`
                       : `Play ${featured.title}`
@@ -505,7 +509,7 @@ export function SoundPicker({
                       "h-1.5 rounded-full",
                       activeHero === index ? "w-4 bg-accent" : "w-1.5 bg-line",
                     )}
-                    aria-label={`Featured ${index + 1}: ${track.title}`}
+                    aria-label={`Featured ${index + 1}: ${track.title}`} title={`Featured ${index + 1}: ${track.title}`}
                   />
                 ))}
               </div>
@@ -543,7 +547,7 @@ export function SoundPicker({
                   type="button"
                   onClick={() => (playing ? player.toggle() : preview(track))}
                   className="relative flex size-[40px] shrink-0 items-center justify-center overflow-hidden rounded-lg bg-surface-2"
-                  aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
+                  aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`} title={playing ? `Pause ${track.title}` : `Play ${track.title}`}
                 >
                   <AudioArt track={track} className="size-full" />
                   <span className="absolute inset-0 flex items-center justify-center">
@@ -583,7 +587,7 @@ export function SoundPicker({
                     "flex size-8 items-center justify-center rounded-full",
                     kept ? "text-accent" : "text-dim",
                   )}
-                  aria-label={kept ? "Remove from saved audio" : "Save audio"}
+                  aria-label={kept ? "Remove from saved audio" : "Save audio"} title={kept ? "Remove from saved audio" : "Save audio"}
                 >
                   <Bookmark className={cn("size-4", kept && "fill-current")} />
                 </button>

@@ -432,7 +432,7 @@ export function SparkSheet({
             type="button"
             onClick={onClose}
             className="flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink active:scale-95"
-            aria-label="Close Spark"
+            aria-label="Close Spark" title="Close Spark"
           >
             <X className="size-5" />
           </button>

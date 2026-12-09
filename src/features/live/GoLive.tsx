@@ -89,7 +89,7 @@ export function GoLive({
           type="button"
           onClick={onClose}
           className="inline-flex size-10 flex-none items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_25%,transparent)] text-on-accent backdrop-blur"
-          aria-label="Back"
+          aria-label="Back" title="Back"
         >
           <ArrowLeft className="size-5" />
         </button>
@@ -127,7 +127,7 @@ export function GoLive({
             ) : null}
             <div className="absolute bottom-3 right-3 flex items-center gap-2">
               <div className="flex size-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_35%,transparent)] text-on-accent backdrop-blur">
-                <button type="button" onClick={() => void publisher.flip()} aria-label="Switch camera">
+                <button type="button" onClick={() => void publisher.flip()} aria-label="Switch camera" title="Switch camera">
                   <SwitchCamera className="size-5" />
                 </button>
               </div>
@@ -135,7 +135,7 @@ export function GoLive({
                 <button
                   type="button"
                   onClick={() => publisher.setMic(!state.mic)}
-                  aria-label={state.mic ? "Turn the microphone off" : "Turn the microphone on"}
+                  aria-label={state.mic ? "Turn the microphone off" : "Turn the microphone on"} title={state.mic ? "Turn the microphone off" : "Turn the microphone on"}
                 >
                   {state.mic ? <Mic className="size-5" /> : <MicOff className="size-5" />}
                 </button>
@@ -144,7 +144,7 @@ export function GoLive({
                 <button
                   type="button"
                   onClick={() => publisher.setCamera(!state.camera)}
-                  aria-label={state.camera ? "Turn the camera off" : "Turn the camera on"}
+                  aria-label={state.camera ? "Turn the camera off" : "Turn the camera on"} title={state.camera ? "Turn the camera off" : "Turn the camera on"}
                 >
                   {state.camera ? <Video className="size-5" /> : <VideoOff className="size-5" />}
                 </button>

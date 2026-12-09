@@ -40,7 +40,7 @@ export default {
         mono: ["ui-monospace", "Cascadia Mono", "SFMono-Regular", "monospace"],
       },
       borderRadius: {
-        control: "14px",
+        control: "10px",
         sheet: "20px",
         panel: "28px",
       },
@@ -70,6 +70,10 @@ export default {
           "0%, 100%": { opacity: "1" },
           "50%": { opacity: ".45" },
         },
+        "skip-mark": {
+          from: { opacity: "0", transform: "scale(.7)" },
+          to: { opacity: "1", transform: "scale(1)" },
+        },
       },
       animation: {
         "fade-up": "fade-up .35s cubic-bezier(0.22, 1, 0.36, 1) both",
@@ -77,6 +81,7 @@ export default {
         shimmer: "shimmer 1.6s infinite",
         "voice-dance": "voice-dance 1s ease-in-out infinite",
         "voice-playhead": "voice-playhead 1.4s ease-in-out infinite",
+        "skip-mark": "skip-mark .24s cubic-bezier(0.22, 1, 0.36, 1) both",
       },
     },
   },

@@ -100,10 +100,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.src = media.src;
     audio.load();
     audio.playbackRate = rateNow.current;
-    setLoading(true);
+    setLoading(wantPlay.current);
     setTime(0);
     if (wantPlay.current) {
-      audio.play().catch(() => setPlaying(false));
+      audio.play().catch(() => {
+        setPlaying(false);
+        setLoading(false);
+      });
     }
   }, [media.src]);
 
@@ -130,9 +133,18 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const onPause = () => {
       releaseEar(audio);
       setPlaying(false);
+      setLoading(false);
     };
-    const onWaiting = () => setLoading(true);
+    const onWaiting = () => {
+      if (!audio.paused) setLoading(true);
+    };
     const onPlaying = () => setLoading(false);
+    const onCanPlay = () => setLoading(false);
+    const onError = () => {
+      wantPlay.current = false;
+      setPlaying(false);
+      setLoading(false);
+    };
     const onEnded = () => {
       // An element that ran out is not paused by the browser, so it gives the
       // ear back here rather than waiting for a `pause` that never comes.
@@ -147,6 +159,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.addEventListener("pause", onPause);
     audio.addEventListener("waiting", onWaiting);
     audio.addEventListener("playing", onPlaying);
+    audio.addEventListener("canplay", onCanPlay);
+    audio.addEventListener("error", onError);
     audio.addEventListener("ended", onEnded);
     return () => {
       audio.removeEventListener("timeupdate", onTime);
@@ -156,6 +170,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener("pause", onPause);
       audio.removeEventListener("waiting", onWaiting);
       audio.removeEventListener("playing", onPlaying);
+      audio.removeEventListener("canplay", onCanPlay);
+      audio.removeEventListener("error", onError);
       audio.removeEventListener("ended", onEnded);
     };
   }, []);
@@ -167,7 +183,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (repeat) {
         audio.currentTime = 0;
         wantPlay.current = true;
-        audio.play().catch(() => setPlaying(false));
+        audio.play().catch(() => {
+          setPlaying(false);
+          setLoading(false);
+        });
         return;
       }
       if (!autoNext) {
@@ -217,7 +236,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (!audio) return;
       if (audio.paused) {
         wantPlay.current = true;
-        audio.play().catch(() => setPlaying(false));
+        audio.play().catch(() => {
+          setPlaying(false);
+          setLoading(false);
+        });
       } else {
         wantPlay.current = false;
         audio.pause();
@@ -239,7 +261,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (!audio || !current) return;
     if (audio.paused) {
       wantPlay.current = true;
-      audio.play().catch(() => setPlaying(false));
+      audio.play().catch(() => {
+        setPlaying(false);
+        setLoading(false);
+      });
     } else {
       wantPlay.current = false;
       audio.pause();
@@ -290,7 +315,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.currentTime = 0;
     setTime(0);
     wantPlay.current = true;
-    audio.play().catch(() => setPlaying(false));
+    audio.play().catch(() => {
+      setPlaying(false);
+      setLoading(false);
+    });
   }, []);
 
   const seek = useCallback((seconds: number) => {

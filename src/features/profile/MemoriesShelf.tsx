@@ -276,6 +276,10 @@ export function MemoriesShelf({
           mine
             ? `${memory.title || t("A Memory")} �?" hold to change it`
             : memory.title || t("A Memory")
+        } title={
+          mine
+            ? `${memory.title || t("A Memory")} �?" hold to change it`
+            : memory.title || t("A Memory")
         }
         className={cn(
           "shrink-0 text-center",
@@ -526,7 +530,7 @@ export function MemoriesShelf({
             autoFocus
             placeholder={t("A name for it")}
             className="w-full min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
-            aria-label={t("Rename")}
+            aria-label={t("Rename")} title={t("Rename")}
           />
         </div>
       </Modal>

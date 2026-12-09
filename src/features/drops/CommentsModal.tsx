@@ -148,7 +148,12 @@ function CommentRow({
           style={{ insetInlineStart: 40 }}
         />
       ) : null}
-      <Link to={`/app/u/${comment.author.username}`} className="shrink-0">
+      <Link
+        to={`/app/u/${comment.author.username}`}
+        className="shrink-0"
+        aria-label={`Open ${comment.author.name || comment.author.username}`}
+        title={`Open ${comment.author.name || comment.author.username}`}
+      >
         <Avatar user={comment.author} size={isReply ? 26 : 36} />
       </Link>
       <div
@@ -198,7 +203,7 @@ function CommentRow({
                 ? "bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-accent"
                 : "text-dim hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink",
             )}
-            aria-label={liked ? "Take the felt back" : "Feel this"}
+            aria-label={liked ? "Take the felt back" : "Feel this"} title={liked ? "Take the felt back" : "Feel this"}
             aria-pressed={liked}
           >
             <Heart className={cn("size-[15px]", liked && "fill-current")} />
@@ -239,7 +244,12 @@ function NoteRow({
 }) {
   return (
     <div className="flex gap-2.5 py-[7px]" style={{ paddingInlineStart: dense ? 0 : 14, paddingInlineEnd: 8 }}>
-      <Link to={`/app/u/${note.author.username}`} className="shrink-0">
+      <Link
+        to={`/app/u/${note.author.username}`}
+        className="shrink-0"
+        aria-label={`Open ${note.author.name || note.author.username}`}
+        title={`Open ${note.author.name || note.author.username}`}
+      >
         <Avatar user={note.author} size={dense ? 28 : 36} />
       </Link>
       <div className="min-w-0 flex-1">
@@ -765,7 +775,7 @@ export function CommentsModal({
               <button
                 type="button"
                 onClick={() => setAttach(null)}
-                aria-label="Take the upload off"
+                aria-label="Take the upload off" title="Take the upload off"
                 className="text-dim hover:text-ink"
               >
                 ×
@@ -778,7 +788,7 @@ export function CommentsModal({
               <button
                 type="button"
                 onClick={() => setSticker(null)}
-                aria-label="Take the sticker off"
+                aria-label="Take the sticker off" title="Take the sticker off"
                 className="text-dim hover:text-ink"
               >
                 ×
@@ -859,7 +869,7 @@ export function CommentsModal({
           placeholder={hint}
           maxLength={1000}
           className="w-full border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-11 flex-1 rounded-[20px] py-2.5 text-[14px]"
-          aria-label={onNotes ? "Your note" : "Your respond"}
+          aria-label={onNotes ? "Your note" : "Your respond"} title={onNotes ? "Your note" : "Your respond"}
         />
         <Button
           type="submit"
@@ -867,7 +877,7 @@ export function CommentsModal({
           className="size-11 shrink-0 rounded-full p-0 shadow-[0_4px_14px_color-mix(in_srgb,var(--accent)_28%,transparent)]"
           disabled={(!body.trim() && !attach && !sticker) || uploading}
           loading={sending}
-          aria-label={onNotes ? "Send note" : "Send respond"}
+          aria-label={onNotes ? "Send note" : "Send respond"} title={onNotes ? "Send note" : "Send respond"}
         >
           {!sending ? <Send className="size-[18px]" /> : null}
         </Button>
@@ -1084,7 +1094,7 @@ export function CommentsModal({
             maxLength={1000}
             rows={3}
             className="w-full rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-[96px] resize-y text-[14px]"
-            aria-label="Reword your respond"
+            aria-label="Reword your respond" title="Reword your respond"
             placeholder="Say something"
           />
         </div>
@@ -1139,7 +1149,7 @@ export function CommentsModal({
                     setStickerOpen(false);
                   }}
                   className="aspect-square rounded-[12px] border border-line p-1 transition hover:border-accent/40"
-                  aria-label={row.name || "Sticker"}
+                  aria-label={row.name || "Sticker"} title={row.name || "Sticker"}
                 >
                   <img
                     src={row.url ?? undefined}

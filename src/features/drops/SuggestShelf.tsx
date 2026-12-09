@@ -131,7 +131,7 @@ export function SuggestShelf({
             type="button"
             onClick={onCut}
             className="flex size-9 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink"
-            aria-label="Cut this section"
+            aria-label="Cut this section" title="Cut this section"
           >
             <X className="size-[18px]" />
           </button>
@@ -140,7 +140,7 @@ export function SuggestShelf({
             type="button"
             onClick={onClose}
             className="flex size-9 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink"
-            aria-label="Close"
+            aria-label="Close" title="Close"
           >
             <X className="size-[18px]" />
           </button>

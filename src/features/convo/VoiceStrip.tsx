@@ -60,7 +60,7 @@ export function VoiceStrip({
         type="button"
         onClick={onDiscard}
         className="flex size-8 shrink-0 items-center justify-center rounded-full text-[var(--bad)] transition hover:bg-[color-mix(in_srgb,var(--bad)_12%,transparent)]"
-        aria-label="Throw this voice note away"
+        aria-label="Throw this voice note away" title="Throw this voice note away"
       >
         <Trash2 className="size-4" />
       </button>
@@ -68,7 +68,7 @@ export function VoiceStrip({
         type="button"
         onClick={onSend}
         className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition hover:brightness-105 active:scale-95"
-        aria-label="Send this voice note"
+        aria-label="Send this voice note" title="Send this voice note"
       >
         <Send className="size-4" />
       </button>

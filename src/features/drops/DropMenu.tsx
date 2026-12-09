@@ -1,4 +1,12 @@
-import { useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -9,6 +17,7 @@ import {
   Eye,
   EyeOff,
   Flag,
+  Clock,
   ImageDown,
   ListPlus,
   Pencil,
@@ -18,13 +27,13 @@ import {
   UserRound,
 } from "lucide-react";
 import { FaRegCommentDots } from "react-icons/fa6";
-import { Avatar } from "@/components/ui/Avatar";
 import { Modal, ConfirmDialog } from "@/components/overlays/Modal";
 import { SheetRow } from "@/features/profile/parts";
 import { ReportSheet } from "@/features/report/ReportSheet";
 import { ApiError, errorMessage } from "@/utils/errors";
 import { mediaBlob } from "@/utils/mediaCache";
 import { useSaved } from "@/hooks/useSaved";
+import { useLater } from "@/hooks/useLater";
 import { savedKindOf } from "@/store/saved";
 import { useToast } from "@/hooks/useToast";
 import { dropsService, type DropReaderFlags } from "@/services/drops.service";
@@ -58,10 +67,13 @@ export function DropMenu({
   onStats,
   onPlaylist,
   onChanged,
+  anchor,
 }: {
   drop: Drop;
   open: boolean;
   onClose: () => void;
+  /** The ⋮ that opened it: given, the menu opens under it as a dropdown. */
+  anchor?: RefObject<HTMLElement | null>;
   /** It is gone from this reader's feed — hidden, or taken down by its author. */
   onRemoved?: () => void;
   /** Open this post in the composer. Drawn only where the caller can do it. */
@@ -77,6 +89,7 @@ export function DropMenu({
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { has, toggle: toggleSaved } = useSaved();
+  const later = useLater();
   const [report, setReport] = useState(false);
   const [confirmTrash, setConfirmTrash] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
@@ -273,28 +286,20 @@ export function DropMenu({
     }
   }
 
-  return (
-    <>
-      <Modal
-        open={open}
-        onClose={onClose}
-        title={name}
-        description={`@${drop.author.username}`}
-        size="sm"
-      >
-        <div className="pb-2">
-          <div className="flex items-center gap-3 px-4 py-3">
-            <Avatar user={drop.author} size={40} />
-            <span className="min-w-0">
-              <span className="block truncate text-[14px] font-extrabold">{name}</span>
-              <span className="block truncate text-[11.5px] text-dim">@{drop.author.username}</span>
-            </span>
-          </div>
+  const Row = (props: {
+    icon: ReactNode;
+    label: string;
+    line?: string;
+    onClick: () => void;
+    danger?: boolean;
+  }) => <SheetRow {...props} dense={Boolean(anchor)} />;
 
+  const rows = (
+    <>
           {/* One row on anybody's post as on my own: a save is not a reaction
               and reaches nobody, so there is nothing about saving my own that
               differs from saving somebody else's. */}
-          <SheetRow
+          <Row
             icon={
               <Bookmark className={saved ? "size-[18px] fill-current" : "size-[18px]"} />
             }
@@ -305,8 +310,25 @@ export function DropMenu({
             }}
           />
 
+          {drop.kind === "video" && !dropIsVibe(drop) ? (
+            <Row
+              icon={
+                <Clock
+                  className={
+                    later.has(drop.id) ? "size-[18px] fill-current" : "size-[18px]"
+                  }
+                />
+              }
+              label={later.has(drop.id) ? "In Watch later" : "Watch later"}
+              onClick={() => {
+                void later.toggle(drop.id, !later.has(drop.id));
+                onChanged?.();
+              }}
+            />
+          ) : null}
+
           {dropIsSound(drop) && onPlaylist ? (
-            <SheetRow
+            <Row
               icon={<ListPlus className="size-[18px]" />}
               label="Add to a playlist"
               onClick={() => {
@@ -320,7 +342,7 @@ export function DropMenu({
               row over it would not say which, and a clip is a different kind of
               file with its own answer on a page. */}
           {drop.kind === "image" && drop.asset?.content_url ? (
-            <SheetRow
+            <Row
               icon={<ImageDown className="size-[18px]" />}
               label="Save to gallery"
               line="Keeps a copy in this computer's downloads."
@@ -328,10 +350,12 @@ export function DropMenu({
             />
           ) : null}
 
+          <div className="mx-2 my-1 h-px bg-line" />
+
           {drop.mine ? (
             <>
               {onStats ? (
-                <SheetRow
+                <Row
                   icon={<ChartColumn className="size-[18px]" />}
                   label="See statistics"
                   onClick={() => {
@@ -340,24 +364,25 @@ export function DropMenu({
                   }}
                 />
               ) : null}
-              <SheetRow
+              <Row
                 icon={<FaRegCommentDots className="size-[18px]" />}
                 label={drop.comments_off ? "Turn on comments" : "Turn off comments"}
                 onClick={() => void toggleDoor("comments_off")}
               />
-              <SheetRow
+              <Row
                 icon={drop.likes_off ? <Bell className="size-[18px]" /> : <BellOff className="size-[18px]" />}
                 label={drop.likes_off ? "Show felt count" : "Hide felt count"}
                 line={drop.likes_off ? undefined : "Only you will see it."}
                 onClick={() => void toggleDoor("likes_off")}
               />
-              <SheetRow
+              <Row
                 icon={<Pin className={pinned ? "size-[18px] fill-current" : "size-[18px]"} />}
                 label={pinned ? "Unpin from profile" : "Pin to profile"}
                 onClick={() => void togglePin()}
               />
+              <div className="mx-2 my-1 h-px bg-line" />
               {onEdit ? (
-                <SheetRow
+                <Row
                   icon={<Pencil className="size-[18px]" />}
                   label="Update"
                   onClick={() => {
@@ -366,7 +391,9 @@ export function DropMenu({
                   }}
                 />
               ) : null}
-              <SheetRow
+              <div className="mx-2 my-1 h-px bg-line" />
+              <Row
+                danger
                 icon={<Trash className="size-[18px]" />}
                 label="Take it down"
                 onClick={() => {
@@ -377,7 +404,7 @@ export function DropMenu({
             </>
           ) : (
             <>
-              <SheetRow
+              <Row
                 icon={<UserRound className="size-[18px]" />}
                 label="About this account"
                 onClick={() => {
@@ -385,7 +412,7 @@ export function DropMenu({
                   navigate(`/app/u/${drop.author.username}`);
                 }}
               />
-              <SheetRow
+              <Row
                 icon={hidden ? <Eye className="size-[18px]" /> : <EyeOff className="size-[18px]" />}
                 label={hidden ? "Interested" : "Not interested"}
                 line={hidden ? undefined : "You will not be shown that again."}
@@ -396,19 +423,20 @@ export function DropMenu({
                   names the kind with the server's own word for it, so the menu
                   never offers to mute a string nobody can see. */}
               {drop.format && drop.format_label ? (
-                <SheetRow
+                <Row
                   icon={<ThumbsDown className="size-[18px]" />}
                   label={`Less ${drop.format_label}`}
                   line="You will see fewer of these. Nothing else changes."
                   onClick={() => less.mutate()}
                 />
               ) : null}
-              <SheetRow
+              <Row
                 icon={muted ? <Bell className="size-[18px]" /> : <BellOff className="size-[18px]" />}
                 label={muted ? "Unmute" : "Mute"}
                 onClick={() => (muted ? void unmute() : mute.mutate())}
               />
-              <SheetRow
+              <div className="mx-2 my-1 h-px bg-line" />
+              <Row
                 icon={<Flag className="size-[18px]" />}
                 label="Report"
                 line={`A moderator looks at it. ${name} is not told.`}
@@ -419,8 +447,28 @@ export function DropMenu({
               />
             </>
           )}
-        </div>
-      </Modal>
+    </>
+  );
+
+  return (
+    <>
+      {anchor ? (
+        open ? (
+          <AnchoredMenu anchor={anchor} label={`${name} menu`} onClose={onClose}>
+            {rows}
+          </AnchoredMenu>
+        ) : null
+      ) : (
+        <Modal
+          open={open}
+          onClose={onClose}
+          title={name}
+          description={`@${drop.author.username}`}
+          size="sm"
+        >
+          <div className="py-1">{rows}</div>
+        </Modal>
+      )}
 
       <ReportSheet
         open={report}
@@ -446,5 +494,96 @@ export function DropMenu({
         icon={<Trash className="size-4" />}
       />
     </>
+  );
+}
+
+function AnchoredMenu({
+  anchor,
+  label,
+  onClose,
+  children,
+}: {
+  anchor: RefObject<HTMLElement | null>;
+  label: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const panel = useRef<HTMLDivElement | null>(null);
+  const [box, setBox] = useState<{ top: number; right: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const place = () => {
+      const node = anchor.current;
+      if (!node) return;
+      const rect = node.getBoundingClientRect();
+      if (rect.bottom < 0 || rect.top > window.innerHeight) {
+        onClose();
+        return;
+      }
+      const width = 264;
+      const left = Math.min(
+        Math.max(8, rect.right - width),
+        Math.max(8, window.innerWidth - width - 8),
+      );
+      setBox({
+        top: Math.round(rect.bottom + 6),
+        right: Math.max(8, Math.round(window.innerWidth - left - width)),
+      });
+    };
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    return () => {
+      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("resize", place);
+    };
+  }, [anchor, onClose]);
+
+  useEffect(() => {
+    const onDown = (event: PointerEvent) => {
+      const target = event.target as Node | null;
+      if (!target) return;
+      if (panel.current?.contains(target)) return;
+      if (anchor.current?.contains(target)) return;
+      onClose();
+    };
+    document.addEventListener("pointerdown", onDown, true);
+    return () => document.removeEventListener("pointerdown", onDown, true);
+  }, [anchor, onClose]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  useEffect(() => {
+    if (!box) return;
+    panel.current?.querySelector<HTMLElement>("button")?.focus();
+  }, [box]);
+
+  if (!box) return null;
+
+  return createPortal(
+    <>
+      <div
+        ref={panel}
+        role="menu"
+        aria-label={label}
+        style={{
+          top: box.top,
+          right: box.right,
+          maxHeight: `calc(100dvh - ${box.top + 12}px)`,
+        }}
+        className="fixed z-[80] w-[264px] animate-fade-up overflow-x-hidden overflow-y-auto overscroll-contain rounded-[12px] border border-line bg-card p-1 shadow-[0_10px_28px_rgb(0_0_0/0.14)]"
+      >
+        {children}
+      </div>
+    </>,
+    document.body,
   );
 }

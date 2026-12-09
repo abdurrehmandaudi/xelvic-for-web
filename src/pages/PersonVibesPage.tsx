@@ -60,7 +60,7 @@ export function PersonVibesPage() {
         <button
           type="button"
           onClick={close}
-          aria-label={t("Close")}
+          aria-label={t("Close")} title={t("Close")}
           className="absolute left-3 top-[calc(env(safe-area-inset-top,0px)_+_10px)] flex size-12 items-center justify-center rounded-full hover:bg-white/10"
         >
           <X className="size-6" strokeWidth={2.2} aria-hidden />
@@ -76,7 +76,7 @@ export function PersonVibesPage() {
         <button
           type="button"
           onClick={close}
-          aria-label={t("Close")}
+          aria-label={t("Close")} title={t("Close")}
           className="absolute left-3 top-[calc(env(safe-area-inset-top,0px)_+_10px)] flex size-12 items-center justify-center rounded-full hover:bg-white/10"
         >
           <X className="size-6" strokeWidth={2.2} aria-hidden />

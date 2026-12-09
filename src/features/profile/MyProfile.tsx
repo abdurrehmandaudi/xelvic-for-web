@@ -518,7 +518,7 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
                 type="button"
                 className="absolute inset-0 bg-transparent"
                 onClick={() => setMenu(false)}
-                aria-label={t("Close")}
+                aria-label={t("Close")} title={t("Close")}
                 tabIndex={-1}
               />
               <div
@@ -614,7 +614,7 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
                 <button
                   type="button"
                   onClick={() => setPanel(null)}
-                  aria-label={t("Close")}
+                  aria-label={t("Close")} title={t("Close")}
                   className="flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink active:scale-95"
                 >
                   <X className="size-5" />

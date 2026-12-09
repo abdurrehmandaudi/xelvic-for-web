@@ -40,7 +40,7 @@ export function DropPage() {
         }
         back
         actions={
-          <Link to="/app/drops" className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" aria-label="Back to the feed">
+          <Link to="/app/drops" className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" aria-label="Back to the feed" title="Back to the feed">
             <Home className="size-4" />
           </Link>
         }

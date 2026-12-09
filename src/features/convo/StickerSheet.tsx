@@ -197,7 +197,7 @@ export function StickerSheet({
             value={find}
             onChange={(event) => setFind(event.target.value)}
             placeholder="Search stickers"
-            aria-label="Search stickers"
+            aria-label="Search stickers" title="Search stickers"
             className="h-8 w-full rounded-md border border-line bg-card pl-8 pr-8 text-[12px] font-medium text-ink outline-none transition placeholder:text-dim focus:border-accent"
           />
           {find ? (
@@ -205,7 +205,7 @@ export function StickerSheet({
               type="button"
               onClick={() => setFind("")}
               className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-dim transition hover:text-ink"
-              aria-label="Clear the search"
+              aria-label="Clear the search" title="Clear the search"
             >
               <X className="size-3.5" />
             </button>

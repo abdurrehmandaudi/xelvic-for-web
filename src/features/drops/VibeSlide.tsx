@@ -130,7 +130,7 @@ export function VibeSlide({
     state.running = 0;
   }
 
- 
+
   function reportLook(swiped: boolean) {
     const state = look.current;
     if (state.reported) return;
@@ -578,7 +578,7 @@ export function VibeSlide({
           <div className="flex items-center gap-2.5">
             <Link
               to={`/app/u/${encodeURIComponent(vibe.author.username)}`}
-              aria-label={`Open @${handle}'s profile`}
+              aria-label={`Open @${handle}'s profile`} title={`Open @${handle}'s profile`}
               className="flex min-w-0 flex-1 items-center gap-2.5"
             >
               <Avatar user={vibe.author} size={36} />
@@ -704,7 +704,7 @@ export function VibeSlide({
               max={Math.max(1, total)}
               step={1}
               value={shown}
-              aria-label="Seek"
+              aria-label="Seek" title="Seek"
               onPointerDown={() => {
                 setHeld(true);
                 setScrub(atMs);
@@ -734,7 +734,7 @@ export function VibeSlide({
                   type="button"
                   onClick={() => setRate(value)}
                   aria-pressed={on}
-                  aria-label={`${rateLabel(value)} speed`}
+                  aria-label={`${rateLabel(value)} speed`} title={`${rateLabel(value)} speed`}
                   className={cn(
                     "inline-flex items-center gap-[1.5px] rounded-full px-3.5 py-[6px] transition",
                     on

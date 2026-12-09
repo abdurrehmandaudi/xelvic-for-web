@@ -95,7 +95,7 @@ export function OwnQrPage() {
                     size="sm"
                     variant="ghost"
                     onClick={handleCopy}
-                    aria-label={copied ? "Copied" : "Copy code"}
+                    aria-label={copied ? "Copied" : "Copy code"} title={copied ? "Copied" : "Copy code"}
                     icon={copied ? <Check className="size-3.5 text-[var(--good)]" /> : <Copy className="size-3.5" />}
                   />
                 </div>

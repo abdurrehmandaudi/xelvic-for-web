@@ -188,7 +188,7 @@ export function ComposeMoment({
                     onClick={() => setPicks((current) => current.filter((_, at) => at !== index))}
                     disabled={busy}
                     className="absolute right-0.5 top-0.5 flex size-5 items-center justify-center rounded-full bg-black/65 text-white"
-                    aria-label={`Remove piece ${index + 1}`}
+                    aria-label={`Remove piece ${index + 1}`} title={`Remove piece ${index + 1}`}
                   >
                     <X className="size-3" />
                   </button>

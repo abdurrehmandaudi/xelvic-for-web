@@ -46,7 +46,6 @@ import {
 } from "./model";
 import { useSaved } from "@/hooks/useSaved";
 import { savedKindOf } from "@/store/saved";
-import { useClipSound } from "@/hooks/useClipSound";
 import type { Asset, Drop, Poll, UserCard } from "@/types/api";
 
 /**
@@ -324,7 +323,7 @@ export function DropCard({
       )}
     >
       <header className="flex items-center gap-2.5 px-3.5 pb-2 pt-2.5">
-        <Link to={`/app/u/${drop.author.username}`} className="shrink-0" aria-label={name}>
+        <Link to={`/app/u/${drop.author.username}`} className="shrink-0" aria-label={name} title={name}>
           <Avatar user={drop.author} size={36} ring={live.has(String(drop.author.id))} />
         </Link>
         <div className="min-w-0 flex-1">
@@ -362,7 +361,7 @@ export function DropCard({
           type="button"
           onClick={() => setMenuOpen(true)}
           className="inline-flex flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -mr-1.5 size-9"
-          aria-label="Post options"
+          aria-label="Post options" title="Post options"
         >
           <EllipsisVertical className="size-4" />
         </button>
@@ -576,7 +575,7 @@ function Act({
     <button
       type="button"
       onClick={onClick}
-      aria-label={value === null || value === undefined ? label : `${label}, ${value}`}
+      aria-label={value === null || value === undefined ? label : `${label}, ${value}`} title={value === null || value === undefined ? label : `${label}, ${value}`}
       className={cn(
         "inline-flex min-h-9 items-center gap-1.5 rounded-[20px] px-2.5 py-1.5 text-[12.5px] font-bold transition",
         on ? "text-accent" : "text-dim hover:text-ink",
@@ -659,10 +658,10 @@ function Media({
     }
     onDoubleTap();
   }
-  // The app's clip rule, in the feed's own words: silent unless the phone was
-  // told otherwise, and playing only while it is the card in front of the
-  // reader. Two answers, both held by `sound.ts` and by the observer below.
-  const { muted, toggle: toggleMute } = useClipSound();
+  // The feed's clip rule: silent, because a clip nobody touched is a clip the
+  // browser will not let talk, and playing only while it is the card in front of
+  // the reader. Two answers, both held here and by the observer below.
+  const [muted, setMuted] = useState(true);
   const [near, setNear] = useState(false);
   const [inView, setInView] = useState(false);
 
@@ -780,9 +779,9 @@ function Media({
                 // one thing it was not for.
                 onClick={(event) => {
                   event.stopPropagation();
-                  toggleMute();
+                  setMuted((value) => !value);
                 }}
-                aria-label={muted ? "Unmute" : "Mute"}
+                aria-label={muted ? "Unmute" : "Mute"} title={muted ? "Unmute" : "Mute"}
                 aria-pressed={!muted}
                 className="absolute end-2.5 top-2.5 flex size-9 items-center justify-center rounded-full bg-[rgb(8_8_12_/_0.52)] text-white backdrop-blur-sm transition hover:bg-[rgb(8_8_12_/_0.68)]"
               >
@@ -848,7 +847,7 @@ function Media({
                 <button
                   type="button"
                   onClick={() => go(page - 1)}
-                  aria-label="Previous picture"
+                  aria-label="Previous picture" title="Previous picture"
                   className="absolute inset-y-0 left-0 w-10"
                 />
               ) : null}
@@ -856,7 +855,7 @@ function Media({
                 <button
                   type="button"
                   onClick={() => go(page + 1)}
-                  aria-label="Next picture"
+                  aria-label="Next picture" title="Next picture"
                   className="absolute inset-y-0 right-0 w-10"
                 />
               ) : null}
@@ -890,7 +889,7 @@ function Media({
             <button
               type="button"
               onClick={onWho}
-              aria-label="Who is in it"
+              aria-label="Who is in it" title="Who is in it"
               className="absolute inset-0"
             />
           ) : null}

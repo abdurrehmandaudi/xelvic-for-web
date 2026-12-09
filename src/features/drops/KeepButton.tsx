@@ -7,9 +7,10 @@ import { useToast } from "@/hooks/useToast";
 import { socialService } from "@/services/social.service";
 import type { UserCard } from "@/types/api";
 
-/** What `/social/users/{id}/follow/` answers: the gate, and what it offers now. */
+/** What `/social/users/{id}/follow/` answers: the relation, the gate, the call to action. */
 interface PeopleState {
   relation?: { following?: boolean; requested?: boolean; blocked?: boolean } | null;
+  gate?: { action?: string | null; cta?: string | null } | null;
   cta?: string | null;
   action?: string | null;
 }
@@ -32,6 +33,7 @@ export function KeepButton({
   const queryClient = useQueryClient();
   const [gate, setGate] = useState<PeopleState | null>(null);
   const [busy, setBusy] = useState(false);
+  const [asked, setAsked] = useState(known || kept);
   const [followed, setFollowed] = useState<boolean | null>(
     known ? false : kept ? true : null,
   );
@@ -40,63 +42,92 @@ export function KeepButton({
   useEffect(() => {
     if (known || kept) return;
     let live = true;
+    setAsked(false);
     void socialService
-      .user<{ gate?: PeopleState | null }>(author.username)
-      .then((profile) => {
+      .gate<PeopleState>(author.id)
+      .then((answer) => {
         if (!live) return;
-        const answer = profile.gate ?? null;
-        setGate(answer);
-        setFollowed(answer?.relation?.following === true);
+        // The relation and the gate arrive side by side at the top of the
+        // answer — a reader that looks for the relation *inside* the gate finds
+        // nothing and draws a Keep for somebody already kept. See
+        // `PeopleView.state` in the backend.
+        const relation = answer?.relation ?? null;
+        setGate(answer ?? null);
+        setFollowed(relation?.following === true);
         setRequested(
-          answer?.action === "withdraw" || answer?.relation?.requested === true,
+          relation?.requested === true ||
+            answer?.action === "withdraw" ||
+            answer?.gate?.action === "withdraw",
         );
+        setAsked(true);
       })
       .catch(() => {
-        if (live) setFollowed(null);
+        if (!live) return;
+        setFollowed(null);
+        setAsked(true);
       });
     return () => {
       live = false;
     };
-  }, [known, kept, author.username]);
+  }, [known, kept, author.id]);
 
+  if (!asked) {
+    return (
+      <span
+        aria-hidden
+        className={cn(
+          "h-7 w-[62px] shrink-0 animate-pulse rounded-full bg-ink-6",
+          className,
+        )}
+      />
+    );
+  }
   if (followed === null) return null;
 
   const on = followed || requested;
+
+  function settle(answer: PeopleState) {
+    const relation = answer?.relation ?? null;
+    const following = relation?.following === true;
+    const asking =
+      relation?.requested === true ||
+      answer?.action === "withdraw" ||
+      answer?.gate?.action === "withdraw";
+    setFollowed(following);
+    setRequested(asking && !following);
+  }
+
+  function refresh() {
+    void queryClient.invalidateQueries({ queryKey: ["drops"] });
+    void queryClient.invalidateQueries({ queryKey: ["feed"] });
+    void queryClient.invalidateQueries({ queryKey: ["profile", author.username] });
+  }
 
   async function tap() {
     if (busy) return;
     setBusy(true);
     try {
       if (on) {
-        const answer = followed
-          ? await socialService.unfollow<PeopleState>(author.id)
-          : await socialService.withdraw<PeopleState>(author.id);
-        setFollowed(answer.relation?.following === true);
-        setRequested(answer.relation?.requested === true);
-        void queryClient.invalidateQueries({ queryKey: ["drops"] });
-        void queryClient.invalidateQueries({ queryKey: ["feed"] });
-        void queryClient.invalidateQueries({
-          queryKey: ["profile", author.username],
-        });
+        settle(
+          followed
+            ? await socialService.unfollow<PeopleState>(author.id)
+            : await socialService.withdraw<PeopleState>(author.id),
+        );
+        refresh();
         return;
       }
-      if (gate?.action === "unblock") {
-        await socialService.unblock<PeopleState>(author.id);
-        setFollowed(null);
+      if (gate?.action === "unblock" || gate?.gate?.action === "unblock") {
+        const answer = await socialService.unblock<PeopleState>(author.id);
+        settle(answer);
+        setGate(answer);
+        refresh();
         return;
       }
       const answer = await socialService.follow<PeopleState>(author.id);
-      const following = answer.relation?.following === true;
-      const asked = answer.relation?.requested === true;
-      setFollowed(following);
-      setRequested(asked && !following);
-      if (following) {
-        void queryClient.invalidateQueries({ queryKey: ["drops"] });
-        void queryClient.invalidateQueries({ queryKey: ["feed"] });
-        void queryClient.invalidateQueries({
-          queryKey: ["profile", author.username],
-        });
-      } else if (asked) {
+      settle(answer);
+      if (answer?.relation?.following === true) {
+        refresh();
+      } else if (answer?.relation?.requested === true) {
         toast({
           title: "Asked.",
           description: "They will see it when they look.",
@@ -131,7 +162,9 @@ export function KeepButton({
         className,
       )}
     >
-      {busy ? "..." : requested ? "Requested" : followed ? "Keeping" : "Keep"}
+      <span className="relative -top-[1px]">
+        {busy ? "..." : requested ? "Requested" : followed ? "Keeping" : "Keep"}
+      </span>
     </button>
   );
 }

@@ -422,7 +422,7 @@ function AlertBubble({
               event.stopPropagation();
               onOpenPerson(alert.actor!.username);
             }}
-            aria-label={alertWho(alert)}
+            aria-label={alertWho(alert)} title={alertWho(alert)}
           />
         ) : null}
         {/* The badge is a mark, not a door: twenty points, in its own colour of
@@ -539,7 +539,7 @@ function AlertBubble({
               }}
               className="relative overflow-hidden rounded-[10px] bg-[color-mix(in_srgb,var(--ink)_6%,var(--card))]"
               style={{ width: TILE_W, height: TILE_H }}
-              aria-label={alertOpenLabel(alert)}
+              aria-label={alertOpenLabel(alert)} title={alertOpenLabel(alert)}
             >
               <AuthedImage src={preview.thumb} alt="" className="h-full w-full object-cover" />
               {preview.kind === "video" ? (

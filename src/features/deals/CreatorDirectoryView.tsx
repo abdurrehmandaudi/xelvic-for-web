@@ -72,7 +72,7 @@ export function CreatorDirectoryView() {
               <button
                 type="button"
                 className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-dim transition hover:text-ink"
-                aria-label="Clear"
+                aria-label="Clear" title="Clear"
                 onClick={() => {
                   setText("");
                   setQuery("");

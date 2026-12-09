@@ -99,7 +99,7 @@ function MineRailCard({
           type="button"
           onClick={onOpen}
           className="block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          aria-label={count ? `Your moments, ${count} up` : "Add to your moments"}
+          aria-label={count ? `Your moments, ${count} up` : "Add to your moments"} title={count ? `Your moments, ${count} up` : "Add to your moments"}
         >
           <span className="relative block h-[129px] w-full overflow-hidden rounded-[14px] bg-[color-mix(in_srgb,var(--accent)_10%,var(--card))]">
             {count ? (
@@ -126,7 +126,7 @@ function MineRailCard({
             type="button"
             onClick={onAdd}
             className="absolute right-1 top-[105px] flex size-[22px] items-center justify-center rounded-full border-2 border-card bg-accent text-on-accent"
-            aria-label="Add to your moments"
+            aria-label="Add to your moments" title="Add to your moments"
           >
             <Plus className="size-3" />
           </button>
@@ -195,7 +195,7 @@ function RailCard({
         // different statement. `silencedFade` on the phone is 0.55.
         row.silenced && "opacity-[0.55]",
       )}
-      aria-label={`${first}, ${row.count ?? 1} moments${row.seen ? ", already watched" : ""}`}
+      aria-label={`${first}, ${row.count ?? 1} moments${row.seen ? ", already watched" : ""}`} title={`${first}, ${row.count ?? 1} moments${row.seen ? ", already watched" : ""}`}
     >
       <span className="relative block h-[129px] w-full overflow-hidden rounded-[14px] bg-[color-mix(in_srgb,var(--accent)_12%,var(--card))]">
         <SensitiveVeil sensitive={row.sensitive} cover={row.cover ?? null} aspect={129 / 86}>

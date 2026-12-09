@@ -268,14 +268,14 @@ export function ShareSheet({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search people"
-              aria-label="Search people"
+              aria-label="Search people" title="Search people"
               className="h-10 w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-dim"
             />
             {query ? (
               <button
                 type="button"
                 onClick={() => setQuery("")}
-                aria-label="Clear the search"
+                aria-label="Clear the search" title="Clear the search"
                 className="inline-flex flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] size-7"
               >
                 <X className="size-4" />
@@ -308,7 +308,7 @@ export function ShareSheet({
                     type="button"
                     onClick={() => toggle(thread)}
                     aria-pressed={ticked}
-                    aria-label={`Send to ${title}`}
+                    aria-label={`Send to ${title}`} title={`Send to ${title}`}
                     className="group flex w-[72px] shrink-0 flex-col items-center pt-1.5 transition hover:-translate-y-0.5"
                   >
                     {/* A ring and a tick, not a colour laid over the picture:

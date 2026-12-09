@@ -375,6 +375,14 @@ export interface Drop {
    * to look up either.
    */
   recipe?: unknown;
+  renditions?: Rendition[];
+}
+
+export interface Rendition {
+  height: number;
+  url: string;
+  label?: string;
+  bytes?: number;
 }
 
 /**

@@ -163,7 +163,7 @@ export function PollMoment({
               onClick={onClose}
               disabled={busy}
               className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
-              aria-label="Close"
+              aria-label="Close" title="Close"
             >
               <X className="size-5" />
             </button>
@@ -173,7 +173,7 @@ export function PollMoment({
               onClick={() => setAudienceOpen(true)}
               disabled={busy}
               className="rounded-full px-2.5 py-2 text-[12px] font-semibold text-ink transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]"
-              aria-label={`Who this is for: ${audienceLabel(audience)}`}
+              aria-label={`Who this is for: ${audienceLabel(audience)}`} title={`Who this is for: ${audienceLabel(audience)}`}
             >
               {audienceLabel(audience)}
             </button>
@@ -190,7 +190,7 @@ export function PollMoment({
               rows={2}
               autoFocus
               placeholder="Ask something"
-              aria-label="The question"
+              aria-label="The question" title="The question"
               className="min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none w-full resize-none text-[17px] font-bold leading-6"
             />
 
@@ -199,7 +199,7 @@ export function PollMoment({
                 <button
                   type="button"
                   onClick={() => pickers.current.get(option.key)?.click()}
-                  aria-label={option.preview ? "Change this option's picture" : "Put a picture on this option"}
+                  aria-label={option.preview ? "Change this option's picture" : "Put a picture on this option"} title={option.preview ? "Change this option's picture" : "Put a picture on this option"}
                   className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-line bg-card text-dim"
                 >
                   {option.preview ? (
@@ -227,7 +227,7 @@ export function PollMoment({
                   onChange={(event) => setOption(option.key, { text: event.target.value })}
                   maxLength={80}
                   placeholder={`Option ${index + 1}`}
-                  aria-label={`Option ${index + 1}`}
+                  aria-label={`Option ${index + 1}`} title={`Option ${index + 1}`}
                   className="w-full min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none h-11 min-w-0 flex-1"
                 />
                 {options.length > MIN_OPTIONS ? (
@@ -235,7 +235,7 @@ export function PollMoment({
                     type="button"
                     onClick={() => removeOption(option.key)}
                     className="inline-flex items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] size-9 shrink-0"
-                    aria-label={`Remove option ${index + 1}`}
+                    aria-label={`Remove option ${index + 1}`} title={`Remove option ${index + 1}`}
                   >
                     <X className="size-4" />
                   </button>

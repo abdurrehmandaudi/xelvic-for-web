@@ -104,7 +104,7 @@ export function LogoShopView() {
               key={plate.key}
               type="button"
               onClick={() => void tap(plate)}
-              aria-label={open ? plate.name : `${plate.name}, locked`}
+              aria-label={open ? plate.name : `${plate.name}, locked`} title={open ? plate.name : `${plate.name}, locked`}
               aria-pressed={wearing}
               style={{ width: "calc((100% - 24px) / 3)" }}
               className="min-w-[64px] max-w-[132px] text-left"

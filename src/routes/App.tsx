@@ -39,6 +39,8 @@ import {
   TagPage,
   VibeStudioPage,
   VideosPage,
+  VideoSearchPage,
+  VideoWatchPage,
   WatchLaterPage,
 } from "@/routes/lazyPages";
 import { NotFoundPage, ProtectedRoute, PublicOnly } from "@/routes/ProtectedRoute";
@@ -129,7 +131,9 @@ export default function App() {
           element={<LazyPage page={PlaylistPage} />}
         />
         <Route path="videos" element={<LazyPage page={VideosPage} />} />
+        <Route path="videos/search" element={<LazyPage page={VideoSearchPage} />} />
         <Route path="videos/watch-later" element={<LazyPage page={WatchLaterPage} />} />
+        <Route path="videos/w/:videoId" element={<LazyPage page={VideoWatchPage} />} />
         <Route path="kids" element={<LazyPage page={KidsPage} />} />
         <Route path="live" element={<LazyPage page={LivePage} />} />
         <Route path="live/:id" element={<LazyPage page={RoomPage} />} />

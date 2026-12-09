@@ -1247,7 +1247,7 @@ export function PhotoEditor({
             type="button"
             onClick={cancelEditor}
             className="flex size-10 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur"
-            aria-label="Close editor"
+            aria-label="Close editor" title="Close editor"
           >
             <X className="size-5" />
           </button>
@@ -1256,7 +1256,7 @@ export function PhotoEditor({
               type="button"
               onClick={exitTool}
               className="flex size-11 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur"
-              aria-label="Back"
+              aria-label="Back" title="Back"
             >
               <ArrowLeft className="size-5" />
             </button>
@@ -1268,7 +1268,7 @@ export function PhotoEditor({
             onClick={undo}
             disabled={historyCount === 0}
             className="flex size-10 items-center justify-center rounded-full bg-black/35 text-white/80 backdrop-blur disabled:opacity-30"
-            aria-label="Undo"
+            aria-label="Undo" title="Undo"
           >
             <Undo2 className="size-5" />
           </button>
@@ -1553,7 +1553,7 @@ export function PhotoEditor({
                       corner === "sw" && "bottom-0 left-0 cursor-nesw-resize",
                       corner === "se" && "bottom-0 right-0 cursor-nwse-resize",
                     )}
-                    aria-label={`Crop ${corner}`}
+                    aria-label={`Crop ${corner}`} title={`Crop ${corner}`}
                   >
                     <span
                       className={cn(
@@ -1631,7 +1631,7 @@ export function PhotoEditor({
                     )
                   }
                   className="flex h-[27px] w-[27px] items-center justify-center rounded-full bg-black/30 text-white"
-                  aria-label="Zoom out"
+                  aria-label="Zoom out" title="Zoom out"
                 >
                   <Minus className="size-3.5" />
                 </button>
@@ -1650,7 +1650,7 @@ export function PhotoEditor({
                     )
                   }
                   className="flex h-[27px] w-[27px] items-center justify-center rounded-full bg-black/30 text-white backdrop-blur-sm"
-                  aria-label="Zoom in"
+                  aria-label="Zoom in" title="Zoom in"
                 >
                   <Plus className="size-3.5" />
                 </button>
@@ -1770,7 +1770,7 @@ export function PhotoEditor({
                   }}
                   placeholder="Type something"
                   maxLength={140}
-                  aria-label="Text"
+                  aria-label="Text" title="Text"
                   className="h-9 min-w-0 flex-1 bg-transparent text-[15px] font-semibold text-ink outline-none placeholder:text-dim"
                   style={{ fontFamily: fontByKey(selectedText.font).css }}
                 />
@@ -1786,7 +1786,7 @@ export function PhotoEditor({
                     })
                   }
                   className="flex size-9 shrink-0 touch-manipulation items-center justify-center rounded-full text-dim transition hover:bg-surface-3 hover:text-ink active:scale-95"
-                  aria-label="Rotate text left"
+                  aria-label="Rotate text left" title="Rotate text left"
                 >
                   <RotateCcw className="size-5" />
                 </button>
@@ -1798,7 +1798,7 @@ export function PhotoEditor({
                     })
                   }
                   className="flex size-9 shrink-0 touch-manipulation items-center justify-center rounded-full text-dim transition hover:bg-surface-3 hover:text-ink active:scale-95"
-                  aria-label="Rotate text right"
+                  aria-label="Rotate text right" title="Rotate text right"
                 >
                   <RotateCw className="size-5" />
                 </button>
@@ -1806,7 +1806,7 @@ export function PhotoEditor({
                   type="button"
                   onClick={() => deleteText(selectedText.id)}
                   className="flex size-9 shrink-0 touch-manipulation items-center justify-center rounded-full text-bad transition hover:bg-[color-mix(in_srgb,var(--bad)_12%,transparent)] active:scale-95"
-                  aria-label="Delete text"
+                  aria-label="Delete text" title="Delete text"
                 >
                   <Trash2 className="size-5" />
                 </button>
@@ -1863,7 +1863,7 @@ export function PhotoEditor({
                   })
                 }
                 className="flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-black text-dim transition enabled:hover:bg-surface-3 enabled:hover:text-ink enabled:active:scale-95 disabled:opacity-40"
-                aria-label="Smaller text"
+                aria-label="Smaller text" title="Smaller text"
               >
                 A-
               </button>
@@ -1883,7 +1883,7 @@ export function PhotoEditor({
                   )
                 }
                 className="min-w-0 flex-1 accent-[var(--accent)] disabled:opacity-40"
-                aria-label="Text size"
+                aria-label="Text size" title="Text size"
               />
               <button
                 type="button"
@@ -1895,7 +1895,7 @@ export function PhotoEditor({
                   })
                 }
                 className="flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-black text-dim transition enabled:hover:bg-surface-3 enabled:hover:text-ink enabled:active:scale-95 disabled:opacity-40"
-                aria-label="Larger text"
+                aria-label="Larger text" title="Larger text"
               >
                 A+
               </button>
@@ -1971,7 +1971,7 @@ export function PhotoEditor({
                     key={color}
                     type="button"
                     onClick={() => updateText(selectedText.id, { color })}
-                    aria-label={`Use ${color}`}
+                    aria-label={`Use ${color}`} title={`Use ${color}`}
                     aria-pressed={selectedText.color === color}
                     className={cn(
                       "size-8 shrink-0 touch-manipulation rounded-full border-2 shadow-sm transition active:scale-90",
@@ -2179,7 +2179,7 @@ export function PhotoEditor({
                     commit((current) => ({ ...current, audio: null }), true);
                   }}
                   className="flex size-9 items-center justify-center rounded-full bg-red-100 text-red-600 hover:bg-red-300"
-                  aria-label="Remove audio"
+                  aria-label="Remove audio" title="Remove audio"
                 >
                   <Trash2 className="size-4" />
                 </button>
@@ -2248,7 +2248,7 @@ export function PhotoEditor({
                       : "border-line",
                   )}
                   style={{ backgroundColor: color }}
-                  aria-label={`Draw with ${color}`}
+                  aria-label={`Draw with ${color}`} title={`Draw with ${color}`}
                 />
               ))}
             </div>
@@ -2264,7 +2264,7 @@ export function PhotoEditor({
                 value={drawWidth}
                 onChange={(event) => setDrawWidth(Number(event.target.value))}
                 className="min-w-0 flex-1 accent-[var(--accent)]"
-                aria-label="Pen size"
+                aria-label="Pen size" title="Pen size"
               />
               <button
                 type="button"
@@ -2416,7 +2416,7 @@ export function PhotoEditor({
                   "flex size-9 items-center justify-center rounded-full",
                   CHIP,
                 )}
-                aria-label="Rotate layer left"
+                aria-label="Rotate layer left" title="Rotate layer left"
               >
                 <RotateCcw className="size-4" />
               </button>
@@ -2431,7 +2431,7 @@ export function PhotoEditor({
                   "flex size-9 items-center justify-center rounded-full",
                   CHIP,
                 )}
-                aria-label="Rotate layer right"
+                aria-label="Rotate layer right" title="Rotate layer right"
               >
                 <RotateCw className="size-4" />
               </button>
@@ -2439,7 +2439,7 @@ export function PhotoEditor({
                 type="button"
                 onClick={() => deleteLayer(selectedLayer.id)}
                 className="flex size-9 items-center justify-center rounded-full bg-surface-2 text-accent"
-                aria-label="Delete layer"
+                aria-label="Delete layer" title="Delete layer"
               >
                 <Trash2 className="size-4" />
               </button>
@@ -2463,7 +2463,7 @@ export function PhotoEditor({
                   )
                 }
                 className="min-w-0 flex-1 accent-[var(--accent)]"
-                aria-label="Layer size"
+                aria-label="Layer size" title="Layer size"
               />
             </div>
           </section>
@@ -2511,7 +2511,7 @@ export function PhotoEditor({
                   type="button"
                   onClick={() => setTagOpen(false)}
                   className="flex size-9 items-center justify-center rounded-full bg-surface-2 hover:bg-surface-3"
-                  aria-label="Close"
+                  aria-label="Close" title="Close"
                 >
                   <X className="size-5" />
                 </button>
@@ -2708,7 +2708,7 @@ export function PhotoEditor({
                   value={stickerFind}
                   onChange={(event) => setStickerFind(event.target.value)}
                   placeholder="Search stickers"
-                  aria-label="Search stickers"
+                  aria-label="Search stickers" title="Search stickers"
                   className="h-10 min-w-0 flex-1 bg-transparent text-[13px] font-semibold text-ink outline-none placeholder:text-dim"
                 />
                 {stickerFind ? (
@@ -2716,7 +2716,7 @@ export function PhotoEditor({
                     type="button"
                     onClick={() => setStickerFind("")}
                     className="flex size-7 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-surface-3 hover:text-ink active:scale-95"
-                    aria-label="Clear sticker search"
+                    aria-label="Clear sticker search" title="Clear sticker search"
                   >
                     <X className="size-4" />
                   </button>
@@ -2761,7 +2761,7 @@ export function PhotoEditor({
                       type="button"
                       onClick={() => addSticker(row)}
                       className="group flex aspect-square touch-manipulation items-center justify-center rounded-lg border border-line/70 bg-surface-2 p-2 transition hover:border-accent/30 hover:bg-surface-3 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
-                      aria-label={row.name || "Sticker"}
+                      aria-label={row.name || "Sticker"} title={row.name || "Sticker"}
                     >
                       <img
                         src={mediaUrl(row.url) ?? row.url}

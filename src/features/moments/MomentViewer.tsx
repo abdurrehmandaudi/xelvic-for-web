@@ -930,7 +930,7 @@ export function MomentViewer({
           <Link
             to={author ? `/app/u/${author.username}` : "/app/moments"}
             onClick={onClose}
-            aria-label={`Open ${author?.name || author?.username || "profile"}`}
+            aria-label={`Open ${author?.name || author?.username || "profile"}`} title={`Open ${author?.name || author?.username || "profile"}`}
             className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2.5"
           >
             <Avatar user={author} size={36} />
@@ -1022,7 +1022,7 @@ export function MomentViewer({
               <button
                 type="button"
                 onClick={() => void openWho()}
-                aria-label="Who answered"
+                aria-label="Who answered" title="Who answered"
                 className="mb-2 flex flex-wrap items-center gap-2 self-start"
               >
                 {Object.entries(reaction.counts ?? {}).map(([face, number]) => (
@@ -1112,7 +1112,7 @@ export function MomentViewer({
                 }}
                 placeholder="Reply..."
                 maxLength={2200}
-                aria-label="Reply"
+                aria-label="Reply" title="Reply"
                 className="min-h-[44px] min-w-0 flex-1 rounded-[22px] border-0 px-4 text-[15px] text-white outline-none placeholder:text-white/50"
                 style={{ backgroundColor: CONTROL_FILL }}
               />
@@ -1134,7 +1134,7 @@ export function MomentViewer({
       <button
         type="button"
         onClick={() => go(index - 1)}
-        aria-label="Previous"
+        aria-label="Previous" title="Previous"
         className="absolute left-3 top-1/2 z-20 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full text-white/75 hover:bg-white/10 md:flex"
       >
         <ArrowLeft className="size-4" aria-hidden />
@@ -1142,7 +1142,7 @@ export function MomentViewer({
       <button
         type="button"
         onClick={() => go(index + 1)}
-        aria-label="Next"
+        aria-label="Next" title="Next"
         className="absolute right-3 top-1/2 z-20 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full text-white/75 hover:bg-white/10 md:flex"
       >
         <ArrowRight className="size-4" aria-hidden />
@@ -1154,7 +1154,7 @@ export function MomentViewer({
             <button
               key={face}
               type="button"
-              aria-label={face === liked ? `${face}, the one you gave` : face}
+              aria-label={face === liked ? `${face}, the one you gave` : face} title={face === liked ? `${face}, the one you gave` : face}
               onClick={() => {
                 setFacesOpen(false);
                 // Given rather than toggled: the button itself is what takes an

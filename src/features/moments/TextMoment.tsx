@@ -214,7 +214,7 @@ export function TextMoment({
               onClick={onClose}
               disabled={busy}
               className="flex size-10 items-center justify-center rounded-full transition hover:bg-[color-mix(in_srgb,currentColor_12%,transparent)]"
-              aria-label="Close"
+              aria-label="Close" title="Close"
               style={{ color: furniture }}
             >
               <X className="size-5" />
@@ -248,7 +248,7 @@ export function TextMoment({
               maxLength={2200}
               rows={4}
               placeholder="Write it in the frame..."
-              aria-label="The words on the card"
+              aria-label="The words on the card" title="The words on the card"
               className="max-h-full w-full resize-none bg-transparent text-center text-[28px] font-semibold leading-[1.3] outline-none placeholder:opacity-40"
               style={{ color: ink, caretColor: ink }}
             />
@@ -332,7 +332,7 @@ function Palette({
               type="button"
               onClick={() => onPick(colour)}
               disabled={disabled}
-              aria-label={`${label} ${colour}`}
+              aria-label={`${label} ${colour}`} title={`${label} ${colour}`}
               aria-pressed={chosen}
               className={cn("size-[30px] shrink-0 rounded-full transition", chosen && "scale-105")}
               style={{

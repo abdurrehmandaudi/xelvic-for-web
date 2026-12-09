@@ -150,17 +150,20 @@ export async function uploadAsset(file: File, options: UploadOptions = {}): Prom
     if (facts.height) form.append("height", String(facts.height));
     if (facts.thumb) form.append("thumb", facts.thumb);
   } else if (!options.skipMetadata && (kind === "video" || kind === "audio" || kind === "voice")) {
-    // A voice note that arrived with its own readings needs nothing decoded: it
-    // was measured as it was recorded, which is the only moment the length is
-    // known at all.
-    const known = kind === "voice" && options.durationMs !== undefined;
-    if (!known) {
-      const facts = await mediaFacts(file, kind === "video" ? "video" : "audio");
-      if (facts.width) form.append("width", String(facts.width));
-      if (facts.height) form.append("height", String(facts.height));
-      if (facts.duration_ms) form.append("duration_ms", String(facts.duration_ms));
+    // A length the caller already read costs nothing to send; a file whose
+    // length was measured while it played needs no second decode before the
+    // bytes go up, which is the difference between an upload that starts at
+    // once and one that waits on a metadata probe.
+    if (options.durationMs !== undefined) {
+      form.append("duration_ms", String(Math.round(options.durationMs)));
     } else {
-      form.append("duration_ms", String(Math.round(options.durationMs as number)));
+      const known = kind === "voice";
+      if (!known) {
+        const facts = await mediaFacts(file, kind === "video" ? "video" : "audio");
+        if (facts.width) form.append("width", String(facts.width));
+        if (facts.height) form.append("height", String(facts.height));
+        if (facts.duration_ms) form.append("duration_ms", String(facts.duration_ms));
+      }
     }
     if (options.waveform?.length) form.append("waveform", JSON.stringify(options.waveform));
   }

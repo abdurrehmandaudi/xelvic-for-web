@@ -216,6 +216,7 @@ import type {
   Poll,
   Track,
   Playlist,
+  ThreadCard,
   ThreadDetail,
   UserCard,
 } from "@/types/api";
@@ -1170,7 +1171,7 @@ function ChatSoundCard({ drop, onOpen }: { drop: Drop; onOpen: () => void }) {
           <button
             type="button"
             onClick={onOpen}
-            aria-label="Open this sound"
+            aria-label="Open this sound" title="Open this sound"
             className="absolute inset-0 z-[1]"
           />
           <span className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-t from-black/85 via-black/20 to-black/10" />
@@ -1220,7 +1221,7 @@ function ChatSoundCard({ drop, onOpen }: { drop: Drop; onOpen: () => void }) {
             type="button"
             onClick={toggle}
             disabled={!state.src}
-            aria-label={playing ? "Pause" : "Play"}
+            aria-label={playing ? "Pause" : "Play"} title={playing ? "Pause" : "Play"}
             className="absolute bottom-3 right-3 z-[3] flex size-11 items-center justify-center rounded-full border-2 border-white/30 bg-accent text-on-accent shadow-[0_10px_24px_rgba(0,0,0,0.3)] transition hover:scale-105 active:scale-95 disabled:opacity-50"
           >
             {playing ? (
@@ -1236,7 +1237,7 @@ function ChatSoundCard({ drop, onOpen }: { drop: Drop; onOpen: () => void }) {
             <button
               type="button"
               onClick={seek}
-              aria-label="Seek audio"
+              aria-label="Seek audio" title="Seek audio"
               className="flex h-9 min-w-0 flex-1 items-center gap-[2px]"
             >
               {bars.map((tall, index) => {
@@ -1368,7 +1369,7 @@ function ChatPhotoCard({
           onClick={onOpen}
           className="group relative block w-full overflow-hidden bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]"
           style={{ aspectRatio: `1 / ${shape}` }}
-          aria-label="Open this drop"
+          aria-label="Open this drop" title="Open this drop"
         >
           <AuthedImage
             src={source}
@@ -1445,7 +1446,7 @@ function ChatClipCard({
           onClick={onOpen}
           className="group relative block w-full overflow-hidden bg-[#08080c]"
           style={{ aspectRatio: `1 / ${shape}` }}
-          aria-label="Open this clip"
+          aria-label="Open this clip" title="Open this clip"
         >
           {poster ? (
             <AuthedImage
@@ -1637,7 +1638,7 @@ function ChatNoteCard({ drop, onOpen }: { drop: Drop; onOpen: () => void }) {
                           onOpen();
                         }}
                         className="inline-flex items-center px-1.5 text-[11.5px] font-extrabold leading-[1.45] text-accent transition"
-                        aria-label="Open the full note"
+                        aria-label="Open the full note" title="Open the full note"
                       >
                         More
                       </button>
@@ -1926,7 +1927,7 @@ function ChatDropCard({
               onClick={() => void toggleLike()}
               disabled={busy}
               className={cn(act, liked && "text-accent")}
-              aria-label={liked ? "Remove the felt" : "Felt"}
+              aria-label={liked ? "Remove the felt" : "Felt"} title={liked ? "Remove the felt" : "Felt"}
             >
               <Heart className={cn("size-4", liked && "fill-current")} />
               {drop.likes_off || likes <= 0 ? null : (
@@ -1937,7 +1938,7 @@ function ChatDropCard({
               type="button"
               onClick={() => setCommentsOpen(true)}
               className={act}
-              aria-label="Comments"
+              aria-label="Comments" title="Comments"
             >
               <FaRegCommentDots className="size-4" />
               {comments > 0 ? (
@@ -1948,7 +1949,7 @@ function ChatDropCard({
               type="button"
               onClick={openShare}
               className={act}
-              aria-label="Share"
+              aria-label="Share" title="Share"
             >
               <FiShare2 className="size-4" />
               {drop.shares > 0 ? (
@@ -1959,7 +1960,7 @@ function ChatDropCard({
               type="button"
               onClick={onReply}
               className={cn(act, "ml-auto")}
-              aria-label="Ping"
+              aria-label="Ping" title="Ping"
             >
               <Reply className="size-4" />
             </button>
@@ -2111,7 +2112,7 @@ function SparkSoundBand({
         onClick={toggle}
         disabled={!media.src}
         className="flex items-center gap-[5px] px-1 py-0.5 text-left disabled:opacity-60"
-        aria-label={playing ? "Pause the sound" : "Play the sound"}
+        aria-label={playing ? "Pause the sound" : "Play the sound"} title={playing ? "Pause the sound" : "Play the sound"}
       >
         <span className="flex size-[30px] shrink-0 items-center justify-center">
           {media.loading ? (
@@ -2297,7 +2298,7 @@ function SparkViewer({
             onClose();
           }}
           className="absolute right-2 top-[max(4px,env(safe-area-inset-top))] flex size-11 items-center justify-center rounded-full text-white transition hover:bg-white/10"
-          aria-label="Close Spark"
+          aria-label="Close Spark" title="Close Spark"
         >
           <X className="size-[22px]" />
         </button>
@@ -2339,7 +2340,7 @@ function SparkViewer({
             type="submit"
             disabled={!reply.trim() || sending}
             className="flex size-[44px] shrink-0 items-center justify-center rounded-full bg-accent text-white transition active:scale-95 disabled:bg-[color-mix(in_srgb,var(--accent)_35%,transparent)]"
-            aria-label="Send reply"
+            aria-label="Send reply" title="Send reply"
           >
             {sending ? (
               <Spinner className="size-[18px] text-white/70" />
@@ -2485,7 +2486,7 @@ function ChatStickerCard({
   const [failed, setFailed] = useState(false);
   const label = sticker.name || "Sticker";
   return (
-    <span className="block size-[150px] rounded-[10px]" role="img" aria-label={label}>
+    <span className="block size-[150px] rounded-[10px]" role="img" aria-label={label} >
       {failed ? (
         <span className="flex size-full items-center justify-center text-dim">
           <ImageOff className="size-[41px]" aria-hidden />
@@ -2557,7 +2558,7 @@ function ChatTrackCard({
             if (on) player.toggle();
             else player.play(track);
           }}
-          aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
+          aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`} title={playing ? `Pause ${track.title}` : `Play ${track.title}`}
           className="ml-0.5 flex size-[34px] shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition active:scale-95"
         >
           {playing ? (
@@ -2784,6 +2785,10 @@ function ChatStoryCard({
         onClick={() => void open()}
         disabled={story.gone}
         aria-label={
+          story.gone
+            ? "This moment is no longer there"
+            : `Watch @${story.author}'s moment`
+        } title={
           story.gone
             ? "This moment is no longer there"
             : `Watch @${story.author}'s moment`
@@ -3545,7 +3550,7 @@ function MessageBubble({
               plate,
               "transition hover:border-accent/40 active:scale-[0.98]",
             )}
-            aria-label={`Call back, ${call.media}`}
+            aria-label={`Call back, ${call.media}`} title={`Call back, ${call.media}`}
           >
             {inside}
           </button>
@@ -3731,7 +3736,7 @@ function MessageBubble({
                           mediaCaption && "rounded-b-none",
                           !bare && "min-w-[210px]",
                         )}
-                        aria-label="Play clip"
+                        aria-label="Play clip" title="Play clip"
                       >
                         <AuthedVideo
                           src={videoSrc}
@@ -3990,7 +3995,7 @@ function MessageBubble({
                       void onReact(message.reactions![0].emoji);
                     }
                   }}
-                  aria-label={group ? "Who reacted" : "React to this message"}
+                  aria-label={group ? "Who reacted" : "React to this message"} title={group ? "Who reacted" : "React to this message"}
                   style={{
                     backgroundColor: message.my_reaction
                       ? "color-mix(in srgb, var(--accent) 18%, var(--card))"
@@ -4230,6 +4235,8 @@ function FrameTiles({
             )}
             aria-label={
               row.asset?.kind === "video" ? "Play clip" : "Open photo"
+            } title={
+              row.asset?.kind === "video" ? "Play clip" : "Open photo"
             }
           >
             <FrameTile row={row} upload={uploadOf(row)} />
@@ -4345,7 +4352,7 @@ function MediaViewer({
           type="button"
           onClick={onClose}
           className="inline-flex size-10 flex-none items-center justify-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white"
-          aria-label="Close"
+          aria-label="Close" title="Close"
         >
           <X className="size-6" />
         </button>
@@ -4356,7 +4363,7 @@ function MediaViewer({
             type="button"
             onClick={() => onAt((at + items.length - 1) % items.length)}
             className="absolute left-2 z-10 inline-flex size-11 items-center justify-center rounded-full bg-black/45 text-white transition hover:bg-black/65"
-            aria-label="Previous"
+            aria-label="Previous" title="Previous"
           >
             <ChevronLeft className="size-6" />
           </button>
@@ -4381,7 +4388,7 @@ function MediaViewer({
             type="button"
             onClick={() => onAt((at + 1) % items.length)}
             className="absolute right-2 z-10 inline-flex size-11 items-center justify-center rounded-full bg-black/45 text-white transition hover:bg-black/65"
-            aria-label="Next"
+            aria-label="Next" title="Next"
           >
             <ChevronRight className="size-6" />
           </button>
@@ -4445,7 +4452,7 @@ function ThreadInfoPanel({
           type="button"
           onClick={onBack}
           className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -ml-1 shrink-0"
-          aria-label="Back to convo options"
+          aria-label="Back to convo options" title="Back to convo options"
         >
           <ArrowLeft className="size-5" />
         </button>
@@ -4466,7 +4473,7 @@ function ThreadInfoPanel({
           type="button"
           onClick={onClose}
           className="flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink active:scale-95"
-          aria-label="Close convo details"
+          aria-label="Close convo details" title="Close convo details"
         >
           <X className="size-4" />
         </button>
@@ -4831,7 +4838,7 @@ function MessageOptions({
                             : undefined,
                       }}
                       className="flex size-[46px] shrink-0 items-center justify-center rounded-full text-[24px] transition hover:bg-[var(--accent-soft)]"
-                      aria-label={`React with ${emoji}`}
+                      aria-label={`React with ${emoji}`} title={`React with ${emoji}`}
                     >
                       {emoji}
                     </button>
@@ -5223,7 +5230,7 @@ function PileHead({
         type="button"
         onClick={onClose}
         className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -ml-1"
-        aria-label="Done picking"
+        aria-label="Done picking" title="Done picking"
       >
         <X className="size-5" />
       </button>
@@ -6434,6 +6441,28 @@ export function ChatPage() {
       outbox.current.delete(clientId);
       saveOutbox();
       cache.arrive(response.message);
+      queryClient.setQueryData<{ threads: ThreadCard[]; unread: number }>(
+        ["threads"],
+        (current) => {
+          if (!current?.threads) return current;
+          const at = response.message.created_at;
+          return {
+            ...current,
+            threads: current.threads.map((row) =>
+              String(row.id) === String(threadId)
+                ? {
+                    ...row,
+                    status: "Sent",
+                    last_message_at: at ?? row.last_message_at,
+                    preview: row.preview
+                      ? { ...row.preview, mine: true, at: at ?? row.preview.at }
+                      : row.preview,
+                  }
+                : row,
+            ),
+          };
+        },
+      );
       if (isAgent && (kind === "text" || kind === "image")) {
         agentAsked(threadId);
       }
@@ -6984,7 +7013,7 @@ export function ChatPage() {
                 type="button"
                 onClick={() => navigate("/app/convo")}
                 className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -ml-1 md:hidden"
-                aria-label="Back to convos"
+                aria-label="Back to convos" title="Back to convos"
               >
                 <ArrowLeft className="size-5" />
               </button>
@@ -7025,7 +7054,7 @@ export function ChatPage() {
                       />
                     ) : null}
                     {thread.vaulted ? (
-                      <Lock className="size-3 text-dim" aria-label="Vaulted" />
+                      <Lock className="size-3 text-dim" aria-label="Vaulted"  />
                     ) : null}
                   </span>
                   {thread.kind === "group" ? (
@@ -7117,7 +7146,7 @@ export function ChatPage() {
                 }
               }}
               className="flex size-6 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink"
-              aria-label="Dismiss the agent note"
+              aria-label="Dismiss the agent note" title="Dismiss the agent note"
             >
               <X className="size-3.5" />
             </button>
@@ -7369,7 +7398,7 @@ export function ChatPage() {
             type="button"
             onClick={scrollToBottom}
             className="absolute bottom-28 right-4 z-20 flex size-10 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--accent)_18%,var(--line))] bg-card text-accent shadow-[0_6px_20px_rgba(17,17,26,0.12)] transition hover:-translate-y-0.5"
-            aria-label="Jump to latest"
+            aria-label="Jump to latest" title="Jump to latest"
           >
             <ChevronDown className="size-4" />
           </button>
@@ -7440,7 +7469,7 @@ export function ChatPage() {
                     type="button"
                     onClick={() => setReplyTo(null)}
                     className="inline-flex flex-none items-center justify-center border border-transparent transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 active:scale-[0.94] !size-7 !rounded-full text-dim hover:text-ink"
-                    aria-label="Cancel reply"
+                    aria-label="Cancel reply" title="Cancel reply"
                   >
                     <X className="size-5" />
                   </button>
@@ -7494,7 +7523,7 @@ export function ChatPage() {
                         type="button"
                         onClick={() => removeAttachment(at)}
                         className="absolute -right-1.5 -top-1.5 inline-flex size-[18px] items-center justify-center rounded-full border border-line bg-card text-dim shadow-sm transition hover:text-ink active:scale-90"
-                        aria-label={`Remove ${file.file.name}`}
+                        aria-label={`Remove ${file.file.name}`} title={`Remove ${file.file.name}`}
                       >
                         <X className="size-3" />
                       </button>
@@ -7589,7 +7618,7 @@ export function ChatPage() {
                         attachOpen && "bg-[var(--accent-soft)] text-accent",
                       )}
                       onClick={() => setAttachOpen((value) => !value)}
-                      aria-label="Add attachment"
+                      aria-label="Add attachment" title="Add attachment"
                       aria-expanded={attachOpen}
                     >
                       <Plus
@@ -7733,6 +7762,12 @@ export function ChatPage() {
                     !micReady && "hover:brightness-105",
                   )}
                   aria-label={
+                    voice.phase !== "idle"
+                      ? "Stop and send voice note"
+                      : micReady
+                        ? "Record a voice note"
+                        : "Send message"
+                  } title={
                     voice.phase !== "idle"
                       ? "Stop and send voice note"
                       : micReady

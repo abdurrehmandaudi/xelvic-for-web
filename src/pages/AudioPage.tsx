@@ -7,9 +7,14 @@ import {
   type ReactNode,
 } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   BarChart3,
+  Check,
   Download,
   Headphones,
   Link2,
@@ -50,6 +55,7 @@ import {
   AudioRowTile,
   PlaylistCover,
   RowLike,
+  moodName,
   playlistLine,
   playlistWhose,
   rowQueue,
@@ -66,9 +72,12 @@ import type {
   AudioBoard,
   AudioCategory,
   AudioCatalogue,
+  AudioLanguage,
+  AudioMood,
   AudioRow,
   AudioCreator,
   Playlist,
+  Track,
 } from "@/types/api";
 
 function linkToken(value: string) {
@@ -113,9 +122,13 @@ function TinyWave({
 
 function readRecentSearches(): string[] {
   try {
-    const value = JSON.parse(localStorage.getItem(STORAGE_KEYS.recentSearches) || "[]") as unknown;
+    const value = JSON.parse(
+      localStorage.getItem(STORAGE_KEYS.recentSearches) || "[]",
+    ) as unknown;
     return Array.isArray(value)
-      ? value.filter((item): item is string => typeof item === "string").slice(0, 6)
+      ? value
+          .filter((item): item is string => typeof item === "string")
+          .slice(0, 6)
       : [];
   } catch {
     return [];
@@ -126,7 +139,12 @@ function rememberSearch(word: string) {
   const text = word.trim();
   if (!text) return;
   try {
-    const next = [text, ...readRecentSearches().filter((one) => one.toLowerCase() !== text.toLowerCase())].slice(0, 6);
+    const next = [
+      text,
+      ...readRecentSearches().filter(
+        (one) => one.toLowerCase() !== text.toLowerCase(),
+      ),
+    ].slice(0, 6);
     localStorage.setItem(STORAGE_KEYS.recentSearches, JSON.stringify(next));
   } catch {
     // A private window can refuse storage.
@@ -142,6 +160,10 @@ function SuggestionRow({ word }: { word: string }) {
   );
 }
 
+function trackKey(row: { id: string | number; source?: string }) {
+  return `${row.source === "drop" ? "drop" : "track"}:${row.id}`;
+}
+
 function TrackResult({
   row,
   onPlay,
@@ -154,10 +176,19 @@ function TrackResult({
   const track = rowTrack(row);
   return (
     <span className="flex items-center gap-3 px-2.5 py-2">
-      <button type="button" onClick={(event) => { event.stopPropagation(); onPlay(); }} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+      <button
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation();
+          onPlay();
+        }}
+        className="flex min-w-0 flex-1 items-center gap-3 text-left"
+      >
         <Sleeve row={row} size={40} radius={10} />
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-semibold">{track.title}</span>
+          <span className="block truncate text-[13px] font-semibold">
+            {track.title}
+          </span>
           <span className="block truncate text-[11.5px] text-dim">
             {row.kind === "podcast" ? "Episode" : "Song"} · {track.artist}
           </span>
@@ -170,7 +201,7 @@ function TrackResult({
           onAdd();
         }}
         className="flex size-8 shrink-0 items-center justify-center rounded-full border border-line text-dim transition-colors duration-150 hover:border-accent/40 hover:text-accent"
-        aria-label={`Add ${track.title} to a playlist`}
+        aria-label={`Add ${track.title} to a playlist`} title={`Add ${track.title} to a playlist`}
       >
         <Plus className="size-4" aria-hidden />
       </button>
@@ -183,8 +214,12 @@ function PersonResult({ person }: { person: AudioCreator }) {
     <span className="flex items-center gap-3 px-2.5 py-2">
       <Avatar name={person.name} src={person.avatar ?? undefined} size={36} />
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold">{person.name || person.username}</span>
-        <span className="block truncate text-[11.5px] text-dim">@{person.username}</span>
+        <span className="block truncate text-[13px] font-semibold">
+          {person.name || person.username}
+        </span>
+        <span className="block truncate text-[11.5px] text-dim">
+          @{person.username}
+        </span>
       </span>
     </span>
   );
@@ -197,8 +232,12 @@ function PlaylistResult({ playlist }: { playlist: Playlist }) {
         <PlaylistArtwork playlist={playlist} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[13px] font-semibold">{playlist.name}</span>
-        <span className="block truncate text-[11.5px] text-dim">{playlistLine(playlist)}</span>
+        <span className="block truncate text-[13px] font-semibold">
+          {playlist.name}
+        </span>
+        <span className="block truncate text-[11.5px] text-dim">
+          {playlistLine(playlist)}
+        </span>
       </span>
     </span>
   );
@@ -461,7 +500,6 @@ function PlayDisc({ playing }: { playing: boolean }) {
 
 function RankCard({
   row,
-  rank,
   onOpen,
 }: {
   row: AudioRow;
@@ -478,18 +516,8 @@ function RankCard({
       onClick={() => onOpen(row)}
       className="group w-[168px] shrink-0 text-left focus-visible:outline-none"
     >
-      <span className="relative block h-[168px] w-[168px] overflow-hidden rounded-[16px]">
+      <span className="relative block h-[168px] w-[168px] overflow-hidden rounded-[14px]">
         <Artwork row={row} />
-        <span
-          className={cn(
-            "absolute left-2.5 top-2.5 flex size-8 items-center justify-center rounded-full text-[13px] font-semibold tabular-nums backdrop-blur-sm",
-            rank <= 3
-              ? "bg-accent text-on-accent"
-              : "bg-[rgb(10_10_16_/_0.5)] text-white",
-          )}
-        >
-          {rank}
-        </span>
         <span
           className={cn(
             "absolute bottom-2.5 right-2.5 transition-opacity duration-150",
@@ -503,7 +531,7 @@ function RankCard({
       </span>
       <span
         className={cn(
-          "mt-2.5 flex items-center gap-2",
+          "mt-1 flex items-center gap-2",
           on ? "text-accent" : "text-ink",
         )}
       >
@@ -536,7 +564,7 @@ function ShelfCard({
       onClick={() => onOpen(row)}
       className="group block w-full text-left focus-visible:outline-none"
     >
-      <span className="relative block aspect-square w-full overflow-hidden rounded-[16px]">
+      <span className="relative block aspect-square w-full overflow-hidden rounded-[14px]">
         <Artwork row={row} />
         <span
           className={cn(
@@ -551,7 +579,7 @@ function ShelfCard({
       </span>
       <span
         className={cn(
-          "mt-2.5 flex items-center gap-2",
+          "mt-1 flex items-center gap-2",
           on ? "text-accent" : "text-ink",
         )}
       >
@@ -588,25 +616,37 @@ function TrackRow({
     onOpen?.(row);
   };
   return (
-    <div className="group flex items-center gap-3 border-b border-line py-2 last:border-b-0">
+    <div className="group flex items-center gap-3 border-b border-line py-1.5 last:border-b-0">
       <button
         type="button"
         onClick={hear}
-        className="relative shrink-0 rounded-[12px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-        aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
+        className="group/sleeve relative shrink-0 overflow-hidden rounded-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+        aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`} title={playing ? `Pause ${track.title}` : `Play ${track.title}`}
       >
-        <Sleeve row={row} size={48} radius={12} />
-        {playing ? (
-          <span className="absolute inset-0 flex items-center justify-center rounded-[12px] bg-[rgb(10_10_16_/_0.45)]">
+        <Sleeve row={row} size={42} radius={10} />
+        <span
+          className={cn(
+            "absolute inset-0 flex items-center justify-center rounded-[10px] bg-[rgb(10_10_16_/_0.45)] transition-opacity duration-150",
+            on ? "opacity-100" : "opacity-0 group-hover/sleeve:opacity-100",
+          )}
+        >
+          {playing ? (
             <Pause className="size-4 fill-current text-white" aria-hidden />
-          </span>
+          ) : (
+            <Play
+              className="ml-0.5 size-4 fill-current text-white"
+              aria-hidden
+            />
+          )}
+        </span>
+        {playing ? (
+          <span
+            className="pointer-events-none absolute inset-0 rounded-[10px] ring-2 ring-accent"
+            aria-hidden
+          />
         ) : null}
       </button>
-      <button
-        type="button"
-        onClick={hear}
-        className="min-w-0 flex-1 text-left"
-      >
+      <button type="button" onClick={hear} className="min-w-0 flex-1 text-left">
         <span
           className={cn(
             "flex items-center gap-2",
@@ -635,7 +675,7 @@ function TrackRow({
             ? "border-transparent bg-accent text-on-accent"
             : "border-line text-dim hover:border-accent/40 hover:text-accent",
         )}
-        aria-label={playing ? "Pause" : `Play ${track.title}`}
+        aria-label={playing ? "Pause" : `Play ${track.title}`} title={playing ? "Pause" : `Play ${track.title}`}
       >
         {playing ? (
           <Pause className="size-4 fill-current" aria-hidden />
@@ -648,7 +688,7 @@ function TrackRow({
           type="button"
           onClick={() => onMore(row)}
           className="flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-          aria-label={`More about ${track.title}`}
+          aria-label={`More about ${track.title}`} title={`More about ${track.title}`}
         >
           <MoreVertical className="size-[18px]" aria-hidden />
         </button>
@@ -695,10 +735,12 @@ function NewPlaylistTile({ onClick }: { onClick: () => void }) {
       onClick={onClick}
       className="group block w-full text-left focus-visible:outline-none"
     >
-      <span className="flex aspect-square w-full items-center justify-center rounded-[16px] border border-line bg-[color-mix(in_srgb,var(--ink)_3%,transparent)] text-dim transition-colors duration-150 group-hover:border-accent/40 group-hover:text-accent">
-        <Plus className="size-7" aria-hidden />
+      <span className="relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-[16px] border border-dashed border-[color-mix(in_srgb,var(--ink)_22%,transparent)] bg-[color-mix(in_srgb,var(--ink)_2%,transparent)] transition-colors duration-150 group-hover:border-accent/50 group-hover:bg-[var(--accent-soft)] group-focus-visible:border-accent/50 group-focus-visible:bg-[var(--accent-soft)]">
+        <span className="flex size-11 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent)_13%,transparent)] text-accent transition-[background-color,color,transform] duration-150 group-hover:scale-[1.06] group-hover:bg-accent group-hover:text-on-accent">
+          <Plus className="size-5" aria-hidden />
+        </span>
       </span>
-      <span className="mt-2.5 block truncate text-[13px] font-medium">
+      <span className="mt-2.5 block truncate text-[13px] font-medium transition-colors duration-150 group-hover:text-accent">
         New playlist
       </span>
       <span className="block truncate text-[11.5px] text-dim">
@@ -753,17 +795,73 @@ function MakerTile({
   );
 }
 
+function FilterRow({
+  label,
+  values,
+  picked,
+  nameOf,
+  onPick,
+}: {
+  label: string;
+  values: string[];
+  picked?: string;
+  nameOf?: (value: string) => string;
+  onPick: (value: string) => void;
+}) {
+  return (
+    <div className="pt-4">
+      <p className="pb-1.5 text-[11px] font-medium text-dim">{label}</p>
+      <div className="no-scrollbar flex h-9 items-center gap-2 overflow-x-auto">
+        {values.map((value) => (
+          <button
+            key={value}
+            type="button"
+            onClick={() => onPick(value)}
+            aria-pressed={picked === value}
+            className={cn(
+              "shrink-0 rounded-full border px-3.5 py-1.5 text-[12.5px] font-medium transition-colors duration-150",
+              picked === value
+                ? "border-accent/50 bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] text-accent"
+                : "border-line bg-card text-ink hover:border-accent/40",
+            )}
+          >
+            {nameOf ? nameOf(value) : value}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function CategoryShelf({
   category,
+  languages,
+  moods,
+  current,
   onClose,
 }: {
   category: AudioCategory;
+  languages: AudioLanguage[];
+  moods: AudioMood[];
+  current?: string;
   onClose: () => void;
 }) {
+  const { toast } = useToast();
+  const [language, setLanguage] = useState<string | undefined>(
+    category.key === "language" ? current || undefined : undefined,
+  );
+  const [mood, setMood] = useState<string | undefined>(undefined);
+  const languageShelf = category.key === "language" && languages.length > 0;
+  const moodShelf = category.key === "mood" && moods.length > 0;
+
   const shelf = useInfiniteQuery({
-    queryKey: ["audio-shelf", category.key, "", "", ""],
+    queryKey: ["audio-shelf", category.key, language ?? "", mood ?? "", ""],
     queryFn: ({ pageParam }) =>
-      audioService.shelf(category.key, { page: Number(pageParam) }),
+      audioService.shelf(category.key, {
+        page: Number(pageParam),
+        language: language || undefined,
+        mood: mood || undefined,
+      }),
     initialPageParam: 1,
     getNextPageParam: (last) =>
       last.has_more ? (last.page ?? 1) + 1 : undefined,
@@ -790,6 +888,29 @@ function CategoryShelf({
     watcher.observe(node);
     return () => watcher.disconnect();
   }, [hasNextPage, isFetchingNextPage, fetchNextPage, rows.length]);
+
+  function pickLanguage(code: string) {
+    if (code === language) return;
+    const pick = languages.find((one) => one.code === code);
+    if ((pick?.total ?? 0) <= 0) {
+      toast({
+        title: `No audio in ${pick?.name || code.toUpperCase()} yet.`,
+        tone: "error",
+      });
+      return;
+    }
+    setLanguage(code);
+  }
+
+  function pickMood(next: string) {
+    if (next === mood) return;
+    const pick = moods.find((one) => one.key === next);
+    if ((pick?.total ?? 0) <= 0) {
+      toast({ title: `No audio in ${moodName(next)} yet.`, tone: "error" });
+      return;
+    }
+    setMood(next);
+  }
 
   const outcome = (first?.outcome ?? "").toLowerCase();
   const insufficient =
@@ -820,13 +941,38 @@ function CategoryShelf({
         </button>
       </div>
 
+      {languageShelf ? (
+        <FilterRow
+          label="Language"
+          values={languages.map((one) => one.code)}
+          picked={language}
+          nameOf={(code) =>
+            languages.find((one) => one.code === code)?.name ||
+            code.toUpperCase()
+          }
+          onPick={pickLanguage}
+        />
+      ) : null}
+      {moodShelf ? (
+        <FilterRow
+          label="Mood"
+          values={moods.map((one) => one.key)}
+          picked={mood}
+          nameOf={moodName}
+          onPick={pickMood}
+        />
+      ) : null}
+
       {shelf.isLoading ? (
         <div className="mt-6 flex items-center justify-center py-16">
           <LoaderCircle className="size-5 animate-spin text-dim" aria-hidden />
         </div>
       ) : shelf.isError ? (
         <div className="mt-4 rounded-[16px] border border-line bg-card">
-          <ErrorState error={shelf.error} onRetry={() => void shelf.refetch()} />
+          <ErrorState
+            error={shelf.error}
+            onRetry={() => void shelf.refetch()}
+          />
         </div>
       ) : !rows.length ? (
         <div className="mt-4 rounded-[16px] border border-line bg-card">
@@ -859,7 +1005,10 @@ function CategoryShelf({
           <div ref={foot} />
           {isFetchingNextPage ? (
             <div className="flex justify-center py-5">
-              <LoaderCircle className="size-5 animate-spin text-dim" aria-hidden />
+              <LoaderCircle
+                className="size-5 animate-spin text-dim"
+                aria-hidden
+              />
             </div>
           ) : hasNextPage ? (
             <div className="h-6" />
@@ -888,6 +1037,7 @@ export function AudioPage() {
   const [linkValue, setLinkValue] = useState("");
   const [moreRow, setMoreRow] = useState<AudioRow | null>(null);
   const [pickTrack, setPickTrack] = useState<AudioRow | null>(null);
+  const newShelfFor = useRef<AudioRow | null>(null);
   const [addingTo, setAddingTo] = useState<string | null>(null);
   const [postOpen, setPostOpen] = useState(false);
   const [lastVolume, setLastVolume] = useState(0.9);
@@ -974,6 +1124,27 @@ export function AudioPage() {
   const theirs = playlists.filter(
     (playlist) => !playlist.mine && !playlist.shared,
   );
+  const held = useQuery({
+    queryKey: [
+      "audio-playlist-keys",
+      mine.map((one) => `${one.id}:${one.count ?? 0}`).join(","),
+    ],
+    queryFn: async () => {
+      const keys: Record<string, true> = {};
+      const details = await Promise.all(
+        mine.map((one) => audioService.playlist(String(one.id))),
+      );
+      details.forEach((detail, index) => {
+        const id = String(mine[index]?.id ?? "");
+        detail.tracks.forEach((row) => {
+          keys[`${id}|${trackKey(row)}`] = true;
+        });
+      });
+      return keys;
+    },
+    enabled: mine.length > 0,
+    staleTime: 30_000,
+  });
   const recentTitle =
     home.data?.recent_source === "mine" ? "Recently played" : "Start here";
   const featured = player.current ?? hero;
@@ -998,6 +1169,7 @@ export function AudioPage() {
 
   async function invalidate() {
     await queryClient.invalidateQueries({ queryKey: ["audio-home"] });
+    await queryClient.invalidateQueries({ queryKey: ["audio-playlist-keys"] });
   }
 
   function playHero() {
@@ -1019,14 +1191,28 @@ export function AudioPage() {
     setPanel({ kind: "playlist", playlist });
   }
 
+  function addTrackToPlaylist(track: Track) {
+    setPickTrack({
+      id: track.id,
+      title: track.title,
+      name: track.title,
+      artist: track.artist,
+      kind: track.kind,
+      source: track.source,
+      seed: track.seed,
+      seconds: track.seconds,
+      cover: track.cover,
+    });
+  }
+
   function openDeck(row: AudioRow) {
     const index = recoRows.findIndex(
       (one) => String(one.id) === String(row.id),
     );
     setPanel({
       kind: "drops",
-      rows: recoRows,
-      start: index >= 0 ? index : 0,
+      rows: index > 0 ? recoRows.slice(index) : recoRows,
+      start: 0,
       next: drops.data?.next,
       hasMore: Boolean(drops.data?.has_more),
     });
@@ -1092,10 +1278,37 @@ export function AudioPage() {
         name: name.trim(),
         cover: coverId ?? null,
       });
+      const forTrack = newShelfFor.current;
+      newShelfFor.current = null;
+      let added = false;
+      if (forTrack) {
+        try {
+          await audioService.addTrack(
+            made.playlist.id,
+            forTrack.id,
+            forTrack.source === "drop",
+          );
+          added = true;
+        } catch {
+          added = false;
+        }
+      }
       await invalidate();
       setCreateOpen(false);
       setName("");
       setCover(null);
+      if (forTrack) {
+        toast(
+          added
+            ? { title: "Added to the new playlist", tone: "success" }
+            : {
+                title: "Playlist made",
+                description: "The track did not go on it.",
+                tone: "error",
+              },
+        );
+        return;
+      }
       toast({ title: "Playlist made", tone: "success" });
       navigate(`/app/audio/${made.playlist.id}`);
     } catch (error) {
@@ -1113,7 +1326,11 @@ export function AudioPage() {
     if (!pickTrack || addingTo) return;
     setAddingTo(playlist.id);
     try {
-      await audioService.addTrack(playlist.id, pickTrack.id);
+      await audioService.addTrack(
+        playlist.id,
+        pickTrack.id,
+        pickTrack.source === "drop",
+      );
       await invalidate();
       toast({ title: "Added to the playlist", tone: "success" });
       setPickTrack(null);
@@ -1146,9 +1363,7 @@ export function AudioPage() {
   }
 
   function openCategory(category: AudioCategory) {
-    setCategory((current) =>
-      current?.key === category.key ? null : category,
-    );
+    setCategory((current) => (current?.key === category.key ? null : category));
   }
 
   const words = asked.trim();
@@ -1183,7 +1398,9 @@ export function AudioPage() {
     ]
       .filter((one) => one.toLowerCase() !== words.toLowerCase())
       .slice(0, 3);
-    const queue = (found?.tracks ?? []).map((one) => rowTrack({ ...one, source: "catalogue" }));
+    const queue = (found?.tracks ?? []).map((one) =>
+      rowTrack({ ...one, source: one.source ?? "catalogue" }),
+    );
 
     suggestions.forEach((word) => {
       entries.push({
@@ -1217,7 +1434,7 @@ export function AudioPage() {
       });
     });
     (found?.tracks ?? []).slice(0, 6).forEach((track) => {
-      const row = { ...track, source: "catalogue" } as AudioRow;
+      const row = { ...track, source: track.source ?? "catalogue" } as AudioRow;
       const play = () => {
         rememberSearch(words);
         setRecentWords(readRecentSearches());
@@ -1225,7 +1442,13 @@ export function AudioPage() {
       };
       entries.push({
         key: `track-${track.id}`,
-        node: <TrackResult row={row} onPlay={play} onAdd={() => setPickTrack(row)} />,
+        node: (
+          <TrackResult
+            row={row}
+            onPlay={play}
+            onAdd={() => setPickTrack(row)}
+          />
+        ),
         run: play,
       });
     });
@@ -1277,7 +1500,8 @@ export function AudioPage() {
             onClick={entry.run}
             className={cn(
               "cursor-pointer rounded-[10px] transition-colors duration-150",
-              index === active && "bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]",
+              index === active &&
+                "bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]",
             )}
           >
             {entry.node}
@@ -1294,7 +1518,9 @@ export function AudioPage() {
           </p>
         ) : null}
         {words && !search.isLoading && !entries.length ? (
-          <p className="px-3 py-6 text-center text-[12.5px] text-dim">Nothing for “{words}”.</p>
+          <p className="px-3 py-6 text-center text-[12.5px] text-dim">
+            Nothing for “{words}”.
+          </p>
         ) : null}
       </div>
       <div className="flex items-center justify-between border-t border-line px-3 py-2 text-[10.5px] text-dim">
@@ -1310,7 +1536,7 @@ export function AudioPage() {
         <div className="mx-auto flex h-14 w-full max-w-[1600px] items-center gap-3 px-4 sm:px-6 lg:px-8">
           <Link
             to={user ? `/app/u/${user.username}` : "/app"}
-            aria-label="Your profile"
+            aria-label="Your profile" title="Your profile"
             className="hidden shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:block"
           >
             <Avatar user={user} name={user?.name} size={36} />
@@ -1319,7 +1545,10 @@ export function AudioPage() {
             Audio
           </h1>
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-3">
-            <div ref={searchBox} className="relative min-w-0 flex-1 sm:max-w-[420px]">
+            <div
+              ref={searchBox}
+              className="relative min-w-0 flex-1 sm:max-w-[420px]"
+            >
               <div className="flex h-10 items-center gap-2.5 rounded-full border border-line bg-card px-3 focus-within:border-accent/50">
                 <Search className="size-5 shrink-0 text-dim" aria-hidden />
                 <input
@@ -1335,7 +1564,7 @@ export function AudioPage() {
                   className="h-full min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-dim"
                   autoComplete="off"
                   spellCheck={false}
-                  aria-label="Search the catalogue"
+                  aria-label="Search the catalogue" title="Search the catalogue"
                   aria-expanded={searchOpen}
                 />
                 {typed ? (
@@ -1347,7 +1576,7 @@ export function AudioPage() {
                       setActive(-1);
                     }}
                     className="flex size-6 shrink-0 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:text-ink"
-                    aria-label="Clear search"
+                    aria-label="Clear search" title="Clear search"
                   >
                     <X className="size-4" />
                   </button>
@@ -1359,7 +1588,7 @@ export function AudioPage() {
               <Link
                 to="/app/audio/studio"
                 className="hidden size-10 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink lg:flex"
-                aria-label="Your studio"
+                aria-label="Your studio" title="Your studio"
               >
                 <BarChart3 className="size-[19px]" />
               </Link>
@@ -1367,7 +1596,7 @@ export function AudioPage() {
                 type="button"
                 onClick={() => setLinkOpen(true)}
                 className="hidden size-10 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink lg:flex"
-                aria-label="Open a playlist link"
+                aria-label="Open a playlist link" title="Open a playlist link"
               >
                 <Link2 className="size-[19px]" />
               </button>
@@ -1390,7 +1619,7 @@ export function AudioPage() {
                 className="h-10 w-10 min-h-10 shrink-0 rounded-full px-0 sm:w-auto sm:px-2.5"
                 onClick={() => setPostOpen(true)}
                 icon={<Plus className="size-[18px]" aria-hidden />}
-                aria-label="Add post"
+                aria-label="Add post" title="Add post"
               >
                 <span className="hidden text-[13.5px] sm:inline">Add Post</span>
               </Button>
@@ -1400,7 +1629,7 @@ export function AudioPage() {
       </header>
 
       <main className="mx-auto w-full max-w-[1600px] px-1 pb-[calc(104px+env(safe-area-inset-bottom,0px))] md:pb-16 lg:px-2">
-        <div className={cn("flex items-start", panel ? "gap-6 xl:gap-8" : undefined)}>
+        <div className={cn("flex items-start", panel ? "gap-2" : undefined)}>
           <div className="min-w-0 flex-1">
             {home.isLoading ? (
               <PageSkeleton rows={3} />
@@ -1427,6 +1656,10 @@ export function AudioPage() {
                           onClick={playHero}
                           className="group relative block w-full rounded-xl shadow-[0_8px_20px_-26px_rgb(19_19_26_/_0.55)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                           aria-label={
+                            featuredPlaying
+                              ? "Pause"
+                              : `Play ${trackLine(featured)}`
+                          } title={
                             featuredPlaying
                               ? "Pause"
                               : `Play ${trackLine(featured)}`
@@ -1498,7 +1731,7 @@ export function AudioPage() {
                               type="button"
                               onClick={() => player.previous()}
                               className="flex size-10 items-center justify-center rounded-full border border-line text-ink transition-colors duration-150 hover:border-accent/40 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                              aria-label="Previous"
+                              aria-label="Previous" title="Previous"
                             >
                               <SkipBack
                                 className="size-4 fill-current"
@@ -1510,6 +1743,10 @@ export function AudioPage() {
                               onClick={playHero}
                               className="flex size-11 items-center justify-center rounded-full bg-accent text-on-accent transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                               aria-label={
+                                featuredPlaying
+                                  ? "Pause"
+                                  : `Play ${trackLine(featured)}`
+                              } title={
                                 featuredPlaying
                                   ? "Pause"
                                   : `Play ${trackLine(featured)}`
@@ -1531,7 +1768,7 @@ export function AudioPage() {
                               type="button"
                               onClick={() => player.next()}
                               className="flex size-10 items-center justify-center rounded-full border border-line text-ink transition-colors duration-150 hover:border-accent/40 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                              aria-label="Next"
+                              aria-label="Next" title="Next"
                             >
                               <SkipForward
                                 className="size-4 fill-current"
@@ -1560,7 +1797,7 @@ export function AudioPage() {
                               type="button"
                               onClick={toggleMute}
                               className="flex size-9 shrink-0 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                              aria-label={muted ? "Unmute" : "Mute"}
+                              aria-label={muted ? "Unmute" : "Mute"} title={muted ? "Unmute" : "Mute"}
                               aria-pressed={muted}
                             >
                               {muted ? (
@@ -1641,8 +1878,11 @@ export function AudioPage() {
 
                 {category ? (
                   <CategoryShelf
-                    key={category.key}
+                    key={`${category.key}-${catalogue.data?.current ?? ""}`}
                     category={category}
+                    languages={catalogue.data?.languages ?? []}
+                    moods={catalogue.data?.moods ?? []}
+                    current={catalogue.data?.current ?? ""}
                     onClose={() => setCategory(null)}
                   />
                 ) : empty ? (
@@ -1665,7 +1905,7 @@ export function AudioPage() {
                 ) : (
                   <>
                     {leading ? (
-                      <section className="mt-8">
+                      <section className="mt-4">
                         <Heading
                           action="See all"
                           onAction={() => navigate("/app/audio/board")}
@@ -1674,7 +1914,7 @@ export function AudioPage() {
                         </Heading>
                         <div
                           className={cn(
-                            "no-scrollbar -mx-4 flex gap-4 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6",
+                            "no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 sm:-mx-6 sm:px-6",
                             panel ? "xl:mx-0 xl:px-0" : "lg:-mx-8 lg:px-8",
                           )}
                         >
@@ -1683,7 +1923,9 @@ export function AudioPage() {
                               key={row.id}
                               row={row}
                               rank={index + 1}
-                              onOpen={(one) => openRow(one, leading.rows, "Trending now")}
+                              onOpen={(one) =>
+                                openRow(one, leading.rows, "Trending now")
+                              }
                             />
                           ))}
                         </div>
@@ -1691,9 +1933,9 @@ export function AudioPage() {
                     ) : null}
 
                     {recoRows.length ? (
-                      <section className="mt-8">
+                      <section className="mt-5">
                         <Heading>Audio drops</Heading>
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                        <div className="grid grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
                           {recoRows.map((row) => (
                             <ShelfCard
                               key={row.id}
@@ -1706,10 +1948,12 @@ export function AudioPage() {
                     ) : null}
 
                     {user ? (
-                      <section className="mt-8">
+                      <section className="mt-5">
                         <Heading>Your playlists</Heading>
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
-                          <NewPlaylistTile onClick={() => setCreateOpen(true)} />
+                        <div className="grid grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
+                          <NewPlaylistTile
+                            onClick={() => setCreateOpen(true)}
+                          />
                           {mine.map((playlist) => (
                             <PlaylistTile
                               key={playlist.id}
@@ -1722,7 +1966,7 @@ export function AudioPage() {
                     ) : null}
 
                     {given.length ? (
-                      <section className="mt-8">
+                      <section className="mt-5">
                         <Heading>Shared with you</Heading>
                         <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
                           {given.map((playlist) => (
@@ -1737,7 +1981,7 @@ export function AudioPage() {
                     ) : null}
 
                     {theirs.length ? (
-                      <section className="mt-8">
+                      <section className="mt-5">
                         <Heading>Playlists</Heading>
                         <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
                           {theirs.map((playlist) => (
@@ -1752,7 +1996,7 @@ export function AudioPage() {
                     ) : null}
 
                     {recent.length ? (
-                      <section className="mt-8">
+                      <section className="mt-5">
                         <Heading
                           action="Play all"
                           onAction={() => {
@@ -1766,10 +2010,10 @@ export function AudioPage() {
                           {recent.map((track) => (
                             <TrackRow
                               key={track.id}
-                              row={{ ...track, source: "catalogue" }}
+                              row={{ ...track, source: track.source ?? "catalogue" }}
                               rows={recent.map((one) => ({
                                 ...one,
-                                source: "catalogue",
+                                source: one.source ?? "catalogue",
                               }))}
                               onMore={(row) => setMoreRow(row)}
                             />
@@ -1779,16 +2023,16 @@ export function AudioPage() {
                     ) : null}
 
                     {podcasts.length ? (
-                      <section className="mt-8">
+                      <section className="mt-5">
                         <Heading>Podcasts</Heading>
                         <div className="grid gap-x-10 lg:grid-cols-2">
                           {podcasts.map((track) => (
                             <TrackRow
                               key={track.id}
-                              row={{ ...track, source: "catalogue" }}
+                              row={{ ...track, source: track.source ?? "catalogue" }}
                               rows={podcasts.map((one) => ({
                                 ...one,
-                                source: "catalogue",
+                                source: one.source ?? "catalogue",
                               }))}
                               onMore={(row) => setMoreRow(row)}
                             />
@@ -1798,7 +2042,7 @@ export function AudioPage() {
                     ) : null}
 
                     {artists.length ? (
-                      <section className="mt-8">
+                      <section className="mt-5">
                         <Heading>Artists</Heading>
                         <div className="grid grid-cols-4 gap-4 sm:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
                           {artists.map((artist, index) =>
@@ -1829,9 +2073,11 @@ export function AudioPage() {
                     ) : null}
 
                     {board?.creators?.length ? (
-                      <section className="mt-8">
-                        <Heading>{artists.length ? "Makers" : "Artists"}</Heading>
-                        <div className="grid grid-cols-4 gap-4 sm:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
+                      <section className="mt-5">
+                        <Heading>
+                          {artists.length ? "Makers" : "Artists"}
+                        </Heading>
+                        <div className="grid grid-cols-5 gap-4 sm:grid-cols-6 lg:grid-cols-10 xl:grid-cols-12">
                           {board.creators.map((person) => (
                             <MakerTile
                               key={person.id}
@@ -1849,18 +2095,21 @@ export function AudioPage() {
               </>
             )}
           </div>
-          {panel ? (
-            <AudioPanel
-              choice={panel}
-              onClose={() => setPanel(null)}
-            />
-          ) : null}
+          <AudioPanel
+            choice={panel}
+            onClose={() => setPanel(null)}
+            onAddToPlaylist={addTrackToPlaylist}
+            onShowPlayer={() => setPanel({ kind: "player" })}
+          />
         </div>
       </main>
 
       <Modal
         open={createOpen}
-        onClose={() => setCreateOpen(false)}
+        onClose={() => {
+          setCreateOpen(false);
+          newShelfFor.current = null;
+        }}
         title="New playlist"
         description="A name and, if you like, a cover."
         footer={
@@ -1969,7 +2218,7 @@ export function AudioPage() {
                 </p>
               </div>
             </div>
-<button
+            <button
               type="button"
               onClick={() => {
                 setPickTrack(moreRow);
@@ -2015,30 +2264,63 @@ export function AudioPage() {
       >
         <div className="p-2 pb-3">
           {mine.length ? (
-            mine.map((playlist) => (
+            <>
+              {mine.map((playlist) => {
+                const already = Boolean(
+                  held.data?.[
+                    `${playlist.id}|${pickTrack ? trackKey(pickTrack) : ""}`
+                  ],
+                );
+                return (
+                  <button
+                    key={playlist.id}
+                    type="button"
+                    disabled={addingTo !== null || already}
+                    onClick={() => void addToPlaylist(playlist)}
+                    title={already ? "Already on this playlist" : undefined}
+                    className="flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] disabled:opacity-60"
+                  >
+                    <PlaylistCover playlist={playlist} size={42} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-semibold">
+                        {playlist.name}
+                      </span>
+                      <span className="block truncate text-[11px] text-dim">
+                        {already ? "Already on it" : playlistLine(playlist)}
+                      </span>
+                    </span>
+                    {already ? (
+                      <Check className="size-4 text-accent" aria-hidden />
+                    ) : addingTo === playlist.id ? (
+                      <LoaderCircle className="size-4 animate-spin text-dim" />
+                    ) : (
+                      <Plus className="size-4 text-dim" />
+                    )}
+                  </button>
+                );
+              })}
               <button
-                key={playlist.id}
                 type="button"
-                disabled={addingTo !== null}
-                onClick={() => void addToPlaylist(playlist)}
-                className="flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] disabled:opacity-60"
+                onClick={() => {
+                  newShelfFor.current = pickTrack;
+                  setPickTrack(null);
+                  setCreateOpen(true);
+                }}
+                className="flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]"
               >
-                <PlaylistCover playlist={playlist} size={42} />
+                <span className="flex size-[42px] items-center justify-center rounded-[12px] border border-dashed border-line text-dim">
+                  <Plus className="size-4" />
+                </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-semibold">
-                    {playlist.name}
+                  <span className="block text-[13px] font-semibold">
+                    New playlist
                   </span>
-                  <span className="block truncate text-[11px] text-dim">
-                    {playlistLine(playlist)}
+                  <span className="block text-[11px] text-dim">
+                    Named here, and this track goes on it.
                   </span>
                 </span>
-                {addingTo === playlist.id ? (
-                  <LoaderCircle className="size-4 animate-spin text-dim" />
-                ) : (
-                  <Plus className="size-4 text-dim" />
-                )}
               </button>
-            ))
+            </>
           ) : (
             <div className="px-3 py-6 text-center">
               <p className="text-[13px] font-semibold">No playlists yet</p>
@@ -2049,6 +2331,7 @@ export function AudioPage() {
                 size="sm"
                 className="mt-4"
                 onClick={() => {
+                  newShelfFor.current = pickTrack;
                   setPickTrack(null);
                   setCreateOpen(true);
                 }}

@@ -302,7 +302,7 @@ function ArrangePoll({
               type="button"
               onClick={() => move(index, index - 1)}
               disabled={index === 0}
-              aria-label={`Move ${option.text} up`}
+              aria-label={`Move ${option.text} up`} title={`Move ${option.text} up`}
               className="inline-flex size-7 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] disabled:opacity-30"
             >
               <GripVertical className="size-4 rotate-90" aria-hidden />
@@ -311,7 +311,7 @@ function ArrangePoll({
               type="button"
               onClick={() => move(index, index + 1)}
               disabled={index === order.length - 1}
-              aria-label={`Move ${option.text} down`}
+              aria-label={`Move ${option.text} down`} title={`Move ${option.text} down`}
               className="inline-flex size-7 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] disabled:opacity-30"
             >
               <GripVertical className="size-4 -rotate-90" aria-hidden />

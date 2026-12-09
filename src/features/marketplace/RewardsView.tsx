@@ -126,7 +126,7 @@ function ScratchSheet({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label="Close" title="Close"
             className="grid size-7 place-items-center rounded-full bg-surface-2 text-dim transition hover:text-ink"
           >
             <X className="size-4" aria-hidden />

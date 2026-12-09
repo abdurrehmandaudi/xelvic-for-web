@@ -52,7 +52,16 @@ export const videosService = {
   },
 
   categories: async (): Promise<VideoCategories> => {
-    const response = await api.get<VideoCategories>("/drops/videos/categories/");
+    const response = await api.get<VideoCategories>("/drops/videos/categories/", {
+      params: { limit: 12 },
+    });
+    return response.data;
+  },
+
+  vibes: async (limit = 24): Promise<Page<Drop>> => {
+    const response = await api.get<Page<Drop>>("/drops/vibes/", {
+      params: { limit },
+    });
     return response.data;
   },
 

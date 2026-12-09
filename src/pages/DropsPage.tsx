@@ -267,7 +267,7 @@ function VibeCard({ vibe, onOpen }: { vibe: Drop; onOpen: () => void }) {
       type="button"
       onClick={onOpen}
       className="group w-[96px] shrink-0 snap-start text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-      aria-label={`${vibe.author.name || vibe.author.username}'s Vibe, ${count(vibe.views ?? 0)} views`}
+      aria-label={`${vibe.author.name || vibe.author.username}'s Vibe, ${count(vibe.views ?? 0)} views`} title={`${vibe.author.name || vibe.author.username}'s Vibe, ${count(vibe.views ?? 0)} views`}
     >
       {/* The tile is the picture and nothing else, so the cover is the whole of
           it: the veil is handed the clip's own thumbnail to blur behind its
@@ -359,7 +359,11 @@ export function DropsPage() {
   const composing = params.get("compose") === "1";
   const modeParam = params.get("mode");
   const composerMode: ComposerMode =
-    modeParam === "vibe" || modeParam === "poll" || modeParam === "note" || modeParam === "sound"
+    modeParam === "vibe" ||
+    modeParam === "poll" ||
+    modeParam === "note" ||
+    modeParam === "sound" ||
+    modeParam === "video"
       ? modeParam
       : "drop";
 
@@ -701,7 +705,7 @@ export function DropsPage() {
         subtitle="The room you keep"
         actions={
           <>
-            <Link to="/app/alerts" className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" aria-label="Notices">
+            <Link to="/app/alerts" className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" aria-label="Notices" title="Notices">
               <Bell className="size-[18px]" />
             </Link>
             <Button
@@ -717,7 +721,7 @@ export function DropsPage() {
               type="button"
               onClick={() => setMenuOpen(true)}
               className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
-              aria-label="More"
+              aria-label="More" title="More"
             >
               <MoreVertical className="size-[18px]" />
             </button>
@@ -867,7 +871,7 @@ export function DropsPage() {
                   vibes.hasNextPage ? (
                     <div ref={foot} className="flex justify-center py-4">
                       {vibes.isFetchingNextPage ? (
-                        <span className="size-5 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-label="Loading more clips" />
+                        <span className="size-5 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-label="Loading more clips"  />
                       ) : null}
                     </div>
                   ) : (
@@ -878,7 +882,7 @@ export function DropsPage() {
                 ) : feed.hasNextPage ? (
                   <div ref={foot} className="flex justify-center py-4">
                     {feed.isFetchingNextPage ? (
-                      <span className="size-5 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-label="Loading more drops" />
+                      <span className="size-5 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-label="Loading more drops"  />
                     ) : null}
                   </div>
                 ) : (
@@ -1011,6 +1015,10 @@ export function DropsPage() {
         onClose={closeComposer}
         onCreated={() => {
           void queryClient.invalidateQueries({ queryKey: ["drops"] });
+          if (composerMode === "video") {
+            void queryClient.invalidateQueries({ queryKey: ["videos"] });
+            navigate("/app/videos");
+          }
         }}
       />
 

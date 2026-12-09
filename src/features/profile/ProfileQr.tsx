@@ -94,7 +94,7 @@ export function ProfileQr({
       <button
         type="button"
         onClick={onClose}
-        aria-label={t("Close")}
+        aria-label={t("Close")} title={t("Close")}
         className="absolute right-3 top-3 z-10 inline-flex size-10 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink"
       >
         <X className="size-4" />

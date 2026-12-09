@@ -1,121 +1,93 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Clapperboard, Clock, Play, Radio } from "lucide-react";
+import { ChevronDown, Clapperboard, Radio, Search } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Blank } from "@/components/ui/Blank";
 import { Button } from "@/components/ui/Button";
 import { AuthedImage } from "@/components/media/Media";
 import { Modal } from "@/components/overlays/Modal";
 import { ErrorState } from "@/components/ui/States";
-import { apiPathFrom } from "@/config/urls";
+import { VibeViewer } from "@/features/drops/VibeViewer";
+import { VideoCard } from "@/features/videos/VideoCard";
+import { VideosHeader, VIDEOS_SHELL as SHELL } from "@/features/videos/VideosHeader";
+import {
+  CATEGORY_SEARCH_AT,
+  CHIPS_SHOWN,
+  VIBES_GAPS,
+  VIBES_RAIL,
+  clipStill,
+  cursorFrom,
+  isWatchable,
+} from "@/features/videos/model";
 import { videosService } from "@/services/videos.service";
 import { liveService } from "@/services/live.service";
-import { useAuth } from "@/hooks/useAuth";
-import { ago, count, duration } from "@/utils/format";
+import { useHoverPointer } from "@/hooks/useHoverPointer";
+import { useMiniVideo } from "@/hooks/useMiniVideo";
+import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { cn } from "@/utils/cn";
+import { count } from "@/utils/format";
+import { warmMedia } from "@/utils/mediaCache";
 import type { Drop } from "@/types/api";
 
-const CHIPS_SHOWN = 5;
+const AUTOPLAY_KEY = "videos_autoplay";
+const VIEW_KEY = "xelvic.videos.view";
+
+function readView() {
+  try {
+    const raw = window.sessionStorage.getItem(VIEW_KEY);
+    if (!raw) return { category: "", shelf: "" };
+    const held = JSON.parse(raw) as { category?: unknown; shelf?: unknown };
+    return {
+      category: typeof held.category === "string" ? held.category : "",
+      shelf: typeof held.shelf === "string" ? held.shelf : "",
+    };
+  } catch {
+    return { category: "", shelf: "" };
+  }
+}
+
+function writeView(view: { category: string; shelf: string }) {
+  try {
+    window.sessionStorage.setItem(VIEW_KEY, JSON.stringify(view));
+  } catch {
+    return;
+  }
+}
+
+const GRID =
+  "grid grid-cols-1 gap-x-4 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4";
+const MORE_SKELETONS = 4;
+const PAGE_PATIENCE = 5000;
+
+type ChipKind = "all" | "topic" | "shelf";
 
 interface Chip {
+  kind: ChipKind;
   id: string;
   name: string;
   count?: number;
 }
 
-const ALL: Chip = { id: "", name: "All" };
-
-function cursorFrom(next: string | null | undefined): string | null {
-  const path = apiPathFrom(next);
-  if (!path) return null;
-  const query = path.split("?")[1];
-  if (!query) return null;
-  return new URLSearchParams(query).get("cursor");
-}
-
-function titleOf(drop: Drop): string {
-  return drop.title?.trim() || drop.body.trim() || "A clip";
-}
-
-function lengthOf(drop: Drop): string {
-  const ms = drop.asset?.duration_ms;
-  return typeof ms === "number" && ms > 0 ? duration(ms / 1000) : "";
-}
-
-function posterOf(drop: Drop): string | null {
-  return drop.asset?.thumbnail_url || drop.asset?.content_url || null;
-}
-
-function VideoRow({ drop }: { drop: Drop }) {
-  const title = titleOf(drop);
-  const length = lengthOf(drop);
-  const poster = posterOf(drop);
-  const author = drop.author.name || drop.author.username;
-  const views =
-    typeof drop.views === "number"
-      ? `${count(drop.views)} ${drop.views === 1 ? "view" : "views"}`
-      : "";
-  const meta = [author, views, ago(drop.created_at)].filter(Boolean).join(" · ");
-
-  return (
-    <article className="pb-6">
-      <Link
-        to={`/app/drops/${encodeURIComponent(drop.id)}`}
-        className="group block"
-        aria-label={title}
-      >
-        <div className="relative aspect-video overflow-hidden rounded-[16px] bg-[color-mix(in_srgb,var(--ink)_6%,var(--card))]">
-          {poster ? (
-            <AuthedImage
-              src={poster}
-              alt=""
-              className="size-full object-cover transition duration-300 group-hover:scale-[1.01]"
-              quiet
-            />
-          ) : null}
-          <span className="pointer-events-none absolute inset-0 grid place-items-center">
-            <span className="flex size-12 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_52%,transparent)] text-on-accent backdrop-blur-sm transition group-hover:bg-[color-mix(in_srgb,var(--solid)_68%,transparent)]">
-              <Play className="ml-0.5 size-5 fill-current" aria-hidden />
-            </span>
-          </span>
-          {length ? (
-            <span className="absolute bottom-2 right-2 rounded-[4px] bg-[color-mix(in_srgb,var(--solid)_72%,transparent)] px-[5px] py-0.5 text-[11.5px] font-bold text-on-accent">
-              {length}
-            </span>
-          ) : null}
-        </div>
-        <div className="flex items-start gap-3 pt-2.5">
-          <Avatar name={author} src={drop.author.avatar} size={36} />
-          <div className="min-w-0 flex-1">
-            <p className="line-clamp-2 text-[15px] font-semibold leading-[1.25]">{title}</p>
-            <p className="mt-1 truncate text-[12.5px] text-dim">{meta}</p>
-          </div>
-        </div>
-      </Link>
-    </article>
-  );
-}
-
-function VideoSkeleton() {
-  return (
-    <div className="pb-6" aria-hidden>
-      <div className="relative aspect-video overflow-hidden rounded-[16px] bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']" />
-      <div className="flex items-start gap-3 pt-2.5">
-        <div className="relative size-9 shrink-0 overflow-hidden rounded-full bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']" />
-        <div className="flex-1 space-y-2 pt-1">
-          <div className="relative h-3 w-4/5 overflow-hidden rounded-full bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']" />
-          <div className="relative h-2.5 w-2/5 overflow-hidden rounded-full bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']" />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function VideosPage() {
-  const { user } = useAuth();
-  const [category, setCategory] = useState("");
+  const navigate = useNavigate();
+  const mini = useMiniVideo();
+  const [category, setCategory] = useState(() => readView().category);
+  const [shelf, setShelf] = useState(() => readView().shelf);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [find, setFind] = useState("");
+  const [autoplay, setAutoplay] = useState(
+    () => window.localStorage.getItem(AUTOPLAY_KEY) !== "0",
+  );
+  const [playing, setPlaying] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [seeking, setSeeking] = useState<string | null>(null);
+  const [vibeAt, setVibeAt] = useState<number | null>(null);
+
+  const hoverTimer = useRef<number | null>(null);
+  const ratios = useRef(new Map<string, number>());
+  const foot = useRef<HTMLDivElement | null>(null);
+  const canHover = useHoverPointer();
 
   const catalogue = useQuery({
     queryKey: ["videos", "categories"],
@@ -124,152 +96,472 @@ export function VideosPage() {
     retry: false,
   });
 
-  const entries = useMemo<Chip[]>(
-    () => [
-      ALL,
-      ...(catalogue.data?.categories ?? []).map((one) => ({
-        id: one.id,
-        name: one.name,
-        count: one.count,
-      })),
-    ],
-    [catalogue.data],
-  );
-
-  const { shown, rest } = useMemo(() => {
-    if (entries.length <= CHIPS_SHOWN) return { shown: entries, rest: [] as Chip[] };
-    const row = entries.slice(0, CHIPS_SHOWN);
-    const chosenAt = entries.findIndex((entry) => entry.id === category);
-    if (chosenAt >= CHIPS_SHOWN) row[CHIPS_SHOWN - 1] = entries[chosenAt];
-    const picked = new Set(row.map((entry) => entry.id));
-    return { shown: row, rest: entries.filter((entry) => !picked.has(entry.id)) };
-  }, [entries, category]);
+  const vibes = useQuery({
+    queryKey: ["videos", "vibes"],
+    queryFn: () => videosService.vibes(),
+    staleTime: 120_000,
+    retry: false,
+  });
 
   const feed = useInfiniteQuery({
     queryKey: ["videos", "feed", category],
     queryFn: ({ pageParam }) =>
-      videosService.feed({ category: category || undefined, cursor: pageParam }),
+      videosService.feed({
+        category: category || undefined,
+        cursor: pageParam,
+      }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => cursorFrom(last.next),
     staleTime: 60_000,
   });
 
-  const posts = useMemo(() => {
+  const rows = useMemo(() => {
     const seen = new Set<string>();
-    return (feed.data?.pages ?? []).flatMap((page) => page.results ?? []).filter((drop) => {
-      if (seen.has(String(drop.id))) return false;
-      seen.add(String(drop.id));
-      return true;
-    });
+    return (feed.data?.pages ?? [])
+      .flatMap((page) => page.results ?? [])
+      .filter((drop) => {
+        if (drop.kind !== "video") return false;
+        if (!isWatchable(drop)) return false;
+        const id = String(drop.id);
+        if (seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      });
   }, [feed.data]);
 
-  const foot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    writeView({ category, shelf });
+  }, [category, shelf]);
+
+  useScrollMemory("videos", rows.length > 0);
+
+  const vibeRows = useMemo(() => {
+    const seen = new Set<string>();
+    return (vibes.data?.results ?? []).filter((row) => {
+      const id = String(row.id);
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+  }, [vibes.data]);
+
+  const shelves = useMemo(() => {
+    const seen = new Set<string>();
+    const out: { id: string; name: string }[] = [];
+    for (const row of rows) {
+      for (const entry of row.shelves ?? []) {
+        const id = String(entry.id);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        out.push({ id, name: entry.name });
+      }
+    }
+    return out;
+  }, [rows]);
+
+  const shown = useMemo(
+    () =>
+      shelf
+        ? rows.filter((row) =>
+            (row.shelves ?? []).some((entry) => String(entry.id) === shelf),
+          )
+        : rows,
+    [rows, shelf],
+  );
+
+  const chips = useMemo<Chip[]>(
+    () => [
+      { kind: "all", id: "", name: "All" },
+      ...(catalogue.data?.categories ?? []).map((one) => ({
+        kind: "topic" as const,
+        id: one.id,
+        name: one.name,
+        count: one.count,
+      })),
+      ...shelves.map((entry) => ({
+        kind: "shelf" as const,
+        id: entry.id,
+        name: entry.name,
+      })),
+    ],
+    [catalogue.data, shelves],
+  );
+
+  const isChosen = useCallback(
+    (chip: Chip) => {
+      if (chip.kind === "all") return !category && !shelf;
+      if (chip.kind === "topic") return category === chip.id && !shelf;
+      return shelf === chip.id && !category;
+    },
+    [category, shelf],
+  );
+
+  const visibleChips = useMemo(() => {
+    if (chips.length <= CHIPS_SHOWN) return chips;
+    const row = chips.slice(0, CHIPS_SHOWN);
+    const chosenAt = chips.findIndex(isChosen);
+    if (chosenAt >= CHIPS_SHOWN) row[CHIPS_SHOWN - 1] = chips[chosenAt];
+    return row;
+  }, [chips, isChosen]);
+
+  const restChips = useMemo(
+    () =>
+      chips.filter(
+        (chip) =>
+          !visibleChips.some(
+            (row) => row.kind === chip.kind && row.id === chip.id,
+          ),
+      ),
+    [chips, visibleChips],
+  );
+
+  const pick = useCallback(
+    (live: Set<string>) => {
+      if (canHover || !autoplay || mini.drop || seeking) {
+        setPlaying(null);
+        return;
+      }
+      let best: string | null = null;
+      let most = 0;
+      ratios.current.forEach((ratio, id) => {
+        if (!live.has(id)) {
+          ratios.current.delete(id);
+          return;
+        }
+        if (ratio > most) {
+          most = ratio;
+          best = id;
+        }
+      });
+      setPlaying(most >= 0.4 ? best : null);
+    },
+    [autoplay, canHover, mini.drop, seeking],
+  );
+
+  const live = useMemo(
+    () => new Set(shown.map((row) => String(row.id))),
+    [shown],
+  );
+
+  useEffect(() => {
+    pick(live);
+  }, [pick, live]);
+
+  useEffect(() => {
+    setHovered(null);
+  }, [category, shelf]);
+
+  useEffect(
+    () => () => {
+      if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current);
+    },
+    [],
+  );
+
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = feed;
+
+  const spent = useMemo(() => {
+    const seen = new Set<string>();
+    const fresh: number[] = [];
+    for (const page of feed.data?.pages ?? []) {
+      let grew = 0;
+      for (const drop of page.results ?? []) {
+        const id = String(drop.id);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        if (drop.kind === "video" && isWatchable(drop)) grew += 1;
+      }
+      fresh.push(grew);
+    }
+    if (fresh.length < 3) return false;
+    const tail = fresh.slice(-3);
+    return (
+      tail.filter((grew) => grew === 0).length >= 2 ||
+      tail.reduce((all, grew) => all + grew, 0) < 4
+    );
+  }, [feed.data]);
+
+  const [stuck, setStuck] = useState(false);
+
+  useEffect(() => {
+    setStuck(false);
+  }, [feed.data, category]);
+
+  useEffect(() => {
+    if (!isFetchingNextPage) return;
+    const timer = window.setTimeout(() => setStuck(true), PAGE_PATIENCE);
+    return () => window.clearTimeout(timer);
+  }, [isFetchingNextPage]);
+
+  const canPage =
+    Boolean(hasNextPage) && !feed.isFetchNextPageError && !spent && !stuck;
+
+  const paging = useRef({
+    can: false,
+    onScreen: false,
+    asking: false,
+    ask: () => undefined as void,
+  });
+
+  useEffect(() => {
+    paging.current.can = canPage;
+    paging.current.ask = () => {
+      const state = paging.current;
+      if (state.asking || !state.can || !state.onScreen) return;
+      state.asking = true;
+      void fetchNextPage().finally(() => {
+        paging.current.asking = false;
+      });
+    };
+    if (!isFetchingNextPage) paging.current.ask();
+  }, [canPage, isFetchingNextPage, fetchNextPage]);
+
   useEffect(() => {
     const node = foot.current;
-    if (!node || !hasNextPage || isFetchingNextPage) return;
+    if (!node || typeof IntersectionObserver === "undefined") return;
     const watcher = new IntersectionObserver(
       (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        void fetchNextPage();
+        paging.current.onScreen = entries.some(
+          (entry) => entry.isIntersecting,
+        );
+        paging.current.ask();
       },
-      { rootMargin: "1400px 0px" },
+      { rootMargin: "1200px 0px" },
     );
     watcher.observe(node);
     return () => watcher.disconnect();
-  }, [hasNextPage, isFetchingNextPage, fetchNextPage, posts.length]);
+  }, []);
+
+  useEffect(() => {
+    warmMedia([
+      ...shown.map((row) => clipStill(row)),
+      ...vibeRows.map((row) => clipStill(row)),
+    ]);
+  }, [shown, vibeRows]);
+
+  function toggleAutoplay() {
+    const next = !autoplay;
+    setAutoplay(next);
+    if (!next) {
+      setPlaying(null);
+      setHovered(null);
+    }
+    try {
+      window.localStorage.setItem(AUTOPLAY_KEY, next ? "1" : "0");
+    } catch {
+      return;
+    }
+  }
+
+  function hoverIn(id: string) {
+    if (!canHover) return;
+    if (hoverTimer.current !== null) window.clearTimeout(hoverTimer.current);
+    hoverTimer.current = window.setTimeout(() => {
+      hoverTimer.current = null;
+      setHovered(id);
+    }, 300);
+  }
+
+  function hoverOut(id: string) {
+    if (hoverTimer.current !== null) {
+      window.clearTimeout(hoverTimer.current);
+      hoverTimer.current = null;
+    }
+    setHovered((current) => (current === id ? null : current));
+    setSeeking((current) => (current === id ? null : current));
+  }
+
+  function openClip(drop: Drop) {
+    if (mini.drop && String(mini.drop.id) !== String(drop.id)) mini.stop();
+    navigate(`/app/videos/w/${encodeURIComponent(String(drop.id))}`, {
+      state: { drop, more: shown },
+    });
+  }
+
+  function openVibe(drop: Drop) {
+    const at = vibeRows.findIndex((row) => String(row.id) === String(drop.id));
+    setVibeAt(at < 0 ? 0 : at);
+  }
+
+
+  const blocks = useMemo(() => {
+    const out = new Map<number, Drop[]>();
+    if (shelf || !vibeRows.length) return out;
+    let at = 0;
+    let block = 0;
+    for (const gap of VIBES_GAPS) {
+      at = Math.ceil((at + gap) / 4) * 4;
+      const slice = vibeRows.slice(
+        block * VIBES_RAIL,
+        block * VIBES_RAIL + VIBES_RAIL,
+      );
+      if (slice.length < VIBES_RAIL || at > shown.length) break;
+      out.set(at, slice);
+      block += 1;
+    }
+    return out;
+  }, [shelf, vibeRows, shown.length]);
+
+  const narrowed = find.trim().toLowerCase();
+  const foundChips = narrowed
+    ? restChips.filter((chip) => chip.name.toLowerCase().includes(narrowed))
+    : restChips;
+
+  const playingId =
+    seeking ??
+    (autoplay && !mini.drop ? (canHover ? hovered : playing) : null);
 
   return (
     <div className="min-h-dvh text-ink">
-      <header className="sticky top-0 z-30 bg-[color-mix(in_srgb,var(--page)_90%,transparent)] backdrop-blur-xl">
-        <div className="mx-auto flex w-full max-w-[760px] items-center gap-3 px-4 pb-1.5 pt-2.5 md:px-6">
-          <Link to={user ? `/app/u/${user.username}` : "/app"} aria-label="Your profile">
-            <Avatar user={user} name={user?.name} size={40} />
-          </Link>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-[22px] font-extrabold leading-6 tracking-[-0.4px]">Videos</h1>
-            <p className="truncate text-[12px] text-dim">Latest clips · Ranked for you</p>
-          </div>
-          <Link
-            to="/app/videos/watch-later"
-            className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -mr-1"
-            aria-label="Watch later"
-          >
-            <Clock className="size-[19px]" />
-          </Link>
-        </div>
-      </header>
-
-      <LiveStrip />
-
-      <main className="mx-auto w-full max-w-[760px] pb-[calc(100px+env(safe-area-inset-bottom,0px))] md:pb-28">
-        {entries.length > 1 ? (
-          <div className="no-scrollbar flex items-center gap-2 overflow-x-auto px-4 py-2.5 md:px-6">
-            {shown.map((entry) => {
-              const active = entry.id === category;
-              return (
+      <VideosHeader
+        clips={shown}
+        onOpenClip={openClip}
+        autoplay={{ on: autoplay, canHover, onToggle: toggleAutoplay }}
+      >
+        <div
+          className={cn(
+            SHELL,
+            "no-scrollbar flex items-center gap-2 overflow-x-auto",
+            chips.length > 1 ? "pb-3" : "hidden",
+          )}
+        >
+          {chips.length > 1
+            ? visibleChips.map((chip) => (
                 <button
-                  key={entry.id || "all"}
+                  key={`${chip.kind}-${chip.id || "all"}`}
                   type="button"
-                  aria-pressed={active}
-                  onClick={() => setCategory(entry.id)}
+                  aria-pressed={isChosen(chip)}
+                  onClick={() => {
+                    if (chip.kind === "all") {
+                      setCategory("");
+                      setShelf("");
+                    } else if (chip.kind === "topic") {
+                      setCategory(chip.id);
+                      setShelf("");
+                    } else {
+                      setShelf(chip.id);
+                      setCategory("");
+                    }
+                  }}
                   className={cn(
-                    "shrink-0 rounded-full border px-3.5 py-1.5 text-[12.5px] font-bold transition",
-                    active
-                      ? "border-accent/40 bg-[color-mix(in_srgb,var(--accent)_12%,var(--card))] text-accent"
-                      : "border-line bg-card text-ink hover:border-accent/35",
+                    "h-8 flex-none rounded-full px-3 text-[14px] font-medium transition-colors",
+                    isChosen(chip)
+                      ? "bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-accent"
+                      : "bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] text-ink hover:bg-[color-mix(in_srgb,var(--ink)_12%,transparent)]",
                   )}
                 >
-                  {entry.name}
+                  <span className="relative -top-[1px]">{chip.name}</span>
                 </button>
-              );
-            })}
-            {rest.length ? (
-              <button
-                type="button"
-                onClick={() => setMoreOpen(true)}
-                className="shrink-0 rounded-full border border-line bg-card px-3.5 py-1.5 text-[12.5px] font-bold text-dim transition hover:border-accent/35 hover:text-ink"
-              >
-                More
-              </button>
-            ) : null}
-          </div>
-        ) : null}
-
-        <div className="px-4 pt-1 md:px-6">
-          {feed.isLoading ? (
-            <>
-              <VideoSkeleton />
-              <VideoSkeleton />
-              <VideoSkeleton />
-            </>
-          ) : feed.isError ? (
-            <ErrorState error={feed.error} onRetry={() => void feed.refetch()} />
-          ) : !posts.length ? (
-            <Blank
-              icon={<Clapperboard className="size-[46px]" />}
-              title={feed.data?.pages?.[0]?.caught_up ? "You have watched everything" : "No clips yet"}
-              line={
-                feed.data?.pages?.[0]?.caught_up
-                  ? "New clips turn up here as people post them."
-                  : "When somebody posts a clip, it shows up here."
-              }
-              action={
-                <Button variant="secondary" size="sm" className="mt-4" onClick={() => void feed.refetch()}>
-                  Look again
-                </Button>
-              }
-            />
-          ) : (
-            posts.map((drop) => <VideoRow key={String(drop.id)} drop={drop} />)
-          )}
-
-          {feed.isFetchingNextPage ? (
-            <div className="flex justify-center py-4">
-              <span className="size-4 animate-spin rounded-full border-2 border-accent border-t-transparent" />
-            </div>
+              ))
+            : null}
+          {restChips.length ? (
+            <button
+              type="button"
+              onClick={() => setMoreOpen(true)}
+              className="inline-flex h-8 flex-none items-center gap-1.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] px-3 text-[14px] font-medium text-dim transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_12%,transparent)] hover:text-ink"
+            >
+              <span className="relative -top-[1px]">More</span>
+              <ChevronDown className="size-4" aria-hidden />
+            </button>
           ) : null}
         </div>
+      </VideosHeader>
+
+      <main
+        className={cn(
+          SHELL,
+          "pt-4 pb-[calc(104px+env(safe-area-inset-bottom,0px))] md:pt-6 md:pb-16",
+        )}
+      >
+        <LiveStrip />
+
+        {feed.isLoading ? (
+          <div className={GRID}>
+            {Array.from({ length: 8 }, (_, index) => (
+              <VideoSkeleton key={index} />
+            ))}
+          </div>
+        ) : feed.isError && !shown.length ? (
+          <ErrorState error={feed.error} onRetry={() => void feed.refetch()} />
+        ) : !shown.length ? (
+          <Blank
+            icon={<Clapperboard className="size-11" />}
+            title={
+              feed.data?.pages?.[0]?.caught_up
+                ? "You have watched everything"
+                : "No clips yet"
+            }
+            line={
+              feed.data?.pages?.[0]?.caught_up
+                ? "New clips turn up here as people post them."
+                : "When somebody posts a clip, it shows up here."
+            }
+            action={
+              <Button
+                variant="secondary"
+                size="sm"
+                className="mt-4"
+                onClick={() => void feed.refetch()}
+              >
+                Look again
+              </Button>
+            }
+          />
+        ) : (
+          <div className={GRID}>
+            {shown.map((drop, at) => (
+              <div key={String(drop.id)} className="contents">
+                <VideoCard
+                  drop={drop}
+                  playing={playingId === String(drop.id)}
+                  seeking={seeking === String(drop.id)}
+                  onOpen={() => openClip(drop)}
+                  onHoverIn={() => hoverIn(String(drop.id))}
+                  onHoverOut={() => hoverOut(String(drop.id))}
+                  onSeek={() => {
+                    setPlaying(String(drop.id));
+                    setSeeking(String(drop.id));
+                  }}
+                  onSeekClose={() => setSeeking(null)}
+                  onVisible={(ratio) => {
+                    ratios.current.set(String(drop.id), ratio);
+                    pick(live);
+                  }}
+                />
+                {blocks.get(at + 1) ? (
+                  <div className="sm:col-span-2 lg:col-span-3 xl:col-span-4">
+                    <VibesBlock
+                      vibes={blocks.get(at + 1) ?? []}
+                      onOpen={openVibe}
+                      onSeeAll={() => setVibeAt(0)}
+                    />
+                  </div>
+                ) : null}
+              </div>
+            ))}
+            {canPage && isFetchingNextPage
+              ? Array.from({ length: MORE_SKELETONS }, (_, index) => (
+                  <VideoSkeleton key={`more-${index}`} />
+                ))
+              : null}
+          </div>
+        )}
+
+        {shown.length > 0 && !canPage && !(stuck && isFetchingNextPage) ? (
+          <div className="flex justify-center py-6">
+            {feed.isFetchNextPageError ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => void fetchNextPage()}
+              >
+                Try again
+              </Button>
+            ) : (
+              <p className="text-[13px] text-dim">That is every clip.</p>
+            )}
+          </div>
+        ) : null}
 
         <div ref={foot} className="h-px" />
       </main>
@@ -277,35 +569,135 @@ export function VideosPage() {
       <Modal
         open={moreOpen}
         onClose={() => setMoreOpen(false)}
-        title="Topics"
+        title="Categories"
         description="Every shelf with enough clips to be a page."
       >
         <div className="p-2 pb-3">
-          {rest.map((entry) => (
-            <button
-              key={entry.id || "all"}
-              type="button"
-              onClick={() => {
-                setCategory(entry.id);
-                setMoreOpen(false);
-              }}
-              className="flex w-full items-center justify-between gap-3 rounded-[12px] px-3 py-2.5 text-left transition hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]"
-            >
-              <span className="text-[13.5px] font-bold">{entry.name}</span>
-              {typeof entry.count === "number" ? (
-                <span className="text-[11.5px] text-dim">
-                  {entry.count} {entry.count === 1 ? "clip" : "clips"}
-                </span>
-              ) : null}
-            </button>
-          ))}
+          {restChips.length >= CATEGORY_SEARCH_AT ? (
+            <label className="mb-2 flex h-10 items-center gap-2.5 rounded-full border border-line bg-card px-4">
+              <Search className="size-[18px] flex-none text-dim" aria-hidden />
+              <input
+                value={find}
+                onChange={(event) => setFind(event.target.value)}
+                placeholder="Find a category"
+                className="min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-dim"
+              />
+            </label>
+          ) : null}
+          {foundChips.length ? (
+            foundChips.map((chip) => (
+              <button
+                key={`${chip.kind}-${chip.id}`}
+                type="button"
+                onClick={() => {
+                  if (chip.kind === "topic") {
+                    setCategory(chip.id);
+                    setShelf("");
+                  } else if (chip.kind === "shelf") {
+                    setShelf(chip.id);
+                    setCategory("");
+                  } else {
+                    setCategory("");
+                    setShelf("");
+                  }
+                  setMoreOpen(false);
+                }}
+                className="flex w-full items-center justify-between gap-3 rounded-[10px] px-3 py-2.5 text-left transition-colors hover:bg-ink-6"
+              >
+                <span className="text-[14px] font-medium">{chip.name}</span>
+                {typeof chip.count === "number" ? (
+                  <span className="text-[12px] tabular-nums text-dim">
+                    {chip.count} {chip.count === 1 ? "clip" : "clips"}
+                  </span>
+                ) : null}
+              </button>
+            ))
+          ) : (
+            <p className="px-3 py-5 text-[14px] text-dim">
+              Nothing by that name.
+            </p>
+          )}
         </div>
       </Modal>
+
+      {vibeAt !== null && vibeRows.length ? (
+        <VibeViewer
+          vibes={vibeRows}
+          index={Math.min(vibeAt, vibeRows.length - 1)}
+          onIndex={setVibeAt}
+          onClose={() => setVibeAt(null)}
+        />
+      ) : null}
     </div>
   );
 }
 
-export default VideosPage;
+function VibesBlock({
+  vibes,
+  onOpen,
+  onSeeAll,
+}: {
+  vibes: Drop[];
+  onOpen: (drop: Drop) => void;
+  onSeeAll: () => void;
+}) {
+  if (!vibes.length) return null;
+  return (
+    <section className="pb-2">
+      <div className="mb-3 flex items-center gap-3">
+        <h2 className="flex-1 text-[16px] font-semibold">Vibes</h2>
+        <button
+          type="button"
+          onClick={onSeeAll}
+          className="text-[13px] font-medium text-accent transition-colors hover:opacity-80"
+        >
+          See all
+        </button>
+      </div>
+      <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-6 md:overflow-visible md:px-0">
+        {vibes.map((vibe) => (
+          <button
+            key={String(vibe.id)}
+            type="button"
+            onClick={() => onOpen(vibe)}
+            aria-label={`${vibe.author.name || vibe.author.username}, Vibe`} title={`${vibe.author.name || vibe.author.username}, Vibe`}
+            className="relative aspect-[9/15] w-[150px] flex-none overflow-hidden rounded-[12px] bg-solid focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:w-[180px] md:w-auto md:min-w-0"
+          >
+            {clipStill(vibe) ? (
+              <AuthedImage
+                src={clipStill(vibe)}
+                alt=""
+                className="size-full object-cover"
+                quiet
+              />
+            ) : null}
+            <span className="absolute inset-x-3 bottom-3 truncate text-left text-[13px] font-semibold text-white [text-shadow:0_1px_4px_rgba(0,0,0,0.7)]">
+              {vibe.author.name || vibe.author.username}
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function VideoSkeleton() {
+  const bar = "bg-line-58";
+  return (
+    <div aria-hidden className="-m-2 rounded-[14px] p-2">
+      <div className={cn("aspect-video w-full rounded-[12px]", bar)} />
+      <div className="mt-3 flex items-start gap-3">
+        <div className={cn("size-9 flex-none rounded-full", bar)} />
+        <div className="min-w-0 flex-1 space-y-2 pt-0.5">
+          <div className={cn("h-3.5 w-full rounded-full", bar)} />
+          <div className={cn("h-3.5 w-2/3 rounded-full", bar)} />
+          <div className={cn("h-3 w-1/3 rounded-full", bar)} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function LiveStrip() {
   const lives = useQuery({
     queryKey: ["live", "now"],
@@ -317,22 +709,22 @@ function LiveStrip() {
   const rows = lives.data?.lives ?? [];
   if (!rows.length) return null;
   return (
-    <section className="mx-auto w-full max-w-[760px] px-4 pt-3 md:px-6">
-      <div className="mb-2 flex items-center justify-between">
-        <p className="flex items-center gap-1.5 text-[12px] font-extrabold text-ink">
-          <Radio className="size-3.5 text-accent" />
+    <section className="pb-4">
+      <div className="mb-3 flex items-center gap-3">
+        <p className="flex flex-1 items-center gap-1.5 text-[13px] font-semibold text-ink">
+          <Radio className="size-[15px] text-accent" aria-hidden />
           Live now
         </p>
-        <Link to="/app/live" className="text-[11.5px] font-bold text-accent">
+        <Link to="/app/live" className="text-[13px] font-medium text-accent">
           See all
         </Link>
       </div>
-      <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
+      <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
         {rows.map((row) => (
           <Link
             key={row.id}
             to={`/app/live/${row.id}`}
-            className="flex w-[190px] shrink-0 items-center gap-2.5 rounded-[16px] border border-line bg-card px-3 py-2.5 transition hover:border-accent/40"
+            className="flex w-[200px] flex-none items-center gap-2.5 rounded-[12px] border border-line bg-card px-3 py-2.5 transition-colors hover:border-accent/40"
           >
             {row.owner ? (
               <Avatar
@@ -341,14 +733,14 @@ function LiveStrip() {
                   username: row.owner.username,
                   avatar: row.owner.avatar,
                 }}
-                size={34}
+                size={32}
               />
             ) : null}
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[12.5px] font-bold">
+              <span className="block truncate text-[13px] font-medium">
                 {row.title || row.owner?.name || "Live"}
               </span>
-              <span className="block truncate text-[10.5px] text-dim">
+              <span className="block truncate text-[12px] tabular-nums text-dim">
                 {count(row.viewers)} watching
               </span>
             </span>
@@ -358,3 +750,5 @@ function LiveStrip() {
     </section>
   );
 }
+
+export default VideosPage;

@@ -35,7 +35,7 @@ export function ProductTile({
   return (
     <div className="flex flex-col">
       <div className="relative aspect-square overflow-hidden rounded-[18px] bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]">
-        <button type="button" onClick={onOpen} className="block h-full w-full" aria-label={product.name}>
+        <button type="button" onClick={onOpen} className="block h-full w-full" aria-label={product.name} title={product.name}>
           {cover ? (
             <img src={cover} alt="" className="h-full w-full object-cover" />
           ) : (
@@ -51,7 +51,7 @@ export function ProductTile({
           <button
             type="button"
             onClick={onMenu}
-            aria-label={t("More")}
+            aria-label={t("More")} title={t("More")}
             className="absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ink)_40%,transparent)] text-white"
           >
             <MoreHorizontal className="size-4" aria-hidden />
@@ -130,7 +130,7 @@ function ShowcaseMosaicCard({
     <button
       type="button"
       onClick={onOpen}
-      aria-label={product.name}
+      aria-label={product.name} title={product.name}
       className={cn(
         "group relative overflow-hidden rounded-xl bg-[color-mix(in_srgb,var(--accent)_16%,var(--card))] text-left",
         className,

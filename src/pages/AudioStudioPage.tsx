@@ -1,11 +1,20 @@
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { CloudOff, ChartLine } from "lucide-react";
+import { ChartLine, ChevronRight, CloudOff, RefreshCw } from "lucide-react";
 import { Blank } from "@/components/ui/Blank";
 import { PageHeader } from "@/components/layout/Page";
-import { audioService } from "@/services/audio.service";
+import { audioService, type StudioItem } from "@/services/audio.service";
 import { errorMessage } from "@/utils/errors";
-import { CoverArt, seedOf } from "@/features/audio/parts";
+import {
+  SHIMMER,
+  StudioCover,
+  TrendBand,
+  outcomeWord,
+  playsText,
+  scoreText,
+} from "@/features/audio/studio";
+import { cn } from "@/utils/cn";
 
 /**
  * The creator's own numbers — the app's `AudioStudioScreen`.
@@ -25,71 +34,150 @@ export function AudioStudioPage() {
     queryFn: () => audioService.studio(),
     staleTime: 30_000,
   });
-  const items = studio.data?.items ?? [];
+  const items = useMemo(() => studio.data?.items ?? [], [studio.data]);
+
+  const refresh = (
+    <button
+      type="button"
+      onClick={() => void studio.refetch()}
+      aria-label="Refresh" title="Refresh"
+      className="inline-flex size-9 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+    >
+      <RefreshCw
+        className={cn("size-[17px]", studio.isFetching && "animate-spin")}
+        aria-hidden
+      />
+    </button>
+  );
 
   return (
     <div className="min-h-dvh pb-[calc(100px+env(safe-area-inset-bottom,0px))] md:pb-28">
-      <PageHeader title="Studio" back />
+      <PageHeader
+        title="Studio"
+        subtitle="The numbers on the audio you made"
+        back
+        actions={refresh}
+      />
 
-      {studio.isLoading ? (
-        <div className="flex items-center justify-center py-20">
-          <span className="size-5 animate-spin rounded-full border-2 border-accent border-t-transparent" />
-        </div>
-      ) : studio.isError ? (
-        <Blank
-          icon={<CloudOff className="size-[46px]" />}
-          title="No answer"
-          line={errorMessage(studio.error)}
-          action={
-            <button type="button" className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-line bg-card text-ink hover:[&:not(:disabled)]:border-accent-30 hover:[&:not(:disabled)]:bg-accent-5 mt-4" onClick={() => void studio.refetch()}>
-              Try again
-            </button>
-          }
-        />
-      ) : !items.length ? (
-        <Blank
-          icon={<ChartLine className="size-[46px]" />}
-          title="Nothing of yours yet"
-          line="Put a sound up, or have a track of yours released, and its numbers are read here."
-        />
-      ) : (
-        <>
-          <p className="px-4 pb-1 pt-3.5 text-[12.5px] leading-[1.4] text-dim">
-            The numbers on the audio you made. Open one for the whole read.
-          </p>
-          <div className="pt-1">
-            {items.map((item) => {
-              const plays = item.plays ?? 0;
-              return (
-                <Link
-                  key={item.subject || item.id}
-                  to={`/app/audio/studio/${encodeURIComponent(item.id)}`}
-                  className="flex items-center gap-3 px-4 py-3 transition hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]"
-                >
-                  <CoverArt seed={seedOf(item.seed)} size={46} radius={14} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13.5px] font-bold">{item.title}</span>
-                    <span className="block truncate text-[11.5px] text-dim">
-                      {item.kind === "sound" ? "Sound" : "Track"}
-                      {item.artist ? ` · ${item.artist}` : ""}
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-right">
-                    <span className="block text-[12.5px] font-bold tabular-nums">
-                      {plays} {plays === 1 ? "play" : "plays"}
-                    </span>
-                    <span className="block text-[11px] text-dim">
-                      {item.listeners == null
-                        ? "Listeners not recorded"
-                        : `${item.listeners} ${item.listeners === 1 ? "listener" : "listeners"}`}
-                    </span>
-                  </span>
-                </Link>
-              );
-            })}
+      <div className="mx-auto w-full max-w-[1240px] px-4 md:px-7">
+        {studio.isLoading ? (
+          <StudioSkeleton />
+        ) : studio.isError ? (
+          <Blank
+            icon={<CloudOff className="size-[46px]" />}
+            title="No answer"
+            line={errorMessage(studio.error)}
+            action={
+              <button
+                type="button"
+                className="mt-4 inline-flex h-10 items-center justify-center rounded-full border border-line bg-card px-4 text-[13px] font-semibold text-ink transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]"
+                onClick={() => void studio.refetch()}
+              >
+                Try again
+              </button>
+            }
+          />
+        ) : !items.length ? (
+          <Blank
+            icon={<ChartLine className="size-[46px]" />}
+            title="Nothing of yours yet"
+            line="Put a sound up, or have a track of yours released, and its numbers are read here."
+            action={
+              <Link
+                to="/app/audio"
+                className="mt-4 inline-flex h-10 items-center justify-center rounded-full bg-accent px-4 text-[13px] font-semibold text-on-accent transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98]"
+              >
+                Open audio
+              </Link>
+            }
+          />
+        ) : (
+          <>
+            <div className="mt-3 flex items-baseline justify-between px-1">
+              <h2 className="text-[18px] font-semibold">Your audio</h2>
+              <span className="text-[12px] tabular-nums text-dim">
+                {items.length} {items.length === 1 ? "item" : "items"}
+              </span>
+            </div>
+
+            <div className="mt-2 overflow-hidden rounded-[10px] border border-line bg-card">
+              {items.map((item) => (
+                <StudioRow key={item.subject || item.id} item={item} />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function StudioRow({ item }: { item: StudioItem }) {
+  const measured = item.score != null;
+  const plays = item.plays ?? 0;
+
+  return (
+    <Link
+      to={`/app/audio/studio/${encodeURIComponent(item.id)}`}
+      className="flex items-center gap-3 border-t border-line px-2 py-1.5 transition-colors duration-150 first:border-t-0 hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] sm:px-4"
+    >
+      <StudioCover item={item} size={46} radius={10} />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">
+            {item.title}
+          </span>
+          {measured ? (
+            <span className="flex shrink-0 items-center gap-1.5">
+              <TrendBand stage={item.stage} />
+              <span className="text-[12px] font-semibold tabular-nums text-dim">
+                {scoreText(item.score!)}
+              </span>
+            </span>
+          ) : (
+            <span className="shrink-0 text-[11.5px] font-medium text-dim">
+              {outcomeWord(item.outcome)}
+            </span>
+          )}
+        </span>
+        <span className="mt-0.5 block truncate text-[11.5px] text-dim">
+          {item.kind === "sound" ? "Sound" : "Track"}
+          {item.artist ? ` · ${item.artist}` : ""}
+          {` · ${playsText(plays)}`}
+        </span>
+        {!measured && item.why ? (
+          <span className="mt-1 line-clamp-2 block text-[11.5px] leading-[1.4] text-dim">
+            {item.why}
+          </span>
+        ) : null}
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-dim" aria-hidden />
+    </Link>
+  );
+}
+
+function StudioSkeleton() {
+  return (
+    <div aria-hidden className="pt-4">
+      <div className="mt-3 flex items-baseline justify-between px-1">
+        <span className={cn(SHIMMER, "block h-[18px] w-24")} />
+        <span className={cn(SHIMMER, "block h-3 w-12")} />
+      </div>
+      <div className="mt-2 overflow-hidden rounded-[10px] border border-line bg-card">
+        {Array.from({ length: 5 }).map((_, index) => (
+          <div
+            key={index}
+            className="flex items-center gap-3 border-t border-line px-2 py-1.5 first:border-t-0 sm:px-4"
+          >
+            <span className={cn(SHIMMER, "size-[46px] rounded-[10px]")} />
+            <div className="min-w-0 flex-1 space-y-2">
+              <span className={cn(SHIMMER, "block h-3 w-[42%]")} />
+              <span className={cn(SHIMMER, "block h-2.5 w-[64%]")} />
+            </div>
+            <span className={cn(SHIMMER, "h-2.5 w-8")} />
           </div>
-        </>
-      )}
+        ))}
+      </div>
     </div>
   );
 }

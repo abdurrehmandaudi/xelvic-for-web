@@ -33,11 +33,11 @@ export interface SocialState {
 
 export const socialService = {
   /**
-   * Somebody's page as the social side sees it — the gate a card's button reads
-   * before it knows whether to offer a keep.
+   * What the composer and a card's button are allowed to do with this person
+   * right now: the relation, the gate and the call to action.
    */
-  user: async <T = unknown>(username: string): Promise<T> => {
-    const response = await api.get<T>(`/social/users/${encodeURIComponent(username)}/`);
+  gate: async <T = SocialState>(userId: string): Promise<T> => {
+    const response = await api.get<T>(`/social/users/${userId}/gate/`);
     return response.data;
   },
 

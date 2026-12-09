@@ -38,7 +38,7 @@
   --nav-ink: #ffffff;
   --nav-quiet: #dcdce4;
   --nav-edge: #e3e3ec;
-  --radius-control: 14px;
+  --radius-control: 10px;
   /*
    * The eight tones a person's name is written in — `XTones.all` in
    * `app/lib/theme.dart`, value for value. Which tone is whose is decided in
@@ -516,8 +516,15 @@
   background: linear-gradient(
     to right,
     var(--accent) var(--seek, 0%),
-    color-mix(in srgb, var(--ink) 14%, transparent) var(--seek, 0%)
+    var(--range-rest, color-mix(in srgb, var(--ink) 14%, transparent)) var(--seek, 0%)
   );
+  transition: height 140ms ease;
+}
+
+.range-line:hover::-webkit-slider-runnable-track,
+.range-line:focus-visible::-webkit-slider-runnable-track,
+.range-line:active::-webkit-slider-runnable-track {
+  height: 6px;
 }
 
 .range-line::-webkit-slider-thumb {
@@ -530,7 +537,11 @@
   border: 2px solid var(--card);
   box-shadow: 0 1px 2px rgb(19 19 26 / 0.22);
   opacity: 0;
-  transition: opacity 150ms ease;
+  transition:
+    opacity 150ms ease,
+    width 140ms ease,
+    height 140ms ease,
+    margin-top 140ms ease;
 }
 
 .range-line:hover::-webkit-slider-thumb,
@@ -538,16 +549,32 @@
   opacity: 1;
 }
 
+.range-line:hover::-webkit-slider-thumb,
+.range-line:active::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -4px;
+}
+
 .range-line::-moz-range-track {
   height: 3px;
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  background: var(--range-rest, color-mix(in srgb, var(--ink) 14%, transparent));
+  transition: height 140ms ease;
 }
 
 .range-line::-moz-range-progress {
   height: 3px;
   border-radius: 9999px;
   background: var(--accent);
+  transition: height 140ms ease;
+}
+
+.range-line:hover::-moz-range-track,
+.range-line:hover::-moz-range-progress,
+.range-line:active::-moz-range-track,
+.range-line:active::-moz-range-progress {
+  height: 6px;
 }
 
 .range-line::-moz-range-thumb {
@@ -557,11 +584,21 @@
   background: var(--accent);
   border: 2px solid var(--card);
   opacity: 0;
+  transition:
+    opacity 150ms ease,
+    width 140ms ease,
+    height 140ms ease;
 }
 
 .range-line:hover::-moz-range-thumb,
 .range-line:focus-visible::-moz-range-thumb {
   opacity: 1;
+}
+
+.range-line:hover::-moz-range-thumb,
+.range-line:active::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
 }
 
 .range-theme {

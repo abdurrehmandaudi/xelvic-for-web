@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Eye, Radio } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
@@ -58,6 +58,14 @@ export function LivePage() {
   useEffect(() => {
     broadcastRef.current = broadcast;
   }, [broadcast]);
+
+  const [params, setParams] = useSearchParams();
+
+  useEffect(() => {
+    if (params.get("go") !== "1") return;
+    setBroadcast({ publisher: new LivePublisher(), live: null });
+    setParams({}, { replace: true });
+  }, [params, setParams]);
 
   useEffect(() => {
     const beacon = () => {

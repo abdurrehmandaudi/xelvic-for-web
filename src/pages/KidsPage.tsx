@@ -139,7 +139,7 @@ export function KidsPage() {
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}
                 placeholder="Search this shelf"
-                aria-label="Search this shelf"
+                aria-label="Search this shelf" title="Search this shelf"
                 className="h-14 min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-dim"
                 autoComplete="off"
                 spellCheck={false}
@@ -152,7 +152,7 @@ export function KidsPage() {
                     setDraft("");
                     setSearch("");
                   }}
-                  aria-label="Clear search"
+                  aria-label="Clear search" title="Clear search"
                   className="flex size-11 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-ink-6 hover:text-ink"
                 >
                   <X className="size-5" aria-hidden />

@@ -6,11 +6,11 @@ import {
 } from "@/store/sound";
 
 /**
- * The feed's global sound setting: the answer, and the one way to change it.
+ * The players' shared sound setting: the answer, and the one way to change it.
  *
- * The store is in `store/sound.ts`; this is only the React binding. Every card
- * reads the same value, which is why turning the speaker on once turns it on
- * for the feed rather than for the card under the thumb.
+ * The store is in `store/sound.ts`; this is only the React binding. Every player
+ * reads the same value, which is why turning the speaker on in one of them turns
+ * it on for the rest rather than for the clip under the thumb.
  */
 export function useClipSound(): { muted: boolean; toggle: () => void } {
   const current = useSyncExternalStore(
@@ -21,7 +21,7 @@ export function useClipSound(): { muted: boolean; toggle: () => void } {
   return { muted: current, toggle: () => setClipMuted(!current) };
 }
 
-/** Server render has no localStorage; the default is the honest answer there. */
+/** Server render: nothing has been pressed, so the answer is the default one. */
 function readClipSound(): boolean {
-  return true;
+  return false;
 }

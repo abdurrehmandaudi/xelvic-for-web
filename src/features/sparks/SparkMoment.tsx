@@ -285,7 +285,7 @@ export function SparkMoment({
             disabled={sending}
             className="flex size-9 shrink-0 items-center justify-center rounded-full transition bg-[color-mix(in_srgb,currentColor_10%,transparent)] hover:bg-[color-mix(in_srgb,currentColor_25%,transparent)] disabled:opacity-40"
             style={{ color: modalInk }}
-            aria-label="Back to Spark"
+            aria-label="Back to Spark" title="Back to Spark"
           >
             <ArrowLeft className="size-5" />
           </button>
@@ -312,7 +312,7 @@ export function SparkMoment({
             disabled={sending}
             className="flex size-10 shrink-0 items-center justify-center rounded-full transition hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)] disabled:opacity-40"
             style={{ color: modalInk }}
-            aria-label="Back"
+            aria-label="Back" title="Back"
           >
             <ArrowLeft className="size-5" />
           </button>

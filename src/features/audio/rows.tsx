@@ -62,6 +62,7 @@ export function rowTrack(row: AudioRow): Track {
   return {
     id: row.id,
     kind: row.kind,
+    source: row.source,
     title: row.title ?? row.name ?? "",
     artist: row.artist ?? row.owner ?? "",
     artist_slug: row.artist_slug,
@@ -73,6 +74,7 @@ export function rowTrack(row: AudioRow): Track {
     liked: row.liked,
     cover: row.cover ?? null,
     stream: row.stream ?? null,
+    item: row.item ?? undefined,
   };
 }
 
@@ -150,7 +152,7 @@ export function LikeButton({
       type="button"
       onClick={() => void press()}
       disabled={busy}
-      aria-label={liked ? "Let it go" : "Feel this"}
+      aria-label={liked ? "Let it go" : "Feel this"} title={liked ? "Let it go" : "Feel this"}
       aria-pressed={liked}
       className={cn("flex shrink-0 items-center justify-center rounded-full transition disabled:opacity-60", box)}
     >
@@ -163,7 +165,7 @@ export function LikeButton({
   );
 }
 
-function RowCover({ row, size = 46, radius }: { row: AudioRow; size?: number; radius?: number }) {
+function RowCover({ row, size = 40, radius }: { row: AudioRow; size?: number; radius?: number }) {
   const src = row.cover?.thumbnail_url || row.cover?.content_url;
   const podcast = row.kind === "podcast";
   const fallback = <CoverArt seed={seedOf(row.seed)} podcast={podcast} size={size} radius={radius} />;
@@ -247,16 +249,16 @@ export function AudioRowTile({
   const queue = rowQueue(rows);
 
   return (
-    <div className="flex h-[62px] items-center gap-3 px-3">
+    <div className="flex h-[52px] items-center gap-3 px-2 rounded-lg hover:bg-accent/5">
       <button
         type="button"
         onClick={() => player.play(track, queue)}
         className="relative shrink-0"
-        aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
+        aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`} title={playing ? `Pause ${track.title}` : `Play ${track.title}`}
       >
-        <RowCover row={row} radius={14} />
+        <RowCover row={row} radius={8} />
         {playing ? (
-          <span className="absolute inset-0 flex items-center justify-center rounded-[14px] bg-black/40">
+          <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/40">
             <Pause className="size-4 fill-current text-white" aria-hidden />
           </span>
         ) : null}
@@ -279,7 +281,7 @@ export function AudioRowTile({
           "flex size-[34px] shrink-0 items-center justify-center rounded-full transition",
           on ? "bg-accent text-on-accent" : "border border-line bg-card text-ink hover:border-accent/40",
         )}
-        aria-label={playing ? "Pause" : `Play ${track.title}`}
+        aria-label={playing ? "Pause" : `Play ${track.title}`} title={playing ? "Pause" : `Play ${track.title}`}
       >
         {playing ? <Pause className="size-[15px] fill-current" /> : <Play className="ml-0.5 size-[15px] fill-current" />}
       </button>
@@ -288,7 +290,7 @@ export function AudioRowTile({
           type="button"
           onClick={() => onMore(row)}
           className="inline-flex items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 active:scale-[0.94] size-8 shrink-0 text-dim hover:text-ink"
-          aria-label={`More about ${track.title}`}
+          aria-label={`More about ${track.title}`} title={`More about ${track.title}`}
         >
           <MoreVertical className="size-[18px]" />
         </button>

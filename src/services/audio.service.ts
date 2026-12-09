@@ -57,7 +57,7 @@ interface AudioSearchAnswer {
  * sends `null` where a number has not been measured, and a fake zero would be
  * a chart that says "nobody" rather than "not known yet".
  */
-interface StudioItem {
+export interface StudioItem {
   subject: string;
   id: string;
   kind: string;
@@ -90,7 +90,7 @@ interface AudioFeedPage {
 }
 
 /** One studio row opened — `studio.Studio.as_dict`. */
-interface StudioDetail {
+export interface StudioDetail {
   item: StudioItem;
   /** The ten lifetime sums, keyed by `SUM_FIELDS`. */
   totals?: Record<string, number>;
@@ -111,7 +111,7 @@ interface StudioDetail {
 }
 
 /** One component of a trend score: what it measured, and how much it counts. */
-interface StudioComponent {
+export interface StudioComponent {
   key: string;
   value?: number | null;
   weight?: number;
@@ -128,7 +128,7 @@ interface StudioComponent {
  * app counts events and not people, so where a listener is cannot be told, and
  * the server's own `why` is the honest line.
  */
-interface StudioAudience {
+export interface StudioAudience {
   outcome?: string;
   window?: { days: number; start: string; end: string };
   days?: ({ day: string } & Record<string, number>)[];
@@ -361,6 +361,12 @@ export const audioService = {
     return response.data;
   },
 
+  /** The shelves this person may see; the ones they own carry `mine`. */
+  playlists: async (): Promise<{ playlists: Playlist[] }> => {
+    const response = await api.get<{ playlists: Playlist[] }>("/audio/playlists/");
+    return response.data;
+  },
+
   /** A new empty playlist; `cover` is an asset id or nothing at all. */
   createPlaylist: async (input: { name: string; cover?: string | null }): Promise<{ playlist: Playlist }> => {
     const response = await api.post<{ playlist: Playlist }>("/audio/playlists/", input);
@@ -388,8 +394,15 @@ export const audioService = {
   },
 
   /** Puts a track on the end. */
-  addTrack: async (playlistId: string, track: string): Promise<void> => {
-    await api.post(`/audio/playlists/${playlistId}/items/`, { track });
+  addTrack: async (
+    playlistId: string,
+    item: string,
+    drop = false,
+  ): Promise<void> => {
+    await api.post(
+      `/audio/playlists/${playlistId}/items/`,
+      drop ? { drop: item } : { track: item },
+    );
   },
 
   /** Takes one row off by its item id, not the track's. */

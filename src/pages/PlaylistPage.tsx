@@ -87,6 +87,7 @@ export function PlaylistPage() {
   async function invalidate() {
     await queryClient.invalidateQueries({ queryKey: ["playlist", playlistId] });
     await queryClient.invalidateQueries({ queryKey: ["audio-home"] });
+    await queryClient.invalidateQueries({ queryKey: ["audio-playlist-keys"] });
   }
 
   async function saveDetails() {
@@ -142,7 +143,11 @@ export function PlaylistPage() {
     if (!playlist || adding) return;
     setAdding(track.id);
     try {
-      await audioService.addTrack(playlist.id, track.id);
+      await audioService.addTrack(
+        playlist.id,
+        track.id,
+        track.source === "drop",
+      );
       await invalidate();
       toast({ title: "Added to the playlist", tone: "success" });
     } catch (error) {
@@ -261,14 +266,14 @@ export function PlaylistPage() {
                   setRenameOpen(true);
                 }}
                 className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
-                aria-label="Edit playlist"
+                aria-label="Edit playlist" title="Edit playlist"
               >
                 <Pencil className="size-4" />
               </button>
-              <button type="button" onClick={() => setShareOpen(true)} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" aria-label="Share playlist">
+              <button type="button" onClick={() => setShareOpen(true)} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" aria-label="Share playlist" title="Share playlist">
                 <Send className="size-4" />
               </button>
-              <button type="button" onClick={() => setDeleteOpen(true)} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 active:scale-[0.94] text-dim hover:text-[var(--bad)]" aria-label="Take playlist down">
+              <button type="button" onClick={() => setDeleteOpen(true)} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 active:scale-[0.94] text-dim hover:text-[var(--bad)]" aria-label="Take playlist down" title="Take playlist down">
                 <Trash2 className="size-4" />
               </button>
             </>
@@ -301,7 +306,7 @@ export function PlaylistPage() {
                         setRenameOpen(true);
                       }}
                       className="absolute bottom-2 right-2 flex size-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur"
-                      aria-label="Change playlist cover"
+                      aria-label="Change playlist cover" title="Change playlist cover"
                     >
                       <Camera className="size-4" />
                     </button>
@@ -351,10 +356,10 @@ export function PlaylistPage() {
                       </div>
                       {playlist.mine && track.item ? (
                         <div className="flex shrink-0 flex-col">
-                          <button type="button" onClick={() => void move(index, -1)} disabled={index === 0} className="rounded p-0.5 text-dim hover:text-ink disabled:opacity-25" aria-label="Move up">
+                          <button type="button" onClick={() => void move(index, -1)} disabled={index === 0} className="rounded p-0.5 text-dim hover:text-ink disabled:opacity-25" aria-label="Move up" title="Move up">
                             <ArrowUp className="size-3.5" />
                           </button>
-                          <button type="button" onClick={() => void move(index, 1)} disabled={index === tracks.length - 1} className="rounded p-0.5 text-dim hover:text-ink disabled:opacity-25" aria-label="Move down">
+                          <button type="button" onClick={() => void move(index, 1)} disabled={index === tracks.length - 1} className="rounded p-0.5 text-dim hover:text-ink disabled:opacity-25" aria-label="Move down" title="Move down">
                             <ArrowDown className="size-3.5" />
                           </button>
                         </div>

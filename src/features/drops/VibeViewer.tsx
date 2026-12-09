@@ -64,7 +64,7 @@ export function VibeViewer({
 }) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const [at, setAt] = useState(index);
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(false);
   // The menu and the two sheets it can open, hoisted out of the slides: they
   // are about the clip in front, and a sheet drawn inside a snapped slide would
   // scroll away with it.
@@ -221,7 +221,7 @@ export function VibeViewer({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
+          aria-label="Close" title="Close"
           className={cn("pointer-events-auto flex size-12 items-center justify-center rounded-full text-white transition hover:bg-white/10", FLOAT)}
         >
           <X className="size-6" strokeWidth={2.2} aria-hidden />

@@ -468,7 +468,7 @@ export function CallOverlay() {
             type="button"
             onClick={() => setMinimized(false)}
             className="flex min-w-0 flex-1 items-center gap-2 rounded-xl p-1 text-left transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-            aria-label="Back to the call"
+            aria-label="Back to the call" title="Back to the call"
           >
             <span className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-white/10">
               {picture ? (
@@ -658,7 +658,7 @@ export function CallOverlay() {
                         type="button"
                         onClick={() => setFocus(seat.user)}
                         className="h-16 w-24 shrink-0 overflow-hidden rounded-xl border border-white/15 opacity-85 transition hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:h-20 sm:w-32"
-                        aria-label={`Show ${personName(seat)}`}
+                        aria-label={`Show ${personName(seat)}`} title={`Show ${personName(seat)}`}
                       >
                         <RemoteTile
                           seat={seat}
@@ -1392,7 +1392,7 @@ function DevicePanel({
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
+          aria-label="Close" title="Close"
           className="rounded-full p-1 text-white/60 hover:bg-white/10 hover:text-white"
         >
           <X className="size-4" aria-hidden />

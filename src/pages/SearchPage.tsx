@@ -33,7 +33,7 @@ function PersonRow({ person, onPick }: { person: UserCard; onPick: () => void })
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className="truncate text-[12px] font-extrabold">{person.name || person.username}</span>
-          {person.is_private ? <Lock className="size-3 shrink-0 text-dim" aria-label="Private" /> : null}
+          {person.is_private ? <Lock className="size-3 shrink-0 text-dim" aria-label="Private"  /> : null}
         </span>
         <span className="block truncate text-[10px] text-dim">@{person.username}</span>
       </span>
@@ -116,7 +116,7 @@ export function SearchPage() {
             autoComplete="off"
             spellCheck={false}
           />
-          {draft ? <button type="button" onClick={clear} className="text-dim hover:text-ink" aria-label="Clear search"><X className="size-4" /></button> : null}
+          {draft ? <button type="button" onClick={clear} className="text-dim hover:text-ink" aria-label="Clear search" title="Clear search"><X className="size-4" /></button> : null}
         </form>
         <div className="mt-3 flex gap-1">
           <button type="button" onClick={() => setTab("people")} className={cn("flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold transition", tab === "people" ? "bg-accent text-[var(--accent-ink)]" : "bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-dim hover:text-ink")}>

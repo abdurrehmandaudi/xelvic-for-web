@@ -387,7 +387,7 @@ export function VibeStudioAudienceChart({ audience }: { audience: VibeStudioAudi
     <div>
       <SectionTitle>{`Watching · last ${audience.days} days`}</SectionTitle>
       {measured ? (
-        <div className="flex h-[76px] items-end pb-1" role="img" aria-label="Looks on each day of the window">
+        <div className="flex h-[76px] items-end pb-1" role="img" aria-label="Looks on each day of the window" >
           {audience.series.map((day) => (
             <div key={day.day} className="flex h-full flex-1 items-end px-[1.5px]">
               <div

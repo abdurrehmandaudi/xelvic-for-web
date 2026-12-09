@@ -260,7 +260,7 @@ export function LiveWatch() {
   if (liveQuery.isLoading && !live) {
     return (
       <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black">
-        <button type="button" onClick={back} className="absolute left-3 top-3 inline-flex size-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_25%,transparent)]/45 text-on-accent backdrop-blur" aria-label="Back">
+        <button type="button" onClick={back} className="absolute left-3 top-3 inline-flex size-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_25%,transparent)]/45 text-on-accent backdrop-blur" aria-label="Back" title="Back">
           <ArrowLeft className="size-5" />
         </button>
         <div className="flex flex-col items-center gap-3">
@@ -274,7 +274,7 @@ export function LiveWatch() {
   if (!live) {
     return (
       <div className="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-black px-6 text-center text-on-accent">
-        <button type="button" onClick={back} className="absolute left-3 top-3 inline-flex size-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_25%,transparent)]/45 text-on-accent backdrop-blur" aria-label="Back">
+        <button type="button" onClick={back} className="absolute left-3 top-3 inline-flex size-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_25%,transparent)]/45 text-on-accent backdrop-blur" aria-label="Back" title="Back">
           <ArrowLeft className="size-5" />
         </button>
         <p className="text-[15px] font-bold">
@@ -308,7 +308,7 @@ export function LiveWatch() {
         />
       ) : null}
 
-      <button type="button" onClick={() => setChrome((open) => !open)} className="absolute inset-0 z-10 cursor-default" aria-label="Show or hide the controls" />
+      <button type="button" onClick={() => setChrome((open) => !open)} className="absolute inset-0 z-10 cursor-default" aria-label="Show or hide the controls" title="Show or hide the controls" />
 
       {!playable ? (
         <div className="absolute inset-0 z-0 flex flex-col items-center justify-center gap-2 bg-[color-mix(in_srgb,var(--solid)_94%,black)] px-8 text-center">
@@ -333,7 +333,7 @@ export function LiveWatch() {
       </div>
 
       <div className={cn("absolute inset-x-0 top-0 z-20 flex items-center gap-2 p-3 transition-opacity duration-200", chrome ? "opacity-100" : "pointer-events-none opacity-0")}>
-        <button type="button" onClick={back} className="inline-flex size-10 flex-none items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_25%,transparent)]/45 text-on-accent backdrop-blur" aria-label="Back">
+        <button type="button" onClick={back} className="inline-flex size-10 flex-none items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_25%,transparent)]/45 text-on-accent backdrop-blur" aria-label="Back" title="Back">
           <ArrowLeft className="size-5" />
         </button>
         <div className="flex min-w-0 items-center gap-2 rounded-full bg-[color-mix(in_srgb,var(--solid)_25%,transparent)]/45 py-1 pl-1 pr-3 backdrop-blur">
@@ -351,7 +351,7 @@ export function LiveWatch() {
             <Eye className="size-3.5" />
             {count(viewers)}
           </Glass>
-          <button type="button" onClick={() => setSound((on) => !on)} className="inline-flex size-9 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_25%,transparent)]/45 text-on-accent backdrop-blur" aria-label={sound ? "Mute" : "Unmute"}>
+          <button type="button" onClick={() => setSound((on) => !on)} className="inline-flex size-9 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_25%,transparent)]/45 text-on-accent backdrop-blur" aria-label={sound ? "Mute" : "Unmute"} title={sound ? "Mute" : "Unmute"}>
             {sound ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
           </button>
         </span>
@@ -378,7 +378,7 @@ export function LiveWatch() {
               </button>
               <div className="flex items-center gap-1">
                 {QUICK.map((emoji) => (
-                  <button key={emoji} type="button" onClick={() => react(emoji)} className="flex size-9 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_25%,transparent)]/45 text-base backdrop-blur transition hover:scale-110" aria-label={`React ${emoji}`}>
+                  <button key={emoji} type="button" onClick={() => react(emoji)} className="flex size-9 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_25%,transparent)]/45 text-base backdrop-blur transition hover:scale-110" aria-label={`React ${emoji}`} title={`React ${emoji}`}>
                     {emoji}
                   </button>
                 ))}
@@ -398,7 +398,7 @@ export function LiveWatch() {
                 placeholder="Say something to the broadcast"
                 className="h-10 min-w-0 flex-1 rounded-full border border-white/15 bg-[color-mix(in_srgb,var(--solid)_25%,transparent)]/45 px-4 text-[13px] text-on-accent placeholder:text-on-accent/45 backdrop-blur focus:border-accent focus:outline-none"
               />
-              <button type="submit" disabled={!draft.trim()} className="inline-flex size-10 flex-none items-center justify-center rounded-full bg-accent text-on-accent disabled:opacity-50" aria-label="Send">
+              <button type="submit" disabled={!draft.trim()} className="inline-flex size-10 flex-none items-center justify-center rounded-full bg-accent text-on-accent disabled:opacity-50" aria-label="Send" title="Send">
                 <Send className="size-4" />
               </button>
             </form>

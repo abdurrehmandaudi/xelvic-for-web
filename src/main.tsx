@@ -11,6 +11,7 @@ import { CallProvider } from "@/providers/CallProvider";
 import { NoticeProvider } from "@/features/notices/NoticeProvider";
 import { LookingProvider } from "@/providers/LookingProvider";
 import { PlayerProvider } from "@/providers/PlayerProvider";
+import { MiniVideoProvider } from "@/providers/MiniVideoProvider";
 import { PreferencesProvider } from "@/providers/PreferencesProvider";
 import { SocketProvider } from "@/providers/SocketProvider";
 import { ThemeProvider } from "@/providers/ThemeProvider";
@@ -80,7 +81,9 @@ createRoot(document.getElementById("root")!).render(
                       <NoticeProvider>
                         <CallProvider>
                           <PlayerProvider>
-                            <App />
+                            <MiniVideoProvider>
+                              <App />
+                            </MiniVideoProvider>
                           </PlayerProvider>
                         </CallProvider>
                       </NoticeProvider>

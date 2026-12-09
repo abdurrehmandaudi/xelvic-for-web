@@ -223,7 +223,7 @@ function CircleCard({
       <button
         type="button"
         onClick={onOpen}
-        aria-label={`Open ${circleTitle(day)}`}
+        aria-label={`Open ${circleTitle(day)}`} title={`Open ${circleTitle(day)}`}
         className="absolute inset-0 z-0"
         tabIndex={-1}
       />

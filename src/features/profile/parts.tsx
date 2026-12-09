@@ -640,23 +640,49 @@ export function SheetRow({
   label,
   line,
   onClick,
+  danger,
+  dense,
 }: {
   icon: ReactNode;
   label: string;
   line?: string;
   onClick: () => void;
+  /** A row that takes something away: said in the app's own red. */
+  danger?: boolean;
+  /** The tighter height a dropdown uses, where the sheet's 14px padding is too much. */
+  dense?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]"
+      className={cn(
+        "flex w-full text-left transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]",
+        dense
+          ? "min-h-9 items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          : "items-center gap-3 px-4 py-3.5",
+      )}
     >
-      <span className="text-dim">{icon}</span>
+      <span className={danger ? "text-[var(--bad)]" : "text-dim"}>{icon}</span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[14px] font-medium">{label}</span>
+        <span
+          className={cn(
+            "block font-medium",
+            dense ? "text-[13.5px]" : "text-[14px]",
+            danger && "text-[var(--bad)]",
+          )}
+        >
+          {label}
+        </span>
         {line ? (
-          <span className="mt-0.5 block text-[12px] text-dim">{line}</span>
+          <span
+            className={cn(
+              "block text-dim",
+              dense ? "mt-px text-[11px] leading-[1.35]" : "mt-0.5 text-[12px]",
+            )}
+          >
+            {line}
+          </span>
         ) : null}
       </span>
     </button>

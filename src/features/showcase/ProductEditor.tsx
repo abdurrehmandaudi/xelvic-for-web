@@ -132,7 +132,7 @@ export function ProductEditor({
         <button
           type="button"
           onClick={onClose}
-          aria-label={t("Close")}
+          aria-label={t("Close")} title={t("Close")}
           className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-card text-ink transition hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] active:scale-[0.96]"
         >
           <X className="size-[18px]" aria-hidden />
@@ -211,7 +211,7 @@ export function ProductEditor({
                   "block size-[64px] overflow-hidden rounded-[14px] border-2",
                   index === active ? "border-accent" : "border-line",
                 )}
-                aria-label={t("Show this photo")}
+                aria-label={t("Show this photo")} title={t("Show this photo")}
               >
                 <img src={item.url} alt="" className="h-full w-full object-cover" />
               </button>
@@ -223,7 +223,7 @@ export function ProductEditor({
               <button
                 type="button"
                 onClick={() => remove(index)}
-                aria-label={t("Remove this photo")}
+                aria-label={t("Remove this photo")} title={t("Remove this photo")}
                 className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ink)_62%,transparent)] text-white"
               >
                 <X className="size-3" aria-hidden />
@@ -233,7 +233,7 @@ export function ProductEditor({
                   <button
                     type="button"
                     onClick={() => move(index, index - 1)}
-                    aria-label={t("Move back")}
+                    aria-label={t("Move back")} title={t("Move back")}
                     className="flex size-5 items-center justify-center rounded-full border border-line bg-card text-ink"
                   >
                     <ChevronLeft className="size-3" aria-hidden />
@@ -243,7 +243,7 @@ export function ProductEditor({
                   <button
                     type="button"
                     onClick={() => move(index, index + 1)}
-                    aria-label={t("Move forward")}
+                    aria-label={t("Move forward")} title={t("Move forward")}
                     className="flex size-5 items-center justify-center rounded-full border border-line bg-card text-ink"
                   >
                     <ChevronRight className="size-3" aria-hidden />
@@ -256,7 +256,7 @@ export function ProductEditor({
             <button
               type="button"
               onClick={() => picker.current?.click()}
-              aria-label={t("Add photo")}
+              aria-label={t("Add photo")} title={t("Add photo")}
               className="flex size-[64px] shrink-0 items-center justify-center rounded-[14px] border border-dashed border-[color-mix(in_srgb,var(--accent)_45%,var(--line))] bg-[color-mix(in_srgb,var(--accent)_8%,transparent)] text-accent"
             >
               <Plus className="size-6" aria-hidden />

@@ -1000,7 +1000,7 @@ export function PersonProfile() {
                 type="button"
                 className="absolute inset-0 bg-transparent"
                 onClick={() => setMenu(false)}
-                aria-label={t("Close")}
+                aria-label={t("Close")} title={t("Close")}
                 tabIndex={-1}
               />
               <div

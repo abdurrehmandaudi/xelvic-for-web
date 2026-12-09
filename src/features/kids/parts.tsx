@@ -81,7 +81,7 @@ export function KidsTile({ drop }: { drop: Drop }) {
   return (
     <Link
       to={kidsDoor(drop)}
-      aria-label={label}
+      aria-label={label} title={label}
       className="group block overflow-hidden rounded-[20px] border border-line bg-card transition-[transform,border-color,box-shadow] duration-[160ms] active:scale-[0.99]"
     >
       <div className="relative aspect-[4/3] overflow-hidden bg-[color-mix(in_srgb,var(--accent)_9%,var(--card))]">
