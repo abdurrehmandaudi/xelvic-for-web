@@ -58,7 +58,7 @@ export function ShareImage({
 
   const preview = useQuery<Blob>({
     queryKey: ["share-preview", kind, String(drop.id), theme],
-    queryFn: () => publicService.preview(kind, String(drop.id), theme),
+    queryFn: () => publicService.previewForShare(kind, String(drop.id), theme),
     retry: false,
     staleTime: 5 * 60_000,
   });

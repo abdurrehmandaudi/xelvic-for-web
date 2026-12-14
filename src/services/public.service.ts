@@ -58,6 +58,27 @@ export const publicService = {
     return response.data;
   },
 
+  /**
+   * The preview card for a signed-in share sheet: the app's own door first,
+   * because it can draw a private or marked post for the person who may see
+   * it, then the public door for a build without a session.
+   */
+  previewForShare: async (
+    kind: "drop" | "vibe",
+    id: string,
+    theme: "light" | "dark" = "light",
+  ): Promise<Blob> => {
+    try {
+      const response = await api.get<Blob>(
+        `/previews/${kind}/${encodeURIComponent(id)}/image/`,
+        { params: { theme }, responseType: "blob" },
+      );
+      return response.data;
+    } catch {
+      return publicService.preview(kind, id, theme);
+    }
+  },
+
   /** The generic preview card for a theme, when a post preview cannot be drawn. */
   previewFallback: async (theme: "light" | "dark" = "light"): Promise<Blob> => {
     const response = await api.get<Blob>("/public/preview/fallback/", {
