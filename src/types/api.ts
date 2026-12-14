@@ -664,6 +664,7 @@ export interface MomentItem {
   made_from?: { drop?: ID | null; vibe?: ID | null } | null;
   sound?: Asset | null;
   sound_url?: string | null;
+  sound_source?: { kind: "track" | "sound" | string; id: ID; title: string } | null;
   /** Where in the sound it begins. Zero is the top of the file. */
   sound_start_ms?: number | null;
   /** Where it stops. Zero is "to the end of the file". */

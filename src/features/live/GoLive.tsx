@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { ArrowLeft, Mic, MicOff, SwitchCamera, Video, VideoOff } from "lucide-react";
+import {
+  ArrowLeft,
+  Loader2,
+  Mic,
+  MicOff,
+  SwitchCamera,
+  Video,
+  VideoOff,
+} from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/utils/cn";
 import { errorMessage } from "@/utils/errors";
@@ -13,9 +21,9 @@ export interface GoLiveInfo {
   startedAt: string | null;
 }
 
-const VISIBILITY: { key: string; label: string; body: string }[] = [
-  { key: "public", label: "Public", body: "Anyone can find it on the Live shelf." },
-  { key: "followers", label: "Your crew", body: "Only the people who follow you can find it." },
+const VISIBILITY: { key: string; label: string }[] = [
+  { key: "public", label: "Public" },
+  { key: "followers", label: "Crew" },
 ];
 
 export function GoLive({
@@ -30,6 +38,7 @@ export function GoLive({
   const state = useSyncExternalStore(publisher.subscribe, publisher.snapshot);
   const videoRef = useRef<HTMLVideoElement>(null);
   const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
   const [visibility, setVisibility] = useState("public");
   const [busy, setBusy] = useState(false);
   const [trouble, setTrouble] = useState("");
@@ -56,7 +65,11 @@ export function GoLive({
     setBusy(true);
     setTrouble("");
     try {
-      const created = await liveService.create({ title: name, visibility });
+      const created = await liveService.create({
+        title: name,
+        description,
+        visibility,
+      });
       if (!created.whip_url) {
         await liveService.endQuietly(created.id);
         setTrouble("The server did not hand this web app a broadcast address, so it cannot go live from a browser.");
@@ -106,14 +119,25 @@ export function GoLive({
               autoPlay
               muted
             />
-            {(state.phase === "idle" || state.phase === "preparing") ? (
-              <div className="absolute inset-0 flex items-center justify-center text-[13px] font-semibold text-on-accent/80">
-                Turning the camera on...
+            {state.phase === "idle" || state.phase === "preparing" ? (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Loader2
+                  className="size-6 animate-spin text-accent"
+                  aria-hidden
+                />
+                <span className="sr-only">Turning the camera on</span>
               </div>
             ) : null}
             {state.phase === "failed" ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[color-mix(in_srgb,var(--solid)_78%,transparent)] px-6 text-center">
-                <p className="text-[13px] font-bold text-on-accent">{state.error}</p>
+                <p className="text-[13px] font-bold text-on-accent">
+                  The camera could not start.
+                </p>
+                {state.error ? (
+                  <p className="text-[11.5px] leading-[1.4] text-on-accent/70">
+                    {state.error}
+                  </p>
+                ) : null}
                 {supported ? (
                   <button
                     type="button"
@@ -125,30 +149,45 @@ export function GoLive({
                 ) : null}
               </div>
             ) : null}
-            <div className="absolute bottom-3 right-3 flex items-center gap-2">
-              <div className="flex size-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_35%,transparent)] text-on-accent backdrop-blur">
-                <button type="button" onClick={() => void publisher.flip()} aria-label="Switch camera" title="Switch camera">
-                  <SwitchCamera className="size-5" />
-                </button>
-              </div>
-              <div className="flex size-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_35%,transparent)] text-on-accent backdrop-blur">
+            <div className="absolute bottom-2.5 right-2.5 flex items-center gap-2.5">
+              {[
+                {
+                  key: "flip",
+                  icon: <SwitchCamera className="size-5" />,
+                  label: "Flip camera",
+                  on: true,
+                  tap: () => void publisher.flip(),
+                },
+                {
+                  key: "mic",
+                  icon: state.mic ? <Mic className="size-5" /> : <MicOff className="size-5" />,
+                  label: state.mic ? "Mute microphone" : "Unmute microphone",
+                  on: state.mic,
+                  tap: () => publisher.setMic(!state.mic),
+                },
+                {
+                  key: "camera",
+                  icon: state.camera ? <Video className="size-5" /> : <VideoOff className="size-5" />,
+                  label: state.camera ? "Turn camera off" : "Turn camera on",
+                  on: state.camera,
+                  tap: () => publisher.setCamera(!state.camera),
+                },
+              ].map((control) => (
                 <button
+                  key={control.key}
                   type="button"
-                  onClick={() => publisher.setMic(!state.mic)}
-                  aria-label={state.mic ? "Turn the microphone off" : "Turn the microphone on"} title={state.mic ? "Turn the microphone off" : "Turn the microphone on"}
+                  onClick={control.tap}
+                  aria-label={control.label} title={control.label}
+                  className={cn(
+                    "flex size-11 items-center justify-center rounded-full backdrop-blur transition",
+                    control.on
+                      ? "bg-[color-mix(in_srgb,var(--solid)_45%,transparent)] text-on-accent"
+                      : "bg-[color-mix(in_srgb,var(--solid)_25%,transparent)] text-on-accent/70",
+                  )}
                 >
-                  {state.mic ? <Mic className="size-5" /> : <MicOff className="size-5" />}
+                  {control.icon}
                 </button>
-              </div>
-              <div className="flex size-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_35%,transparent)] text-on-accent backdrop-blur">
-                <button
-                  type="button"
-                  onClick={() => publisher.setCamera(!state.camera)}
-                  aria-label={state.camera ? "Turn the camera off" : "Turn the camera on"} title={state.camera ? "Turn the camera off" : "Turn the camera on"}
-                >
-                  {state.camera ? <Video className="size-5" /> : <VideoOff className="size-5" />}
-                </button>
-              </div>
+              ))}
             </div>
           </div>
 
@@ -165,8 +204,22 @@ export function GoLive({
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
                 maxLength={80}
-                placeholder="What is this broadcast?"
+                placeholder="What is this live about?"
                 className="w-full rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
+              />
+            </label>
+
+            <label className="mt-4 block">
+              <span className="mb-1.5 block text-[11px] font-extrabold tracking-[0.4px] text-dim">
+                Description
+              </span>
+              <textarea
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                maxLength={200}
+                rows={2}
+                placeholder="Say more about it (optional)"
+                className="w-full resize-y rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
               />
             </label>
 
@@ -191,13 +244,10 @@ export function GoLive({
                   );
                 })}
               </div>
-              <p className="mt-2 text-[12px] leading-[1.45] text-dim">
-                {(VISIBILITY.find((option) => option.key === visibility) ?? VISIBILITY[0]).body}
-              </p>
             </div>
 
             <Button className="mt-4" full onClick={() => void goLive()} loading={busy} disabled={!canGo}>
-              {busy ? "Going live..." : "Go live"}
+              {busy ? "Starting..." : "Go live"}
             </Button>
 
             {trouble ? <p className="mt-3 text-[12.5px] leading-5 text-[var(--bad)]">{trouble}</p> : null}

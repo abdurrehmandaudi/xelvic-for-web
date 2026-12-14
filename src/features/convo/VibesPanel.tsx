@@ -232,6 +232,7 @@ export function VibesPanel({ onClose }: { onClose: () => void }) {
               onNext={nextPage}
               showHint={hint && page === at && page < vibes.length - 1}
               progressBottom
+              panel
             />
           ))}
         </div>

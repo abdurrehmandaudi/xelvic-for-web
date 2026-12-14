@@ -1,0 +1,351 @@
+import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { Minus, Plus, Maximize2 } from "lucide-react";
+import { clock, pieceRun, runBefore, type Layer, type Piece } from "./doc";
+import { rulerStep, rulerTicks, timeAtPixel, timelineTime } from "./timelineMath";
+import { requestThumbnail } from "./thumbnails";
+import { trimPieceByTimelineDelta, type TrimEdge } from "./clipOperations";
+import { snapTimelineTime, timelineRows, type MultiTrackTimelineState } from "./multiTrackTimeline";
+import type { CompositionTrack } from "./composition";
+import type { TransitionKind } from "./transitions";
+import { AudioWaveform } from "./AudioWaveform";
+
+/** A small, cancellable preview: never decode the full file into memory. */
+function useClipThumbnail(piece: Piece, visible: boolean) {
+  const [image, setImage] = useState<string | null>(null);
+  useEffect(() => {
+    if (!visible) return;
+    return requestThumbnail(piece.url, piece.start, setImage);
+  }, [piece.url, piece.start, visible]);
+  return image;
+}
+
+function TimelineClip({ piece, selected, width, pixelsPerSecond, onSelect, onTrim, onMove, onDropClip }: {
+  piece: Piece; selected: boolean; width: number; pixelsPerSecond: number; onSelect: () => void;
+  onTrim?: (edge: TrimEdge, delta: number) => void;
+  onMove?: (step: number) => void;
+  onDropClip?: (id: string) => void;
+}) {
+  const node = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  const [dragging, setDragging] = useState<{ edge: TrimEdge; startX: number; delta: number } | null>(null);
+  const stopDragListeners = useRef<(() => void) | null>(null);
+  useEffect(() => () => { stopDragListeners.current?.(); }, []);
+  useEffect(() => {
+    if (!node.current) return;
+    if (typeof IntersectionObserver === "undefined") { setVisible(true); return; }
+    const observer = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), { rootMargin: "200px" });
+    observer.observe(node.current);
+    return () => observer.disconnect();
+  }, []);
+  const thumbnail = useClipThumbnail(piece, visible);
+  const preview = dragging ? trimPieceByTimelineDelta(piece, dragging.edge, dragging.delta) : piece;
+  function trimHandle(edge: TrimEdge) {
+    if (!onTrim) return null;
+    return <button type="button" aria-label={`Trim ${piece.file.name} ${edge}`} title={`Drag or use arrow keys to trim the ${edge}`} className={`absolute z-10 top-0 h-full w-3 touch-none bg-accent/80 text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink ${edge === "start" ? "left-0" : "right-0"}`}
+      draggable={false}
+      onDragStart={event => event.preventDefault()}
+      onPointerDown={event => {
+        if (event.button !== 0 || pixelsPerSecond <= 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.currentTarget.focus();
+        stopDragListeners.current?.();
+        const pointerId = event.pointerId;
+        const startX = event.clientX;
+        const scale = pixelsPerSecond;
+        const handle = event.currentTarget;
+        const cleanup = () => {
+          window.removeEventListener("pointermove", move, true);
+          window.removeEventListener("pointerup", finish, true);
+          window.removeEventListener("pointercancel", cancelPointer, true);
+          window.removeEventListener("blur", cancel);
+          if (stopDragListeners.current === cleanup) stopDragListeners.current = null;
+        };
+        const move = (next: PointerEvent) => {
+          if (next.pointerId !== pointerId) return;
+          setDragging({ edge, startX, delta: (next.clientX - startX) / scale });
+        };
+        const finish = (next: PointerEvent) => {
+          if (next.pointerId !== pointerId) return;
+          const delta = (next.clientX - startX) / scale;
+          cleanup();
+          setDragging(null);
+          if (delta) onTrim(edge, delta);
+        };
+        const cancel = () => { cleanup(); setDragging(null); };
+        const cancelPointer = (next: PointerEvent) => { if (next.pointerId === pointerId) cancel(); };
+        stopDragListeners.current = cleanup;
+        // Observe before bubbling handlers can stop propagation. The pointer may
+        // be released over a different control after capture is lost.
+        window.addEventListener("pointermove", move, true);
+        window.addEventListener("pointerup", finish, true);
+        window.addEventListener("pointercancel", cancelPointer, true);
+        window.addEventListener("blur", cancel);
+        try { handle.setPointerCapture(pointerId); } catch { /* Window listeners still observe the release. */ }
+        setDragging({ edge, startX, delta: 0 });
+      }}
+      onKeyDown={event => { if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return; event.preventDefault(); event.stopPropagation(); onTrim(edge, (event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? 1 : 1 / 30)); }}>
+      <span aria-hidden>⋮</span>
+    </button>;
+  }
+  return <div ref={node} style={{ width }} className={`relative h-16 shrink-0 overflow-hidden border-2 text-left ${selected ? "border-accent" : "border-line"}`}
+    onDragOver={event => { if (onDropClip && event.dataTransfer.types.includes("application/x-xelvic-timeline-clip")) event.preventDefault(); }}
+    onDrop={event => { if (!onDropClip) return; const id = event.dataTransfer.getData("application/x-xelvic-timeline-clip"); if (id) { event.preventDefault(); onDropClip(id); } }}>
+    {thumbnail && <span className="absolute inset-0 opacity-70" style={{ backgroundImage: `url(${thumbnail})`, backgroundSize: "auto 100%", backgroundRepeat: "repeat-x" }} />}
+    <button type="button" draggable={Boolean(onDropClip)} onClick={onSelect} aria-pressed={selected} title={piece.file.name} className="absolute inset-0 w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-ink"
+      onDragStart={event => { event.dataTransfer.setData("application/x-xelvic-timeline-clip", piece.id); event.dataTransfer.effectAllowed = "move"; }}
+      onKeyDown={event => { if (!onMove || !event.altKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return; event.preventDefault(); event.stopPropagation(); onMove(event.key === "ArrowLeft" ? -1 : 1); }}>
+      <span className="absolute inset-x-3 bottom-0 truncate bg-black/70 px-1 py-0.5 text-[10px] text-white">{piece.file.name} · {clock(pieceRun(preview))} · {piece.speed}×{piece.muted ? " · muted" : ""}</span>
+    </button>
+    {trimHandle("start")}{trimHandle("end")}
+  </div>;
+}
+
+function TrackTrimHandle({ edge, clipId, kind, duration, onTrim }: { edge: "start" | "end"; clipId: string; kind: string; duration: number; onTrim: (id: string, edge: "start" | "end", delta: number) => void }) {
+  const cleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => () => cleanupRef.current?.(), []);
+  return <span role="slider" tabIndex={0} aria-label={`Trim ${kind} ${edge}`} aria-valuetext="Use arrow keys to adjust" className={`absolute inset-y-0 z-20 w-2 touch-none cursor-ew-resize bg-ink/30 focus-visible:outline ${edge === "start" ? "left-0" : "right-0"}`} onClick={event => event.stopPropagation()} onKeyDown={event => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault(); event.stopPropagation();
+    onTrim(clipId, edge, (event.key === "ArrowLeft" ? -1 : 1) * (event.shiftKey ? 1 : 1 / 30));
+  }} onPointerDown={event => {
+    if (event.button !== 0) return;
+    event.preventDefault(); event.stopPropagation();
+    const width = event.currentTarget.parentElement?.parentElement?.getBoundingClientRect().width ?? 0;
+    if (!width || !duration) return;
+    cleanupRef.current?.();
+    const startX = event.clientX, pointerId = event.pointerId;
+    const cleanup = () => {
+      window.removeEventListener("pointerup", finish, true);
+      window.removeEventListener("pointercancel", cancelPointer, true);
+      window.removeEventListener("blur", cancel);
+      if (cleanupRef.current === cleanup) cleanupRef.current = null;
+    };
+    const finish = (next: PointerEvent) => {
+      if (next.pointerId !== pointerId) return;
+      cleanup();
+      const delta = (next.clientX - startX) * duration / width;
+      if (delta) onTrim(clipId, edge, delta);
+    };
+    const cancel = () => cleanup();
+    const cancelPointer = (next: PointerEvent) => { if (next.pointerId === pointerId) cancel(); };
+    cleanupRef.current = cleanup;
+    window.addEventListener("pointerup", finish, true);
+    window.addEventListener("pointercancel", cancelPointer, true);
+    window.addEventListener("blur", cancel);
+    try { event.currentTarget.setPointerCapture(pointerId); } catch { /* Window listeners handle release. */ }
+  }} />;
+}
+
+export function Timeline({ pieces, audioLayers = [], overlays = [], selected, at, markers = [], onAddMarker, onRemoveMarker, inPoint, outPoint, onSetInPoint, onSetOutPoint, onClearRange, onTrackRename, trackCollapsed = {}, onTrackCollapse, onAddTrack, onTrackDelete, onTrackCloseGaps, onSelect, onSeek, onTrim, onReorder, normalizedTimeline, normalizedSelected = [], onNormalizedSelect, onNormalizedDelete, onNormalizedRippleDelete, onNormalizedDuplicate, onNormalizedCopy, onNormalizedPaste, onNormalizedGroup, onNormalizedUngroup, onNormalizedSplit, onAddTransition, onTransitionDuration, onRemoveTransition, snapping = true, onSnappingChange, trackHeights, onTrackHeightChange, onTrackFlags, onTrackReorder, onTrackClipMove, onTrackClipTrim }: {
+  pieces: Piece[]; selected: number; at: number; onSelect: (index: number) => void; onSeek: (time: number) => void;
+  audioLayers?: readonly Layer[];
+  overlays?: readonly import("./doc").VisualOverlay[];
+  /** Commit once after a trim drag; keyboard arrows commit one frame at a time. */
+  onTrim?: (index: number, edge: TrimEdge, delta: number) => void;
+  /** Move a clip to its target index in the final sequential order. */
+  onReorder?: (from: number, to: number) => void;
+  /** Normalized track snapshot used for the live multi-track presentation. */
+  normalizedTimeline?: MultiTrackTimelineState | null;
+  markers?: readonly number[];
+  onAddMarker?: (time: number) => void;
+  onRemoveMarker?: (time: number) => void;
+  inPoint?: number;
+  outPoint?: number;
+  onSetInPoint?: (time: number) => void;
+  onSetOutPoint?: (time: number) => void;
+  onClearRange?: () => void;
+  onTrackRename?: (trackId: string, name: string) => void;
+  trackCollapsed?: Record<string, boolean>;
+  onTrackCollapse?: (trackId: string, collapsed: boolean) => void;
+  onAddTrack?: (kind: CompositionTrack["kind"]) => void;
+  onTrackDelete?: (trackId: string) => void;
+  onTrackCloseGaps?: (trackId: string) => void;
+  onTrackClipTrim?: (clipId: string, edge: "start" | "end", delta: number) => void;
+  normalizedSelected?: readonly string[];
+  onNormalizedSelect?: (clipId: string, additive: boolean) => void;
+  onNormalizedDelete?: () => void;
+  onNormalizedRippleDelete?: () => void;
+  onNormalizedDuplicate?: () => void;
+  onNormalizedCopy?: () => void;
+  onNormalizedPaste?: () => void;
+  onNormalizedGroup?: () => void;
+  onNormalizedUngroup?: () => void;
+  onNormalizedSplit?: () => void;
+  onAddTransition?: (kind: TransitionKind) => void;
+  onTransitionDuration?: (seconds: number) => void;
+  onRemoveTransition?: () => void;
+  snapping?: boolean;
+  onSnappingChange?: (enabled: boolean) => void;
+  onTrackFlags?: (trackId: string, flags: Partial<Pick<CompositionTrack, "hidden" | "muted" | "solo" | "locked">>) => void;
+  onTrackReorder?: (trackId: string, delta: number) => void;
+  onTrackClipMove?: (clipId: string, trackId: string, start: number) => void;
+  trackHeights?: Record<string, number>;
+  onTrackHeightChange?: (trackId: string, height: number) => void;
+}) {
+  const [zoom, setZoom] = useState(1);
+  const [ripple, setRipple] = useState(false);
+  const [contextMenu, setContextMenu] = useState<{ clipId: string; x: number; y: number } | null>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const [viewportWidth, setViewportWidth] = useState(900);
+  useEffect(() => {
+    const element = viewport.current;
+    if (!element) return;
+    const measure = () => setViewportWidth(Math.max(1, element.clientWidth));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const duration = useMemo(() => pieces.reduce((sum, p) => sum + pieceRun(p), 0), [pieces]);
+  const width = Math.max(1, viewportWidth * zoom);
+  const step = rulerStep(duration, width);
+  const ticks = rulerTicks(duration, width);
+  const normalizedKeyframeTimes = useMemo(() => normalizedTimeline ? [...new Set(normalizedTimeline.project.composition.clips.flatMap(clip => [
+    ...(clip.transform.x.keyframes ?? []), ...(clip.transform.y.keyframes ?? []), ...(clip.transform.width.keyframes ?? []),
+    ...(clip.transform.height.keyframes ?? []), ...(clip.transform.rotation.keyframes ?? []), ...(clip.transform.opacity.keyframes ?? []), ...(clip.volume.keyframes ?? []), ...(clip.pan?.keyframes ?? []),
+  ].map(frame => frame.time).filter(time => Number.isFinite(time))))].sort((a, b) => a - b) : [], [normalizedTimeline]);
+  const selectedTransition = useMemo(() => {
+    if (!normalizedTimeline || normalizedSelected.length !== 2) return null;
+    const [first, second] = normalizedSelected;
+    return normalizedTimeline.project.composition.transitions?.find(item =>
+      (item.outgoingId === first && item.incomingId === second) ||
+      (item.outgoingId === second && item.incomingId === first)) ?? null;
+  }, [normalizedTimeline, normalizedSelected]);
+  function seekNormalizedKeyframe(direction: "previous" | "next") {
+    const target = direction === "next" ? normalizedKeyframeTimes.find(time => time > at + 0.001) : [...normalizedKeyframeTimes].reverse().find(time => time < at - 0.001);
+    if (target != null) onSeek(target);
+  }
+  const transitionButton = (kind: TransitionKind, label: string) => <button type="button" draggable className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-line" style={{ backgroundImage: kind === "fade" ? "linear-gradient(90deg,#000 0%,#fff 50%,#000 100%)" : kind.includes("dissolve") ? "linear-gradient(90deg,#888 0%,#fff 100%)" : kind === "dip-white" ? "linear-gradient(90deg,#000 0%,#fff 50%,#000 100%)" : "linear-gradient(90deg,#000 0%,#222 50%,#000 100%)" }} onDragStart={event => { event.dataTransfer.setData("application/x-xelvic-transition", kind); event.dataTransfer.effectAllowed = "copy"; }} onClick={() => onAddTransition?.(kind)} aria-label={`Add ${label} transition`} title={`Drag ${label} onto a compatible selected boundary`}>{label}</button>;
+  useEffect(() => {
+    const element = viewport.current;
+    if (!element || !duration || zoom <= 1) return;
+    const playhead = Math.max(0, Math.min(width, at / duration * width));
+    const left = playhead - element.clientWidth * 0.55;
+    const right = playhead - element.clientWidth * 0.45;
+    if (playhead < element.scrollLeft + element.clientWidth * 0.15 || playhead > element.scrollLeft + element.clientWidth * 0.85) {
+      element.scrollTo({ left: Math.max(0, Math.min(width - element.clientWidth, left < element.scrollLeft ? left : right)), behavior: "smooth" });
+    }
+  }, [at, duration, width, zoom]);
+  function dropNormalizedClip(clipId: string, trackId: string, rawStart: number) {
+    if (!onTrackClipMove || !normalizedTimeline) return;
+    const clip = normalizedTimeline.project.composition.clips.find(item => item.id === clipId);
+    if (!clip) return;
+    const start = snapping ? snapTimelineTime(normalizedTimeline.project, rawStart, 0.08) : rawStart;
+    onTrackClipMove(clipId, trackId, start);
+    if (!ripple || !deltaSafe(start - clip.start)) return;
+    const delta = start - clip.start;
+    const boundary = clip.start + clip.duration;
+    for (const later of normalizedTimeline.project.composition.clips) {
+      if (later.id !== clipId && later.trackId === trackId && later.start >= boundary) onTrackClipMove(later.id, trackId, later.start + delta);
+    }
+  }
+  function deltaSafe(value: number) { return Number.isFinite(value) && Math.abs(value) > Number.EPSILON; }
+  function autoScrollDrag(event: DragEvent) {
+    const element = viewport.current;
+    if (!element) return;
+    const rect = element.getBoundingClientRect();
+    const edge = 64;
+    if (event.clientX < rect.left + edge) element.scrollLeft = Math.max(0, element.scrollLeft - 18);
+    else if (event.clientX > rect.right - edge) element.scrollLeft = Math.min(element.scrollWidth - element.clientWidth, element.scrollLeft + 18);
+  }
+  return <section aria-label="Video timeline" tabIndex={0} onClick={() => setContextMenu(null)} onKeyDown={event => { const modifier = event.metaKey || event.ctrlKey; if (modifier && event.key.toLowerCase() === "c" && normalizedSelected.length && onNormalizedCopy) { event.preventDefault(); onNormalizedCopy(); } else if (modifier && event.key.toLowerCase() === "v" && onNormalizedPaste) { event.preventDefault(); onNormalizedPaste(); } else if ((event.key === "Delete" || event.key === "Backspace") && normalizedSelected.length && onNormalizedDelete) { event.preventDefault(); onNormalizedDelete(); } }} className="relative mt-3 border border-line bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+    <div className="flex items-center gap-2 border-b border-line px-2 py-1 text-xs text-dim">
+      <span className="font-semibold text-ink">Timeline</span><span className="flex-1">{clock(at)} / {clock(duration)}</span>
+      {onAddMarker && <button type="button" className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-line" onClick={() => onAddMarker(at)} aria-label="Add timeline marker">Marker</button>}
+      {onSetInPoint && <button type="button" className={`rounded border px-2 py-0.5 text-[11px] ${inPoint != null ? "border-accent bg-accent/10" : "border-line"}`} onClick={() => onSetInPoint(at)} aria-label="Set timeline in point">In</button>}
+      {onSetOutPoint && <button type="button" className={`rounded border px-2 py-0.5 text-[11px] ${outPoint != null ? "border-accent bg-accent/10" : "border-line"}`} onClick={() => onSetOutPoint(at)} aria-label="Set timeline out point">Out</button>}
+      {onClearRange && (inPoint != null || outPoint != null) && <button type="button" className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-line" onClick={onClearRange} aria-label="Clear timeline range">Clear range</button>}
+      {onAddTrack && <><button type="button" className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-line" onClick={() => onAddTrack("visual")} aria-label="Add visual track">+ Visual track</button><button type="button" className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-line" onClick={() => onAddTrack("audio")} aria-label="Add audio track">+ Audio track</button></>}
+      {normalizedSelected.length > 0 && onNormalizedDelete && <button type="button" className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-line" onClick={onNormalizedDelete} aria-label={`Delete ${normalizedSelected.length} selected clips`}>Delete selected</button>}
+      {normalizedSelected.length > 0 && onNormalizedRippleDelete && <button type="button" className="rounded border border-accent/50 px-2 py-0.5 text-[11px] text-accent hover:bg-accent/10" onClick={onNormalizedRippleDelete} aria-label={`Ripple delete ${normalizedSelected.length} selected clips`} title="Delete and close gaps on affected tracks">Ripple delete</button>}
+      {normalizedSelected.length > 0 && onNormalizedDuplicate && <button type="button" className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-line" onClick={onNormalizedDuplicate} aria-label={`Duplicate ${normalizedSelected.length} selected clips`}>Duplicate selected</button>}
+      {normalizedSelected.length > 0 && onNormalizedCopy && <button type="button" className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-line" onClick={onNormalizedCopy} aria-label="Copy selected clips">Copy</button>}
+      {normalizedSelected.length > 1 && onNormalizedGroup && <button type="button" className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-line" onClick={onNormalizedGroup} aria-label="Group selected clips">Group</button>}
+      {normalizedSelected.length > 0 && onNormalizedUngroup && <button type="button" className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-line" onClick={onNormalizedUngroup} aria-label="Ungroup selected clips">Ungroup</button>}
+      {normalizedSelected.length === 1 && onNormalizedSplit && <button type="button" className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-line" onClick={onNormalizedSplit} aria-label="Split selected clip at playhead">Split</button>}
+      {normalizedSelected.length === 2 && onAddTransition && <div className="flex flex-wrap items-center gap-1" onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); const kind = event.dataTransfer.getData("application/x-xelvic-transition") as TransitionKind; if (kind) onAddTransition(kind); }}>{transitionButton("dissolve", "Dissolve")}{transitionButton("cross-dissolve", "Cross dissolve")}{transitionButton("fade", "Fade")}{transitionButton("dip-black", "Dip black")}{transitionButton("dip-white", "Dip white")}{transitionButton("slide-left", "Slide left")}{transitionButton("slide-right", "Slide right")}{transitionButton("slide-up", "Slide up")}{transitionButton("slide-down", "Slide down")}{transitionButton("zoom-in", "Zoom in")}{transitionButton("zoom-out", "Zoom out")}{transitionButton("blur", "Blur")}{transitionButton("push", "Push")}{transitionButton("spin", "Spin")}{transitionButton("wipe", "Wipe")}{transitionButton("flash", "Flash")}</div>}
+      {selectedTransition && onAddTransition && <label className="flex items-center gap-1 text-[11px] text-dim" title="Transition type">Type <select value={selectedTransition.kind} onChange={event => onAddTransition(event.target.value as TransitionKind)} aria-label="Transition type" className="rounded border border-line bg-card px-1 py-0.5 text-ink"><option value="dissolve">Dissolve</option><option value="cross-dissolve">Cross dissolve</option><option value="fade">Fade</option><option value="dip-black">Dip black</option><option value="dip-white">Dip white</option><option value="slide-left">Slide left</option><option value="slide-right">Slide right</option><option value="slide-up">Slide up</option><option value="slide-down">Slide down</option><option value="zoom-in">Zoom in</option><option value="zoom-out">Zoom out</option><option value="blur">Blur</option><option value="push">Push</option><option value="spin">Spin</option><option value="wipe">Wipe</option><option value="flash">Flash</option></select></label>}
+      {selectedTransition && onTransitionDuration && <label className="flex items-center gap-1 text-[11px] text-dim" title="Transition duration">Transition <input type="number" min={0.01} max={60} step={0.01} value={selectedTransition.duration} onChange={event => onTransitionDuration(Number(event.target.value))} aria-label="Transition duration in seconds" className="w-16 rounded border border-line bg-card px-1 py-0.5 text-ink" />s</label>}
+      {normalizedSelected.length > 0 && onRemoveTransition && <button type="button" className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-line" onClick={onRemoveTransition} aria-label="Remove transitions touching selected clips">Remove transition</button>}
+      {normalizedKeyframeTimes.length > 0 && <><button type="button" className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-line" onClick={() => seekNormalizedKeyframe("previous")} aria-label="Previous keyframe">‹ key</button><button type="button" className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-line" onClick={() => seekNormalizedKeyframe("next")} aria-label="Next keyframe">key ›</button></>}
+      {onNormalizedPaste && <button type="button" className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-line" onClick={onNormalizedPaste} aria-label="Paste copied clips">Paste</button>}
+      {onSnappingChange && <button type="button" className={`rounded border px-2 py-0.5 text-[11px] ${snapping ? "border-accent bg-accent/10" : "border-line"}`} onClick={() => onSnappingChange(!snapping)} aria-pressed={snapping} aria-label={snapping ? "Disable timeline snapping" : "Enable timeline snapping"}>Snap {snapping ? "on" : "off"}</button>}
+      <button type="button" className={`rounded border px-2 py-0.5 text-[11px] ${ripple ? "border-accent bg-accent/10" : "border-line"}`} onClick={() => setRipple(value => !value)} aria-pressed={ripple} aria-label={ripple ? "Disable ripple editing" : "Enable ripple editing"}>Ripple {ripple ? "on" : "off"}</button>
+      <button type="button" aria-label="Zoom out timeline" title="Zoom out" disabled={zoom <= 1} onClick={() => setZoom(z => Math.max(1, z / 2))}><Minus size={16} /></button>
+      <button type="button" aria-label="Fit timeline" title="Fit timeline" onClick={() => setZoom(1)}><Maximize2 size={15} /></button>
+      <button type="button" aria-label="Zoom in timeline" title="Zoom in" disabled={zoom >= 16} onClick={() => setZoom(z => Math.min(16, z * 2))}><Plus size={16} /></button>
+    </div>
+    {contextMenu && <div role="menu" className="fixed z-50 flex min-w-28 flex-col rounded border border-line bg-card p-1 text-[11px] shadow-lg" style={{ left: contextMenu.x, top: contextMenu.y }} onClick={event => event.stopPropagation()}>
+      {onNormalizedCopy && <button type="button" role="menuitem" className="rounded px-2 py-1 text-left hover:bg-line" onClick={() => { onNormalizedCopy(); setContextMenu(null); }}>Copy</button>}
+      {onNormalizedDuplicate && <button type="button" role="menuitem" className="rounded px-2 py-1 text-left hover:bg-line" onClick={() => { onNormalizedDuplicate(); setContextMenu(null); }}>Duplicate</button>}
+      {onNormalizedPaste && <button type="button" role="menuitem" className="rounded px-2 py-1 text-left hover:bg-line" onClick={() => { onNormalizedPaste(); setContextMenu(null); }}>Paste</button>}
+      {onNormalizedSplit && <button type="button" role="menuitem" className="rounded px-2 py-1 text-left hover:bg-line" onClick={() => { onNormalizedSplit(); setContextMenu(null); }}>Split at playhead</button>}
+      {onNormalizedDelete && <button type="button" role="menuitem" className="rounded px-2 py-1 text-left text-[var(--bad)] hover:bg-line" onClick={() => { onNormalizedDelete(); setContextMenu(null); }}>Delete</button>}
+    </div>}
+    {(onTrim || onReorder) && <p className="px-2 py-1 text-[11px] text-dim">Drag clip edges to trim or drag clips to reorder. Later video clips move; audio and captions keep their timing. Use arrow keys on an edge to trim and Alt + arrow keys on a clip to reorder.</p>}
+    <div ref={viewport} className="overflow-x-auto">
+      <div style={{ width }} className="relative">
+        <div className="relative h-7 touch-none cursor-pointer border-b border-line" role="slider" tabIndex={0} aria-label="Timeline playhead" aria-valuemin={0} aria-valuemax={duration} aria-valuenow={Math.max(0, Math.min(duration, at))} aria-valuetext={`${clock(at)} of ${clock(duration)}`}
+          onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); const rect = e.currentTarget.getBoundingClientRect(); onSeek(timeAtPixel(e.clientX - rect.left, rect.width, duration)); }}
+          onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) { const rect = e.currentTarget.getBoundingClientRect(); onSeek(timeAtPixel(e.clientX - rect.left, rect.width, duration)); } }}
+          onKeyDown={e => { if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End") { e.preventDefault(); onSeek(e.key === "Home" ? 0 : e.key === "End" ? duration : Math.max(0, Math.min(duration, at + (e.key === "ArrowLeft" ? -1 : 1) / 30))); } }}>
+          {ticks.map((tick, i) => <span key={i} className="absolute top-1 whitespace-nowrap text-[10px] text-dim" style={{ left: `${duration ? tick / duration * 100 : 0}%` }}>{timelineTime(tick, step)}</span>)}
+          {markers.map((marker) => <button key={marker} type="button" className="absolute inset-y-0 z-10 w-2 -translate-x-1/2 cursor-pointer bg-accent/80 p-0" style={{ left: `${duration ? marker / duration * 100 : 0}%` }} onClick={(event) => { event.stopPropagation(); onRemoveMarker?.(marker); }} aria-label={`Remove marker at ${clock(marker)}`} title={`Remove marker ${clock(marker)}`} />)}
+          {inPoint != null && <span className="absolute inset-y-0 z-10 w-0.5 bg-green-500" style={{ left: `${duration ? inPoint / duration * 100 : 0}%` }} aria-label={`In point at ${clock(inPoint)}`} />}
+          {outPoint != null && <span className="absolute inset-y-0 z-10 w-0.5 bg-red-500" style={{ left: `${duration ? outPoint / duration * 100 : 0}%` }} aria-label={`Out point at ${clock(outPoint)}`} />}
+        </div>
+        <div className="flex">{pieces.map((piece, index) => <TimelineClip key={piece.id} piece={piece} selected={selected === index} width={duration ? width * pieceRun(piece) / duration : 0} pixelsPerSecond={duration ? width / duration : 0} onSelect={() => { onSelect(index); onSeek(runBefore(pieces, index)); }}
+          onTrim={onTrim ? (edge, delta) => onTrim(index, edge, delta) : undefined}
+          onMove={onReorder ? step => { const target = index + step; if (target >= 0 && target < pieces.length) onReorder(index, target); } : undefined}
+          onDropClip={onReorder ? id => { const from = pieces.findIndex(clip => clip.id === id); if (from >= 0 && from !== index) onReorder(from, index); } : undefined} />)}</div>
+        {normalizedTimeline && timelineRows(normalizedTimeline.project).map(row => { const trackHeight = trackHeights?.[row.track.id] ?? 32; const collisions = row.clips.some((clip, index) => row.clips.slice(index + 1).some(other => clip.start < other.start + other.duration && other.start < clip.start + clip.duration)); const sortedClips = [...row.clips].sort((a, b) => a.start - b.start); const gaps = sortedClips.some((clip, index) => index > 0 && clip.start > sortedClips[index - 1].start + sortedClips[index - 1].duration + 0.08); const changeHeight = (delta: number) => onTrackHeightChange?.(row.track.id, Math.max(24, Math.min(112, trackHeight + delta))); return <div key={row.track.id} style={{ minHeight: trackHeight }} className="flex border-t border-line bg-card" aria-label={`${row.track.name ?? row.track.id} track`} onDragOver={event => { if (onTrackClipMove && event.dataTransfer.types.includes("application/x-xelvic-normalized-clip")) { event.preventDefault(); autoScrollDrag(event); } }} onDrop={event => { if (!onTrackClipMove) return; const clipId = event.dataTransfer.getData("application/x-xelvic-normalized-clip"); if (!clipId) return; event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); const labelWidth = 160; const x = Math.max(0, event.clientX - rect.left - labelWidth); dropNormalizedClip(clipId, row.track.id, timeAtPixel(x, Math.max(1, rect.width - labelWidth), duration)); }}>
+          <div className="sticky left-0 z-10 flex w-40 shrink-0 items-center gap-1 border-r border-line bg-card px-2 text-[10px] font-semibold text-dim">
+            {onTrackRename ? <input aria-label={`Rename ${row.track.name ?? row.track.id} track`} className="min-w-0 flex-1 truncate bg-transparent text-[10px] font-semibold outline-none" value={row.track.name ?? row.track.id} onChange={event => onTrackRename(row.track.id, event.target.value)} /> : <span className="truncate">{row.track.name ?? row.track.id}</span>}
+            {collisions && <span className="rounded bg-[var(--bad)]/15 px-1 text-[9px] text-[var(--bad)]" title="Overlapping clips on this track">overlap</span>}
+            {gaps && <span className="rounded bg-accent/15 px-1 text-[9px] text-accent" title="Gaps between clips on this track">gap</span>}
+            {gaps && onTrackCloseGaps && <button type="button" className="rounded px-1 text-[10px] text-accent hover:bg-line" aria-label={`Close gaps on ${row.track.name ?? row.track.id}`} title="Close gaps" onClick={() => onTrackCloseGaps(row.track.id)}>compact</button>}
+            <span className="ms-auto flex shrink-0 items-center gap-0.5">
+              {onTrackFlags && <>
+                <button type="button" className="rounded px-1 text-[10px] hover:bg-line" aria-label={`${row.track.locked ? "Unlock" : "Lock"} ${row.track.name ?? row.track.id}`} title={row.track.locked ? "Unlock track" : "Lock track"} onClick={() => onTrackFlags(row.track.id, { locked: !row.track.locked })}>{row.track.locked ? "🔒" : "🔓"}</button>
+                {row.track.kind === "audio" && <button type="button" className="rounded px-1 text-[10px] hover:bg-line" aria-label={`${row.track.muted ? "Unmute" : "Mute"} ${row.track.name ?? row.track.id}`} title={row.track.muted ? "Unmute track" : "Mute track"} onClick={() => onTrackFlags(row.track.id, { muted: !row.track.muted })}>{row.track.muted ? "M" : "♪"}</button>}
+                {row.track.kind === "visual" && <button type="button" className="rounded px-1 text-[10px] hover:bg-line" aria-label={`${row.track.hidden ? "Show" : "Hide"} ${row.track.name ?? row.track.id}`} title={row.track.hidden ? "Show track" : "Hide track"} onClick={() => onTrackFlags(row.track.id, { hidden: !row.track.hidden })}>{row.track.hidden ? "◌" : "◉"}</button>}
+                {row.track.kind === "audio" && <button type="button" className="rounded px-1 text-[10px] hover:bg-line" aria-label={`${row.track.solo ? "Unsolo" : "Solo"} ${row.track.name ?? row.track.id}`} title={row.track.solo ? "Unsolo track" : "Solo track"} onClick={() => onTrackFlags(row.track.id, { solo: !row.track.solo })}>{row.track.solo ? "S" : "s"}</button>}
+                {onTrackReorder && <><button type="button" className="rounded px-1 text-[10px] hover:bg-line" aria-label={`Move ${row.track.name ?? row.track.id} up`} title="Move track up" onClick={() => onTrackReorder(row.track.id, -1)}>↑</button><button type="button" className="rounded px-1 text-[10px] hover:bg-line" aria-label={`Move ${row.track.name ?? row.track.id} down`} title="Move track down" onClick={() => onTrackReorder(row.track.id, 1)}>↓</button></>}
+                {onTrackCollapse && <button type="button" className="rounded px-1 text-[10px] hover:bg-line" aria-label={`${trackCollapsed[row.track.id] ? "Expand" : "Collapse"} ${row.track.name ?? row.track.id}`} title={trackCollapsed[row.track.id] ? "Expand track" : "Collapse track"} onClick={() => onTrackCollapse(row.track.id, !trackCollapsed[row.track.id])}>{trackCollapsed[row.track.id] ? "▸" : "▾"}</button>}
+                {onTrackDelete && row.track.id.startsWith("custom-") && <button type="button" className="rounded px-1 text-[10px] text-[var(--bad)] hover:bg-line" aria-label={`Delete ${row.track.name ?? row.track.id} track`} title="Delete empty track" onClick={() => onTrackDelete(row.track.id)}>×</button>}
+                <button type="button" className="rounded px-1 text-[10px] hover:bg-line" aria-label={`Increase ${row.track.name ?? row.track.id} height`} title="Increase track height" onClick={() => changeHeight(16)}>＋</button>
+                <button type="button" className="rounded px-1 text-[10px] hover:bg-line" aria-label={`Decrease ${row.track.name ?? row.track.id} height`} title="Decrease track height" onClick={() => changeHeight(-16)}>−</button>
+              </>}
+            </span>
+          </div>
+          {!trackCollapsed[row.track.id] && <div className="relative min-h-8 flex-1">
+            {row.clips.map(clip => { const keyframeTimes = [...new Set([...(clip.transform.x.keyframes ?? []), ...(clip.transform.y.keyframes ?? []), ...(clip.transform.width.keyframes ?? []), ...(clip.transform.height.keyframes ?? []), ...(clip.transform.rotation.keyframes ?? []), ...(clip.transform.opacity.keyframes ?? []), ...(clip.volume.keyframes ?? []), ...(clip.pan?.keyframes ?? [])].map(frame => frame.time).filter(time => Number.isFinite(time)))].sort((a, b) => a - b); return <button key={clip.id} type="button" draggable={Boolean(onTrackClipMove)} onDragStart={event => { event.dataTransfer.setData("application/x-xelvic-normalized-clip", clip.id); event.dataTransfer.effectAllowed = "move"; }} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); onNormalizedSelect?.(clip.id, false); setContextMenu({ clipId: clip.id, x: event.clientX, y: event.clientY }); }} onKeyDown={event => { if (event.altKey && onTrackClipMove && (event.key === "ArrowLeft" || event.key === "ArrowRight")) { event.preventDefault(); event.stopPropagation(); onTrackClipMove(clip.id, row.track.id, clip.start + (event.key === "ArrowLeft" ? -0.1 : 0.1)); return; } if (!onTrackClipTrim || !event.shiftKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return; event.preventDefault(); event.stopPropagation(); onTrackClipTrim(clip.id, event.key === "ArrowLeft" ? "start" : "end", event.altKey ? 1 / 30 : 1 / 10); }} className={`absolute inset-y-1 overflow-hidden rounded border px-1 text-left text-[10px] text-ink hover:bg-accent/30 ${normalizedSelected.includes(clip.id) ? "border-ink bg-accent/40 ring-1 ring-ink" : "border-accent bg-accent/20"}`} style={{ left: `${duration ? (clip.start / duration) * 100 : 0}%`, width: `${duration ? (clip.duration / duration) * 100 : 0}%` }} onClick={event => { onNormalizedSelect?.(clip.id, event.shiftKey); onSeek(clip.start); }} aria-pressed={normalizedSelected.includes(clip.id)} title={`${clip.kind} clip at ${clock(clip.start)} · Alt+arrows move, Shift+arrows trim`}>
+              <span className="block truncate">{clip.text || clip.assetId}</span>
+              {onTrackClipTrim && !row.track.locked && !pieces.some(piece => piece.id === clip.id) && (["start", "end"] as const).map(edge => <TrackTrimHandle key={edge} edge={edge} clipId={clip.id} kind={clip.kind} duration={duration} onTrim={onTrackClipTrim} />)}
+              {keyframeTimes.map(time => <span key={time} className="absolute top-0 z-10 size-1.5 -translate-x-1/2 rotate-45 bg-ink" style={{ left: `${clip.duration ? Math.max(0, Math.min(100, (time - clip.start) / clip.duration * 100)) : 0}%` }} aria-label={`Keyframe at ${clock(time)}`} title={`Keyframe at ${clock(time)}`} />)}
+            </button>; })}
+          </div>}
+        </div>; })}
+        {overlays.map(layer => {
+          const start = Math.max(0, Math.min(duration, layer.start));
+          const end = Math.max(start, Math.min(duration, layer.end));
+          return <div key={layer.id} className="relative h-8 border-t border-line" aria-label={`${layer.kind === "video" ? "Video" : "Image"} overlay ${layer.file.name}, starts ${clock(start)}`}>
+            {end > start && <div className="absolute inset-y-1 overflow-hidden rounded border border-accent bg-accent/20 px-1 text-[10px] text-ink" style={{ left: `${duration ? start / duration * 100 : 0}%`, width: `${duration ? (end - start) / duration * 100 : 0}%` }}>{layer.file.name}</div>}
+          </div>;
+        })}
+        {audioLayers.map(layer => {
+          const start = Math.max(0, Math.min(duration, layer.at));
+          const end = Math.max(start, Math.min(duration, layer.at + layer.seconds));
+          return <div key={layer.id} className="relative h-9 border-t border-line bg-card" aria-label={`Audio track ${layer.file.name}, starts ${clock(start)}`}>
+            {end > start && <div className="absolute inset-y-1 overflow-hidden rounded border border-accent bg-accent/20 px-1 text-[10px] text-ink" style={{ left: `${duration ? start / duration * 100 : 0}%`, width: `${duration ? (end - start) / duration * 100 : 0}%` }} title={`${layer.file.name} · ${clock(layer.at)}`}>
+              <span className="block truncate">♪ {layer.file.name}</span>
+              <AudioWaveform file={layer.file} compact />
+            </div>}
+          </div>;
+        })}
+        <span aria-hidden className="pointer-events-none absolute inset-y-0 z-10 w-0.5 bg-accent" style={{ left: `${duration ? Math.min(100, at / duration * 100) : 0}%` }} />
+      </div>
+    </div>
+  </section>;
+}

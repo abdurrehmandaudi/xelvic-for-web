@@ -9,6 +9,7 @@ import {
   callTitle,
   frameData,
   goodbyeLine,
+  liveLine,
   offersAfterCollision,
   otherSeats,
   partyOf,
@@ -19,6 +20,7 @@ import {
   seatOf,
   sourceChanged,
   text,
+  waitingWord,
 } from "./model";
 
 function seat(over: Partial<CallSeat> & { user: string }): CallSeat {
@@ -275,5 +277,39 @@ describe("ringLine", () => {
     expect(
       ringLine({ phase: "over", seat: null, kind: "audio", answered: true }),
     ).toBe("");
+  });
+});
+
+describe("liveLine", () => {
+  it("names the kind of call and the clock", () => {
+    expect(liveLine({ kind: "audio", here: 1, seconds: 5 })).toBe("Audio call · 0:05");
+    expect(liveLine({ kind: "video", here: 1, seconds: 65 })).toBe("Video call · 1:05");
+  });
+
+  it("counts the people on it only past one other person", () => {
+    expect(liveLine({ kind: "audio", here: 2, seconds: 5 })).toBe(
+      "Audio call · 2 on the call · 0:05",
+    );
+    expect(liveLine({ kind: "video", here: 3, seconds: 0 })).toBe(
+      "Video call · 3 on the call · 0:00",
+    );
+  });
+});
+
+describe("waitingWord", () => {
+  it("says Offline only for a phone the server said cannot be rung", () => {
+    expect(waitingWord(seat({ user: "them", state: "ringing", reachable: false }))).toBe(
+      "Offline",
+    );
+    expect(waitingWord(seat({ user: "them", state: "ringing", reachable: true }))).toBe(
+      "Ringing…",
+    );
+    expect(waitingWord(seat({ user: "them" }))).toBe("Ringing…");
+  });
+
+  it("says what became of a ring that is no longer ringing", () => {
+    expect(waitingWord(seat({ user: "them", state: "declined" }))).toBe("Declined");
+    expect(waitingWord(seat({ user: "them", state: "missed" }))).toBe("No answer");
+    expect(waitingWord(seat({ user: "them", state: "left" }))).toBe("Left");
   });
 });

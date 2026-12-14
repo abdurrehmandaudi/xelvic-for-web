@@ -13,7 +13,11 @@ function stripSlash(value: string) {
   return value.replace(/\/+$/, "");
 }
 
-const fallback = import.meta.env.DEV ? "http://127.0.0.1:8000" : "https://api.xelvic.com";
+// Development requests intentionally stay same-origin so Vite's `/api` proxy
+// can stream multipart uploads and follow API-side redirects without the
+// browser performing a cross-origin preflight. Set VITE_API_URL explicitly
+// when bypassing the proxy is required.
+const fallback = import.meta.env.DEV ? "" : "https://api.xelvic.com";
 
 /** The server's own origin, with no path on it. */
 export const API_ORIGIN = stripSlash(import.meta.env.VITE_API_URL || fallback);
@@ -26,7 +30,7 @@ export const API_BASE_URL = API_BASE;
 
 export const WS_ORIGIN =
   import.meta.env.VITE_WS_URL ||
-  API_ORIGIN.replace(/^http/, "ws");
+  (import.meta.env.DEV ? "ws://127.0.0.1:5173" : API_ORIGIN.replace(/^http/, "ws"));
 
 export const ENABLE_DEV_LOGIN =
   import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEV_LOGIN === "1";

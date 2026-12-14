@@ -1867,6 +1867,7 @@ export function CameraCapture({
         signal: controller.signal,
       });
       let soundId: string | undefined;
+      let soundSource: { kind: string; id: string } | null = null;
       if (doc?.audio) {
         if (doc.audio.assetId) {
           soundId = doc.audio.assetId;
@@ -1878,6 +1879,10 @@ export function CameraCapture({
               signal: controller.signal,
             });
             soundId = String(sound.id);
+            soundSource = {
+              kind: doc.audio.source === "drop" ? "drop" : "track",
+              id: String(doc.audio.id),
+            };
           }
         }
       }
@@ -1889,6 +1894,10 @@ export function CameraCapture({
       };
       if (soundId) {
         item.sound = soundId;
+        if (soundSource) {
+          item.sound_source_kind = soundSource.kind;
+          item.sound_source_id = soundSource.id;
+        }
         item.sound_start_ms = doc?.audioStartMs ?? 0;
       }
       if (shot.kind === "video") item.muted = Boolean(doc?.audio) || muted;

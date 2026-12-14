@@ -74,6 +74,21 @@ export default {
           from: { opacity: "0", transform: "scale(.7)" },
           to: { opacity: "1", transform: "scale(1)" },
         },
+        "live-rise": {
+          "0%": { opacity: "0", transform: "translateY(6px) scale(.7)" },
+          "18%": { opacity: "1", transform: "translateY(-6px) scale(1)" },
+          "100%": { opacity: "0", transform: "translateY(-96px) scale(1.15)" },
+        },
+        "call-ring": {
+          "0%": { opacity: "0", transform: "scale(1)" },
+          "12%": { opacity: "0.6" },
+          "75%": { opacity: "0", transform: "scale(2.4)" },
+          "100%": { opacity: "0", transform: "scale(2.4)" },
+        },
+        "pop-in": {
+          from: { opacity: "0", transform: "translateY(-6px) scale(.98)" },
+          to: { opacity: "1", transform: "translateY(0) scale(1)" },
+        },
       },
       animation: {
         "fade-up": "fade-up .35s cubic-bezier(0.22, 1, 0.36, 1) both",
@@ -82,6 +97,9 @@ export default {
         "voice-dance": "voice-dance 1s ease-in-out infinite",
         "voice-playhead": "voice-playhead 1.4s ease-in-out infinite",
         "skip-mark": "skip-mark .24s cubic-bezier(0.22, 1, 0.36, 1) both",
+        "live-rise": "live-rise 2.4s ease-out forwards",
+        "call-ring": "call-ring 2.4s cubic-bezier(0.22, 0.61, 0.36, 1) infinite",
+        "pop-in": "pop-in .16s cubic-bezier(0.22, 1, 0.36, 1) both",
       },
     },
   },

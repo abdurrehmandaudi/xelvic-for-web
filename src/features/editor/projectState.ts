@@ -1,0 +1,117 @@
+import { prepareComposition, type CompositionClip, type CompositionProject, type CompositionTrack } from "./composition";
+
+/** Non-destructive project: source media is local, immutable and referenced by ID. */
+export interface ProjectAsset {
+  id: string;
+  kind: "video" | "audio" | "image";
+  file: File;
+}
+export interface StudioProject {
+  id: string;
+  name: string;
+  createdAt: number;
+  modifiedAt: number;
+  composition: CompositionProject;
+  assets: readonly ProjectAsset[];
+}
+
+/** Validates both timeline structure and every referenced local source. */
+export function validateProject(project: StudioProject): void {
+  if (!project.id.trim() || !project.name.trim()) throw new Error("A project needs an ID and name.");
+  if (!Number.isFinite(project.createdAt) || !Number.isFinite(project.modifiedAt)) throw new Error("Project dates are invalid.");
+  const assets = new Map<string, ProjectAsset>();
+  for (const asset of project.assets) {
+    if (!asset.id || assets.has(asset.id)) throw new Error("Asset IDs must be unique and non-empty.");
+    if (!(asset.file instanceof Blob)) throw new Error(`Missing media: ${asset.id}`);
+    assets.set(asset.id, asset);
+  }
+  for (const clip of project.composition.clips) {
+    if (clip.kind === "text") continue;
+    const asset = assets.get(clip.assetId);
+    if (!asset) throw new Error(`Missing media: ${clip.assetId}`);
+    if (asset.kind !== clip.kind) throw new Error(`Incompatible media: ${clip.assetId}`);
+  }
+  prepareComposition(project.composition);
+}
+
+function changed(project: StudioProject, composition: CompositionProject): StudioProject {
+  const next = { ...project, composition, modifiedAt: Date.now() };
+  validateProject(next);
+  return next;
+}
+
+/** Add a named track model; IDs and ordering are checked before returning. */
+export function addProjectTrack(project: StudioProject, track: CompositionTrack): StudioProject {
+  if (!track.id.trim() || project.composition.tracks.some(item => item.id === track.id)) throw new Error("Track IDs must be unique and non-empty.");
+  return changed(project, { ...project.composition, tracks: [...project.composition.tracks, { ...track }] });
+}
+
+/** Rename a track without changing the IDs referenced by its clips. */
+export function renameProjectTrack(project: StudioProject, trackId: string, name: string): StudioProject {
+  const track = project.composition.tracks.find(item => item.id === trackId);
+  if (!track) throw new Error("Track does not exist.");
+  const trimmed = name.trim();
+  if (!trimmed) throw new Error("A track needs a name.");
+  // CompositionTrack intentionally keeps display naming outside the renderer;
+  // retain it as an optional property for persistence and UI consumers.
+  return changed(project, { ...project.composition, tracks: project.composition.tracks.map(item => item.id === trackId ? { ...item, name: trimmed } : item) });
+}
+
+/** Reorder a track while preserving a stable, contiguous z/audio order. */
+export function reorderProjectTrack(project: StudioProject, trackId: string, targetIndex: number): StudioProject {
+  const current = project.composition.tracks.findIndex(item => item.id === trackId);
+  if (current < 0 || !Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex >= project.composition.tracks.length) throw new Error("Track position is invalid.");
+  const tracks = [...project.composition.tracks];
+  const [item] = tracks.splice(current, 1);
+  tracks.splice(targetIndex, 0, item);
+  return changed(project, { ...project.composition, tracks: tracks.map((track, order) => ({ ...track, order })) });
+}
+
+/** Toggle track-level visibility, mute, solo or lock state immutably. */
+export function setProjectTrackFlags(project: StudioProject, trackId: string, flags: Partial<Pick<CompositionTrack, "hidden" | "muted" | "solo" | "locked">>): StudioProject {
+  if (!project.composition.tracks.some(item => item.id === trackId)) throw new Error("Track does not exist.");
+  return changed(project, { ...project.composition, tracks: project.composition.tracks.map(item => item.id === trackId ? { ...item, ...flags } : item) });
+}
+
+/** Remove a clip while keeping all assets intact for undo/relink workflows. */
+export function removeProjectClip(project: StudioProject, clipId: string): StudioProject {
+  const clip = project.composition.clips.find(item => item.id === clipId);
+  if (!clip) throw new Error("Clip does not exist.");
+  if (project.composition.tracks.find(track => track.id === clip.trackId)?.locked) throw new Error("Unlock the track before removing its clips.");
+  return changed(project, { ...project.composition, clips: project.composition.clips.filter(item => item.id !== clipId) });
+}
+
+/** Duplicate a clip onto a compatible track at an explicit project time. */
+export function duplicateProjectClip(project: StudioProject, clipId: string, targetTrackId: string, start: number, newId: string): StudioProject {
+  const source = project.composition.clips.find(item => item.id === clipId);
+  const target = project.composition.tracks.find(item => item.id === targetTrackId);
+  if (!source || !target) throw new Error("Clip or track does not exist.");
+  if (project.composition.tracks.find(track => track.id === source.trackId)?.locked || target.locked) throw new Error("Unlock both tracks before duplicating the clip.");
+  if (target.kind !== (source.kind === "audio" ? "audio" : "visual")) throw new Error("Clip and track kinds are incompatible.");
+  if (!newId.trim() || project.composition.clips.some(item => item.id === newId)) throw new Error("Clip IDs must be unique and non-empty.");
+  if (!Number.isFinite(start) || start < 0) throw new RangeError("Clip timing is invalid.");
+  return changed(project, { ...project.composition, clips: [...project.composition.clips, { ...source, id: newId, trackId: targetTrackId, start }] });
+}
+
+/** Removing a populated or locked track is forbidden; callers must explicitly remove clips first. */
+export function removeEmptyProjectTrack(project: StudioProject, trackId: string): StudioProject {
+  const track = project.composition.tracks.find(item => item.id === trackId);
+  if (!track) throw new Error("Track does not exist.");
+  if (track.locked) throw new Error("Unlock this track first.");
+  if (project.composition.clips.some(clip => clip.trackId === trackId)) throw new Error("Remove the track's clips first.");
+  return changed(project, { ...project.composition, tracks: project.composition.tracks.filter(item => item.id !== trackId) });
+}
+
+/** Move only: overlaps are intentional, visual layers and audio are composited/mixed. */
+export function moveProjectClip(project: StudioProject, clipId: string, trackId: string, start: number): StudioProject {
+  const clip = project.composition.clips.find(item => item.id === clipId);
+  const source = project.composition.tracks.find(item => item.id === clip?.trackId);
+  const target = project.composition.tracks.find(item => item.id === trackId);
+  if (!clip || !source || !target) throw new Error("Clip or track does not exist.");
+  if (source.locked || target.locked) throw new Error("Unlock both tracks first.");
+  const clipTrackKind = clip.kind === "audio" ? "audio" : "visual";
+  if (target.kind !== clipTrackKind) throw new Error("Clip and track kinds are incompatible.");
+  if (!Number.isFinite(start) || start < 0) throw new RangeError("Clip timing is invalid.");
+  const clips: CompositionClip[] = project.composition.clips.map(item => item.id === clipId ? { ...item, trackId, start } : item);
+  return changed(project, { ...project.composition, clips });
+}

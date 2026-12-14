@@ -22,7 +22,6 @@ import {
   useInfiniteQuery,
   useQuery,
   useQueryClient,
-  type InfiniteData,
 } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -103,6 +102,11 @@ import { ConvoSheet } from "@/features/convo/ConvoSheet";
 import { GroupPanel } from "@/features/convo/GroupPanel";
 import { threadGone, threadTitle } from "@/features/convo/model";
 import { useNames } from "@/features/convo/names";
+import {
+  isLocalMessage,
+  newestPageIn,
+  type MessageData,
+} from "@/features/convo/pages";
 import { VibesPanel } from "@/features/convo/VibesPanel";
 import {
   LocationSheet,
@@ -305,8 +309,6 @@ function writeOutbox(threadId: string, rows: StoredSend[]) {
   }
 }
 
-type MessageData = InfiniteData<Page<Message>, string | null>;
-
 function updateMessageList(
   data: MessageData | undefined,
   update: (rows: Message[]) => Message[],
@@ -323,122 +325,140 @@ function updateMessageList(
 
 function useMessageCache(threadId: string) {
   const queryClient = useQueryClient();
-  const key = ["messages", threadId] as const;
   /** Which messages have only just landed, so their emoji can say so once. */
   const arrivals = useRef(new Arrivals());
 
-  /**
-   * Insert or replace one message.
-   *
-   * A message from the socket can arrive before the HTTP response that
-   * created it, and an optimistic row is already on screen by then. Both
-   * carry the same `client_id`, so the local row is replaced rather than
-   * followed by a second copy. Ids still win over client ids: the same
-   * canonical message may arrive twice (HTTP + socket), and the second is a
-   * merge, not a new bubble.
-   */
-  function insert(message: Message) {
-    queryClient.setQueryData<MessageData>(key, (data) => {
-      if (!data?.pages.length) return data;
-      const matches = (row: Message) =>
-        row.id === message.id ||
-        Boolean(message.client_id && row.client_id === message.client_id);
-      const exists = data.pages.some((page) => page.results.some(matches));
-      if (exists) {
-        return {
-          ...data,
-          pages: data.pages.map((page) => ({
-            ...page,
-            results: page.results.map((row) => {
-              if (!matches(row)) return row;
-              const fresh =
-                row.asset && !assetSrc(message.asset)
-                  ? { ...message, asset: row.asset }
-                  : message;
-              return {
-                ...row,
-                ...fresh,
-                mine: message.mine ?? row.mine,
-                pending: false,
-                failed: false,
-              };
-            }),
-          })),
-        };
-      }
-      const pages = [...data.pages];
-      pages[0] = { ...pages[0], results: [message, ...pages[0].results] };
-      return { ...data, pages };
-    });
-  }
+  return useMemo(() => {
+    const key = ["messages", threadId] as const;
 
-  function insertLocal(message: Message) {
-    queryClient.setQueryData<MessageData>(key, (data) => {
-      if (!data?.pages.length) {
-        // The history is still loading. Seed a page so the optimistic row is
-        // visible immediately; the in-flight fetch replaces it with the
-        // server's copy, which already includes the message once it lands.
-        return {
-          pages: [{ results: [message], next: null, previous: null }],
-          pageParams: [null],
-        } as MessageData;
-      }
-      const exists = data.pages.some((page) =>
-        page.results.some((row) => row.id === message.id),
-      );
-      if (exists) return data;
-      const pages = [...data.pages];
-      pages[0] = { ...pages[0], results: [message, ...pages[0].results] };
-      return { ...data, pages };
-    });
-  }
+    /**
+     * Insert or replace one message.
+     *
+     * A message from the socket can arrive before the HTTP response that
+     * created it, and an optimistic row is already on screen by then. Both
+     * carry the same `client_id`, so the local row is replaced rather than
+     * followed by a second copy. Ids still win over client ids: the same
+     * canonical message may arrive twice (HTTP + socket), and the second is a
+     * merge, not a new bubble.
+     */
+    function insert(message: Message) {
+      queryClient.setQueryData<MessageData>(key, (data) => {
+        if (!data?.pages.length) return data;
+        const matches = (row: Message) =>
+          row.id === message.id ||
+          Boolean(message.client_id && row.client_id === message.client_id);
+        const exists = data.pages.some((page) => page.results.some(matches));
+        if (exists) {
+          return {
+            ...data,
+            pages: data.pages.map((page) => ({
+              ...page,
+              results: page.results.map((row) => {
+                if (!matches(row)) return row;
+                const fresh =
+                  row.asset && !assetSrc(message.asset)
+                    ? { ...message, asset: row.asset }
+                    : message;
+                return {
+                  ...row,
+                  ...fresh,
+                  mine: message.mine ?? row.mine,
+                  pending: false,
+                  failed: false,
+                };
+              }),
+            })),
+          };
+        }
+        const pages = [...data.pages];
+        pages[0] = { ...pages[0], results: [message, ...pages[0].results] };
+        return { ...data, pages };
+      });
+    }
 
-  /**
-   * Insert a message that has just arrived.
-   *
-   * The difference between this and `insert` is a celebration: an emoji in a
-   * message that has just landed plays once, and an edit of yesterday's message
-   * is not an arrival however it reaches the list.
-   */
-  function arrive(message: Message) {
-    arrivals.current.mark(message);
-    insert(message);
-  }
+    function insertLocal(message: Message) {
+      queryClient.setQueryData<MessageData>(key, (data) => {
+        if (!data?.pages.length) {
+          // The history is still loading. Seed a page so the optimistic row is
+          // visible immediately; the in-flight fetch replaces it with the
+          // server's copy, which already includes the message once it lands.
+          return {
+            pages: [{ results: [message], next: null, previous: null }],
+            pageParams: [null],
+          } as MessageData;
+        }
+        const exists = data.pages.some((page) =>
+          page.results.some((row) => row.id === message.id),
+        );
+        if (exists) return data;
+        const pages = [...data.pages];
+        pages[0] = { ...pages[0], results: [message, ...pages[0].results] };
+        return { ...data, pages };
+      });
+    }
 
-  /** When this message arrived, if it is still new. */
-  function arrivalOf(message: Message) {
-    return arrivals.current.of(message);
-  }
+    /**
+     * Insert a message that has just arrived.
+     *
+     * The difference between this and `insert` is a celebration: an emoji in a
+     * message that has just landed plays once, and an edit of yesterday's message
+     * is not an arrival however it reaches the list.
+     */
+    function arrive(message: Message) {
+      arrivals.current.mark(message);
+      insert(message);
+    }
 
-  function markFailed(id: string, failure?: string) {
-    queryClient.setQueryData<MessageData>(key, (data) =>
-      updateMessageList(data, (rows) =>
-        rows.map((row) =>
-          row.id === id
-            ? { ...row, pending: false, failed: true, failure }
-            : row,
+    /** When this message arrived, if it is still new. */
+    function arrivalOf(message: Message) {
+      return arrivals.current.of(message);
+    }
+
+    function markFailed(id: string, failure?: string) {
+      queryClient.setQueryData<MessageData>(key, (data) =>
+        updateMessageList(data, (rows) =>
+          rows.map((row) =>
+            row.id === id
+              ? { ...row, pending: false, failed: true, failure }
+              : row,
+          ),
         ),
-      ),
-    );
-  }
+      );
+    }
 
-  function patch(messageId: string, patch: Partial<Message>) {
-    queryClient.setQueryData<MessageData>(key, (data) =>
-      updateMessageList(data, (rows) =>
-        rows.map((row) => (row.id === messageId ? { ...row, ...patch } : row)),
-      ),
-    );
-  }
+    function patch(messageId: string, patch: Partial<Message>) {
+      queryClient.setQueryData<MessageData>(key, (data) =>
+        updateMessageList(data, (rows) =>
+          rows.map((row) => (row.id === messageId ? { ...row, ...patch } : row)),
+        ),
+      );
+    }
 
-  function remove(ids: string[]) {
-    queryClient.setQueryData<MessageData>(key, (data) =>
-      updateMessageList(data, (rows) =>
-        rows.filter((row) => !ids.includes(row.id)),
-      ),
-    );
-  }
+    function remove(ids: string[]) {
+      queryClient.setQueryData<MessageData>(key, (data) =>
+        updateMessageList(data, (rows) =>
+          rows.filter((row) => !ids.includes(row.id)),
+        ),
+      );
+    }
 
-  return { insert, arrive, arrivalOf, insertLocal, markFailed, patch, remove };
+    function reconcile(page: Page<Message>) {
+      queryClient.setQueryData<MessageData>(key, (data) =>
+        newestPageIn(data, page),
+      );
+    }
+
+    return {
+      insert,
+      arrive,
+      arrivalOf,
+      insertLocal,
+      markFailed,
+      patch,
+      remove,
+      reconcile,
+    };
+  }, [queryClient, threadId]);
 }
 
 function fileDetails(asset?: Asset | null): string {
@@ -860,14 +880,6 @@ function sharedSticker(message: Message) {
 
 function isSparkMessage(message: Message) {
   return message.payload?.view_once === true;
-}
-
-function isLocalMessage(message: Message) {
-  return (
-    Boolean(message.pending) ||
-    Boolean(message.failed) ||
-    String(message.id).startsWith("local-")
-  );
 }
 
 /** The name a line keeps while a pile is being picked. */
@@ -5763,6 +5775,7 @@ export function ChatPage() {
   const firstScroll = useRef(false);
   const lastThread = useRef("");
   const typingTimer = useRef<number | null>(null);
+  const chased = useRef(0);
   const olderAnchor = useRef<{ height: number; top: number } | null>(null);
   const olderPending = useRef(false);
   const { styled, chatBackdrop, palette } = useTheme();
@@ -5787,7 +5800,23 @@ export function ChatPage() {
     initialPageParam: `/chat/threads/${threadId}/messages/` as string | null,
     getNextPageParam: (last) => apiPathFrom(last.next),
     enabled: Boolean(threadId),
+    staleTime: Infinity,
   });
+
+  const catchUp = useCallback(async () => {
+    if (!threadId) return;
+    const held = queryClient.getQueryState(["messages", threadId]);
+    if (held?.status !== "success" || held.fetchStatus === "fetching") return;
+    try {
+      cache.reconcile(await chatService.messages(threadId));
+    } catch {
+      return;
+    }
+  }, [cache, queryClient, threadId]);
+
+  useEffect(() => {
+    void catchUp();
+  }, [catchUp]);
 
   const thread = threadQuery.data?.thread;
   const audience = useMemo(
@@ -5934,6 +5963,7 @@ export function ChatPage() {
     setInfoOpen(false);
     firstScroll.current = false;
     pinned.current = false;
+    chased.current = 0;
     lastThread.current = threadId;
   }, [threadId]);
 
@@ -5945,6 +5975,16 @@ export function ChatPage() {
       sendSocket({ action: "away", thread: threadId });
     };
   }, [threadId, socketStatus, sendSocket]);
+
+  const socketWasLive = useRef(false);
+  useEffect(() => {
+    if (socketStatus !== "live") return;
+    if (!socketWasLive.current) {
+      socketWasLive.current = true;
+      return;
+    }
+    void catchUp();
+  }, [socketStatus, catchUp]);
 
   useEffect(() => {
     if (!allMessages.length) return;
@@ -6179,6 +6219,11 @@ export function ChatPage() {
           void chatService
             .read(threadId, Number(data.ordinal ?? latestOrdinal ?? 0))
             .catch(() => undefined);
+        }
+        const told = Number(data.ordinal ?? 0);
+        if (told > latestOrdinal && told > chased.current) {
+          chased.current = told;
+          void catchUp();
         }
         void queryClient.invalidateQueries({ queryKey: ["thread", threadId] });
       } else if (
@@ -7814,7 +7859,7 @@ export function ChatPage() {
         className={cn(
           "absolute inset-0 z-40 flex h-full w-full flex-col overflow-hidden border-line bg-card transition-[transform,width,opacity] duration-300 ease-out motion-reduce:transition-none md:relative md:inset-auto md:z-auto md:h-auto md:shrink-0 md:border-l",
           rightOpen
-            ? "translate-x-0 opacity-100 md:w-[340px]"
+            ? cn("translate-x-0 opacity-100", vibesOpen ? "md:w-[370px]" : "md:w-[340px]")
             : "pointer-events-none translate-x-full opacity-0 md:w-0 md:translate-x-0 md:border-l-0 md:opacity-100",
         )}
         aria-hidden={!rightOpen}
@@ -7822,7 +7867,12 @@ export function ChatPage() {
           infoOpen ? "Convo details" : vibesOpen ? "Vibes" : "Convo options"
         }
       >
-        <div className="flex h-full w-full shrink-0 flex-col md:w-[340px]">
+        <div
+          className={cn(
+            "flex h-full w-full shrink-0 flex-col",
+            vibesOpen ? "md:w-[370px]" : "md:w-[340px]",
+          )}
+        >
           {infoOpen && thread.kind === "group" ? (
             <GroupPanel
               threadId={threadId}

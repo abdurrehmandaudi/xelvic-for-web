@@ -9,6 +9,7 @@ import { AuthedImage } from "@/components/media/Media";
 import { Modal } from "@/components/overlays/Modal";
 import { ErrorState } from "@/components/ui/States";
 import { VibeViewer } from "@/features/drops/VibeViewer";
+import { UploadCards } from "@/features/uploads/UploadRow";
 import { VideoCard } from "@/features/videos/VideoCard";
 import { VideosHeader, VIDEOS_SHELL as SHELL } from "@/features/videos/VideosHeader";
 import {
@@ -24,6 +25,7 @@ import { videosService } from "@/services/videos.service";
 import { liveService } from "@/services/live.service";
 import { useHoverPointer } from "@/hooks/useHoverPointer";
 import { useMiniVideo } from "@/hooks/useMiniVideo";
+import { useUploads } from "@/hooks/useUploads";
 import { useScrollMemory } from "@/hooks/useScrollMemory";
 import { cn } from "@/utils/cn";
 import { count } from "@/utils/format";
@@ -95,6 +97,9 @@ export function VideosPage() {
     staleTime: 300_000,
     retry: false,
   });
+
+  const { jobs } = useUploads();
+  const pending = jobs.filter((job) => job.kind === "video").length;
 
   const vibes = useQuery({
     queryKey: ["videos", "vibes"],
@@ -477,12 +482,24 @@ export function VideosPage() {
 
         {feed.isLoading ? (
           <div className={GRID}>
+            <UploadCards />
             {Array.from({ length: 8 }, (_, index) => (
               <VideoSkeleton key={index} />
             ))}
           </div>
         ) : feed.isError && !shown.length ? (
-          <ErrorState error={feed.error} onRetry={() => void feed.refetch()} />
+          <>
+            {pending ? (
+              <div className={cn(GRID, "mb-6")}>
+                <UploadCards />
+              </div>
+            ) : null}
+            <ErrorState error={feed.error} onRetry={() => void feed.refetch()} />
+          </>
+        ) : !shown.length && pending ? (
+          <div className={GRID}>
+            <UploadCards />
+          </div>
         ) : !shown.length ? (
           <Blank
             icon={<Clapperboard className="size-11" />}
@@ -509,6 +526,7 @@ export function VideosPage() {
           />
         ) : (
           <div className={GRID}>
+            <UploadCards />
             {shown.map((drop, at) => (
               <div key={String(drop.id)} className="contents">
                 <VideoCard

@@ -14,6 +14,7 @@ import {
   Smile,
   Trash,
   UserRound,
+  X,
 } from "lucide-react";
 import { FaRegCommentDots } from "react-icons/fa6";
 import { Avatar } from "@/components/ui/Avatar";
@@ -58,16 +59,14 @@ const DOUBLE_MS = 250;
  */
 function CommentRow({
   comment,
-  base,
   isReply,
   onAgree,
   onReply,
   onMenu,
 }: {
   comment: Comment;
-  base: string;
   isReply: boolean;
-  onAgree: () => void;
+  onAgree: () => Promise<void>;
   onReply: () => void;
   onMenu: () => void;
 }) {
@@ -86,13 +85,7 @@ function CommentRow({
     if (busy) return;
     setBusy(true);
     try {
-      // The count is the server's and the flag is the tap: a comment's likes are
-      // not on the card, so the list is re-read from the answer rather than
-      // moved by a guess.
-      await dropsService.likeComment(base, comment.id, !comment.liked);
-      onAgree();
-    } catch {
-      // The like is the server's to give; a failed one leaves the row as it was.
+      await onAgree();
     } finally {
       setBusy(false);
     }
@@ -138,13 +131,13 @@ function CommentRow({
 
   return (
     <div
-      className="relative flex gap-2.5 py-1.5 pe-2.5"
-      style={{ paddingInlineStart: isReply ? 58 : 14 }}
+      className="relative flex gap-2.5 py-2 pe-4"
+      style={{ paddingInlineStart: isReply ? 56 : 16 }}
     >
       {isReply ? (
         <span
           aria-hidden
-          className="absolute bottom-2 top-0 w-px bg-[color-mix(in_srgb,var(--ink)_10%,transparent)]"
+          className="absolute bottom-3 top-0 w-px bg-[color-mix(in_srgb,var(--ink)_10%,transparent)]"
           style={{ insetInlineStart: 40 }}
         />
       ) : null}
@@ -164,57 +157,60 @@ function CommentRow({
         onPointerCancel={up}
         onClick={press2}
       >
-        <div className="rounded-[16px] border border-line bg-[color-mix(in_srgb,var(--accent)_4%,var(--card))] px-3 py-2 transition">
-          <div className="flex items-baseline gap-1.5">
-            <Link
-              to={`/app/u/${comment.author.username}`}
-              className={cn(
-                "truncate font-bold hover:underline",
-                isReply ? "text-[12.5px] text-accent" : "text-[13px]",
-              )}
-            >
-              {comment.author.username}
-            </Link>
-            {comment.author.verified ? <VerifiedTick size={13} /> : null}
-            <span className="shrink-0 text-[11px] text-dim">{relativeTime(comment.created_at)}</span>
-          </div>
-          <div className="mt-1">
-            <RespondBody body={comment.body} mentions={comment.mentions} />
-          </div>
-          {comment.sticker ? (
-            <div className="mt-1.5">
-              <RespondSticker sticker={comment.sticker} />
-            </div>
-          ) : null}
-          {comment.asset ? (
-            <div className="mt-1.5">
-              <RespondMedia asset={comment.asset} />
-            </div>
-          ) : null}
+        <div className="flex items-baseline gap-1.5">
+          <Link
+            to={`/app/u/${comment.author.username}`}
+            className={cn(
+              "truncate font-semibold hover:underline",
+              isReply ? "text-[12.5px] text-accent" : "text-[13px]",
+            )}
+          >
+            {comment.author.username}
+          </Link>
+          {comment.author.verified ? <VerifiedTick size={13} /> : null}
+          <span className="shrink-0 text-[11.5px] text-dim">{relativeTime(comment.created_at)}</span>
         </div>
-        <div className="mt-1.5 flex items-center gap-1.5 ps-1">
+        <div >
+          <RespondBody body={comment.body} mentions={comment.mentions} />
+        </div>
+        {comment.sticker ? (
+          <div className="mt-0.5">
+            <RespondSticker sticker={comment.sticker} />
+          </div>
+        ) : null}
+        {comment.asset ? (
+          <div className="mt-0.5">
+            <RespondMedia asset={comment.asset} />
+          </div>
+        ) : null}
+        <div className="flex items-center">
           <button
             type="button"
             onClick={() => void agree()}
             disabled={busy}
             className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11.5px] font-bold transition",
-              liked
-                ? "bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-accent"
-                : "text-dim hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink",
+              "inline-flex h-7 items-center gap-1 rounded-full px-2 text-[12px] font-medium transition-colors",
+              liked ? "text-accent" : "text-dim hover:bg-ink-6 hover:text-ink",
             )}
-            aria-label={liked ? "Take the felt back" : "Feel this"} title={liked ? "Take the felt back" : "Feel this"}
+            aria-label={liked ? "Take the felt back" : "Feel this"}
+            title={liked ? "Take the felt back" : "Feel this"}
             aria-pressed={liked}
           >
-            <Heart className={cn("size-[15px]", liked && "fill-current")} />
+            <Heart
+              className={cn("size-4", liked && "fill-current")}
+              strokeWidth={2}
+              aria-hidden
+            />
             {comment.likes ? <span className="num">{count(comment.likes)}</span> : null}
           </button>
           <button
             type="button"
             onClick={onReply}
-            className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11.5px] font-bold text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink"
+            aria-label="Reply"
+            title="Reply"
+            className="inline-flex h-7 items-center gap-1 rounded-full px-2 text-[12px] font-medium text-dim transition-colors hover:bg-ink-6 hover:text-ink"
           >
-            <Reply className="size-[14px]" aria-hidden />
+            <Reply className="size-4" strokeWidth={2} aria-hidden />
             Reply
           </button>
         </div>
@@ -349,6 +345,7 @@ export function CommentsModal({
   onCommented,
   draft,
   notes: openOnNotes,
+  inline,
 }: {
   drop: Drop;
   open: boolean;
@@ -357,6 +354,12 @@ export function CommentsModal({
   draft?: string | null;
   /** Whether the sheet opens on the notes, the way a note's own notice does. */
   notes?: boolean;
+  /**
+   * The height the responds take when they stand as part of the page rather
+   * than as a sheet over it — the column under the clip's own words on a window
+   * with room beside the clip.
+   */
+  inline?: { height: number } | null;
 }) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -407,6 +410,17 @@ export function CommentsModal({
     setBody(draft ?? "");
     if (draft) window.setTimeout(() => fieldRef.current?.focus(), 60);
   }, [open, draft, openOnNotes]);
+
+  useEffect(() => {
+    if (!inline || !open) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [inline, open, onClose]);
 
   const commentsQuery = useQuery({
     queryKey: ["drop-comments", drop.id],
@@ -655,15 +669,41 @@ export function CommentsModal({
     }
   }
 
+  /** Move one respond's heart in the list it is drawn from. */
+  function patchLike(id: Comment["id"], next: { likes: number; liked: boolean }) {
+    queryClient.setQueryData<{ comments: Comment[] }>(["drop-comments", drop.id], (current) =>
+      current
+        ? {
+            comments: current.comments.map((row) =>
+              String(row.id) === String(id) ? { ...row, likes: next.likes, liked: next.liked } : row,
+            ),
+          }
+        : current,
+    );
+  }
+
+  async function agree(comment: Comment) {
+    const on = !comment.liked;
+    const was = { likes: comment.likes ?? 0, liked: Boolean(comment.liked) };
+    // The heart answers under the thumb and the server's own count lands a
+    // moment later, which is where a disagreement with the tap is settled.
+    patchLike(comment.id, { likes: Math.max(0, was.likes + (on ? 1 : -1)), liked: on });
+    try {
+      patchLike(comment.id, await dropsService.likeComment(base, comment.id, on));
+    } catch (error) {
+      patchLike(comment.id, was);
+      toast({ title: "That felt did not take", description: errorMessage(error), tone: "error" });
+    }
+  }
+
   /** The comments as they are read: each line followed by the replies it took. */
   function commentRows() {
     return threaded.map((comment) => (
       <CommentRow
         key={String(comment.id)}
         comment={comment}
-        base={base}
         isReply={Boolean(comment.parent)}
-        onAgree={() => void commentsQuery.refetch()}
+        onAgree={() => agree(comment)}
         onReply={() => startReply(comment)}
         onMenu={() => setMenuFor(comment)}
       />
@@ -754,6 +794,83 @@ export function CommentsModal({
   // A respond cannot be written where the author has shut the door; a note can.
   const shut = Boolean(drop.comments_off) && !onNotes;
 
+  const fileBox = (
+    <input
+      ref={fileRef}
+      type="file"
+      accept="image/*"
+      className="hidden"
+      onChange={(event) => void pickImage(event.target.files?.[0])}
+    />
+  );
+
+  const pictureRail = (
+    <button
+      type="button"
+      onClick={() => fileRef.current?.click()}
+      disabled={Boolean(attach) || uploading}
+      className="inline-flex items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] size-9 shrink-0 disabled:opacity-40"
+      title="Picture"
+      aria-label="Attach a picture"
+    >
+      <ImageIcon className="size-[18px]" />
+    </button>
+  );
+
+  const stickerRail = (
+    <button
+      type="button"
+      onClick={() => setStickerOpen(true)}
+      disabled={Boolean(sticker)}
+      className="inline-flex items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] size-9 shrink-0 disabled:opacity-40"
+      title="Sticker"
+      aria-label="Attach a sticker"
+    >
+      <Smile className="size-[18px]" />
+    </button>
+  );
+
+  const micBox = (
+    <button
+      type="button"
+      onClick={() => setVoiceOpen(true)}
+      disabled={Boolean(attach) || uploading}
+      className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-ink-6 text-dim transition-[background-color,color,transform] duration-[160ms] hover:text-ink active:scale-[0.94] disabled:opacity-40"
+      title="Voice note"
+      aria-label="Record a voice note"
+    >
+      <Mic className="size-5" />
+    </button>
+  );
+
+  const writeField = (padding: string) => (
+    <input
+      ref={fieldRef}
+      value={body}
+      onChange={onWrite}
+      placeholder={hint}
+      maxLength={1000}
+      className={cn(
+        "w-full min-h-10 rounded-full border border-line bg-card py-1 text-[14px] text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none",
+        padding,
+      )}
+      aria-label={onNotes ? "Your note" : "Your respond"} title={onNotes ? "Your note" : "Your respond"}
+    />
+  );
+
+  const sendBox = (
+    <Button
+      type="submit"
+      size="sm"
+      className="size-10 shrink-0 rounded-full p-0 shadow-[0_4px_14px_color-mix(in_srgb,var(--accent)_28%,transparent)]"
+      disabled={(!body.trim() && !attach && !sticker) || uploading}
+      loading={sending}
+      aria-label={onNotes ? "Send note" : "Send respond"} title={onNotes ? "Send note" : "Send respond"}
+    >
+      {!sending ? <Send className="size-[18px]" /> : null}
+    </Button>
+  );
+
   const composer = (
     <div className="space-y-2 py-0.5">
       {attach || sticker ? (
@@ -824,111 +941,59 @@ export function CommentsModal({
         </div>
       ) : null}
 
-      <form onSubmit={send} className="flex items-end gap-1">
-        <input
-          ref={fileRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(event) => void pickImage(event.target.files?.[0])}
-        />
-        <button
-          type="button"
-          onClick={() => fileRef.current?.click()}
-          disabled={Boolean(attach) || uploading}
-          className="inline-flex items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] size-9 shrink-0 disabled:opacity-40"
-          title="Picture"
-          aria-label="Attach a picture"
-        >
-          <ImageIcon className="size-[18px]" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setStickerOpen(true)}
-          disabled={Boolean(sticker)}
-          className="inline-flex items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] size-9 shrink-0 disabled:opacity-40"
-          title="Sticker"
-          aria-label="Attach a sticker"
-        >
-          <Smile className="size-[18px]" />
-        </button>
-        <button
-          type="button"
-          onClick={() => setVoiceOpen(true)}
-          disabled={Boolean(attach) || uploading}
-          className="inline-flex items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] size-9 shrink-0 disabled:opacity-40"
-          title="Voice note"
-          aria-label="Record a voice note"
-        >
-          <Mic className="size-[18px]" />
-        </button>
-        <input
-          ref={fieldRef}
-          value={body}
-          onChange={onWrite}
-          placeholder={hint}
-          maxLength={1000}
-          className="w-full border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-11 flex-1 rounded-[20px] py-2.5 text-[14px]"
-          aria-label={onNotes ? "Your note" : "Your respond"} title={onNotes ? "Your note" : "Your respond"}
-        />
-        <Button
-          type="submit"
-          size="sm"
-          className="size-11 shrink-0 rounded-full p-0 shadow-[0_4px_14px_color-mix(in_srgb,var(--accent)_28%,transparent)]"
-          disabled={(!body.trim() && !attach && !sticker) || uploading}
-          loading={sending}
-          aria-label={onNotes ? "Send note" : "Send respond"} title={onNotes ? "Send note" : "Send respond"}
-        >
-          {!sending ? <Send className="size-[18px]" /> : null}
-        </Button>
+      <form onSubmit={send} className="flex items-center gap-1">
+        {fileBox}
+        {pictureRail}
+        <span className="relative min-w-0 flex-1">
+          {writeField("ps-10 pe-4")}
+          <span className="absolute start-0.5 top-1/2 -translate-y-1/2">
+            {stickerRail}
+          </span>
+        </span>
+        {body.trim() || attach || sticker ? sendBox : micBox}
       </form>
     </div>
   );
 
-  return (
+  const sub = onNotes
+    ? ownerSide
+      ? "Private threads — you and each reader."
+      : `Only you and ${authorFirst} see this.`
+    : `${total} ${total === 1 ? "respond" : "responds"} on ${authorName}'s drop`;
+
+  const tail = shut ? (
+    <p className="flex items-center justify-center gap-2 py-2 text-[13px] font-semibold text-dim">
+      <FaRegCommentDots className="size-4" aria-hidden />
+      Comments are turned off
+    </p>
+  ) : (
+    composer
+  );
+
+  const detail = (
     <>
-      <Modal
-        open={open}
-        onClose={onClose}
-        title="Respond"
-        description={
-          onNotes
-            ? ownerSide
-              ? "Private threads — you and each reader."
-              : `Only you and ${authorFirst} see this.`
-            : `${total} ${total === 1 ? "respond" : "responds"} on ${authorName}'s drop`
-        }
-        size="md"
-        footer={
-          shut ? (
-            <p className="flex items-center justify-center gap-2 py-2 text-[13px] font-semibold text-dim">
-              <FaRegCommentDots className="size-4" aria-hidden />
-              Comments are turned off
-            </p>
-          ) : (
-            composer
-          )
-        }
-      >
-        <div className="px-4 pb-3 pt-3">
-          <div className="flex gap-1 rounded-full border border-line bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] p-1">
+        <div role="tablist" className="flex border-b border-line px-4">
           {(["comments", "notes"] as const).map((key) => (
             <button
               key={key}
               type="button"
+              role="tab"
               onClick={() => switchTab(key)}
-              aria-pressed={tab === key}
-              className={cn(
-                "flex-1 rounded-full px-3 py-1.5 text-[13px] font-bold transition",
-                tab === key
-                  ? "bg-card text-ink shadow-[0_1px_4px_rgba(17,17,26,0.08)]"
-                  : "text-dim hover:text-ink",
-              )}
+              aria-selected={tab === key}
+              className="flex flex-1 items-end justify-center pt-2"
             >
-              {key === "comments" ? "Comments" : "Notes"}
+              <span
+                className={cn(
+                  "border-b-2 pb-2 text-[14px] font-semibold transition-colors",
+                  tab === key
+                    ? "border-accent text-ink"
+                    : "border-transparent text-dim hover:text-ink",
+                )}
+              >
+                {key === "comments" ? "Comments" : "Notes"}
+              </span>
             </button>
           ))}
-          </div>
         </div>
 
         {!onNotes ? (
@@ -996,11 +1061,11 @@ export function CommentsModal({
             ))}
           </div>
         )}
-      </Modal>
+    </>
+  );
 
-      {/* What a hold on a respond opens. Mine has nothing to report and no
-          stranger to look up, so it offers the two things only I can do;
-          anybody else's offers their page and a complaint. */}
+  const sheets = (
+    <>
       <Modal
         open={Boolean(menuFor)}
         onClose={() => setMenuFor(null)}
@@ -1122,9 +1187,6 @@ export function CommentsModal({
         loading={takingBusy}
       />
 
-      {/* The shelf a respond's sticker comes off — the same catalogue a moment's
-          picker reads, which is what makes a sticker picked here the same one
-          everywhere it is worn. */}
       <Modal open={stickerOpen} onClose={() => setStickerOpen(false)} title="Stickers" size="md">
         {stickerShelf.isLoading ? (
           <div className="grid grid-cols-4 gap-2 p-3" aria-hidden>
@@ -1168,6 +1230,58 @@ export function CommentsModal({
         onClose={() => setVoiceOpen(false)}
         onRecorded={(file) => void pickVoice(file)}
       />
+    </>
+  );
+
+  if (inline) {
+    return (
+      <>
+        {open ? (
+        <div
+          role="dialog"
+          aria-label="Respond"
+          className="pointer-events-auto flex flex-col overflow-hidden rounded-[18px] border border-line bg-card text-ink shadow-xl"
+          style={{ height: inline.height }}
+        >
+          <header className="flex items-start gap-2 border-b border-line px-3.5 py-2">
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Respond</h2>
+              <p className="truncate text-[11.5px] leading-4 text-dim">{sub}</p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close"
+              title="Close"
+              className="-me-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-ink-6 hover:text-ink"
+            >
+              <X className="size-[18px]" />
+            </button>
+          </header>
+          <div className="[scrollbar-width:thin] [scrollbar-color:color-mix(in_srgb,var(--dim)_30%,transparent)_transparent] [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-dim-26 min-h-0 flex-1 overflow-y-auto">
+            {detail}
+          </div>
+          <footer className="border-t border-line px-3.5 py-2">{tail}</footer>
+        </div>
+        ) : null}
+        {sheets}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Modal
+        open={open}
+        onClose={onClose}
+        title="Respond"
+        description={sub}
+        size="md"
+        footer={tail}
+      >
+        {detail}
+      </Modal>
+      {sheets}
     </>
   );
 }

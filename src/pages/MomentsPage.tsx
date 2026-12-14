@@ -7,7 +7,6 @@ import {
   LoaderCircle,
   PenLine,
   Plus,
-  Sparkles,
   UserRound,
   Volume2,
   VolumeX,
@@ -16,10 +15,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { AuthedImage } from "@/components/media/Media";
 import { PageHeader } from "@/components/layout/Page";
-import { EmptyState } from "@/components/ui/States";
 import { CameraCapture } from "@/features/camera/CameraCapture";
-import { CirclesSection } from "@/features/circles/CirclesSection";
-import { LiveNow } from "@/features/live/LiveNow";
 import { AddToMemories } from "@/features/moments/AddToMemories";
 import { ComposeMoment } from "@/features/moments/ComposeMoment";
 import { memoryAsMoment } from "@/features/moments/memory";
@@ -27,12 +23,10 @@ import { MomentViewer } from "@/features/moments/MomentViewer";
 import { PollMoment } from "@/features/moments/PollMoment";
 import { ShareMoment, type MomentPick } from "@/features/moments/ShareMoment";
 import { TextMoment } from "@/features/moments/TextMoment";
-import { momentRingFor, momentStill, railStill } from "@/features/moments/rail";
+import { momentRingFor, railStill } from "@/features/moments/rail";
 import { SuggestShelf } from "@/features/drops/SuggestShelf";
 import {
-  cutMoments,
   loadSuggestState,
-  momentsCutToday,
   nextSuggestKind,
   rememberShown,
 } from "@/features/drops/suggest";
@@ -45,93 +39,183 @@ import { useTheme } from "@/hooks/useTheme";
 import { useToast } from "@/hooks/useToast";
 import { momentsService } from "@/services/moments.service";
 import { Modal } from "@/components/overlays/Modal";
-import type { Asset, Moment, TrayMoment, UserCard } from "@/types/api";
+import type { Moment, TrayMoment, UserCard } from "@/types/api";
 
-/**
- * The Moments tab: the rail, and the three doors that put something on it.
- *
- * The rail is the page. Everything that used to sit under it — `Recent updates`,
- * `Watched`, `Your Memories` — went on 2026-09-15, because the rail already
- * carries every one of those people: the ones still to watch first, then the
- * ones watched, then the ones this reader has asked to be shown last. A list of
- * the same faces under it was the same page written twice.
- *
- * The three doors are the app's own and in the app's own order — Poll, Write,
- * Add — and each is a *door*, not a step on the way to one: a poll is not a file
- * off the roll and words are not a picture, so neither is reached by backing out
- * of the picker. Add is the only one that opens the camera, and what comes back
- * from its editor goes straight up through the one choice it cannot make for
- * itself, the reach. See `ShareMoment`, `TextMoment` and `PollMoment`.
- *
- * There is no composer on the way. The screen that used to stand here asked two
- * things that had both been answered already — which file, and whether the
- * editing was done — behind a panel of filters, crops and stickers whose
- * handlers were empty and whose Apply wrote an object URL and nothing else. It
- * is gone rather than hidden: a control that does nothing is worse than a
- * control that is not there. `?compose=1` still opens a moment put together out
- * of several pieces, for the one door in the app that leads there — the
- * "Moment" row on a drop. `?memories=1` opens Add to Memories, which is the
- * "New Memory" card at the end of my own profile's shelf: a Memory is made out
- * of moments, so the door onto making one belongs where the moments are.
- */
-
-/** How long a press has to be held before it counts as a hold rather than a tap. */
 const HOLD_MS = 480;
 
-function MineRailCard({
-  cover,
+const RAIL_TRACK =
+  "no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-2 overflow-x-auto px-4 pb-1 md:-mx-7 md:scroll-px-7 md:px-7";
+
+const RAIL_HEIGHT = "h-[240px] sm:h-[280px] lg:h-[320px]";
+
+const TILE_BOX =
+  "h-full shrink-0 snap-start rounded-[16px] bg-[color-mix(in_srgb,var(--ink)_6%,var(--card))] ring-1 ring-inset ring-[color-mix(in_srgb,var(--ink)_12%,transparent)]";
+
+function hoursLeft(
+  value: string | undefined,
+  now: number,
+): { text: string; soon: boolean } | null {
+  if (!value) return null;
+  const until = new Date(value).getTime();
+  if (Number.isNaN(until)) return null;
+  const mins = Math.floor((until - now) / 60000);
+  if (mins <= 0) return null;
+  if (mins < 60) return { text: `${Math.max(1, mins)}m`, soon: true };
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return { text: `${hours}h`, soon: false };
+  return { text: `${Math.floor(hours / 24)}d`, soon: false };
+}
+
+function MinePanel({
   count,
-  sensitive,
   onOpen,
   onAdd,
 }: {
-  cover: Asset | null;
   count: number;
-  sensitive: boolean;
   onOpen: () => void;
   onAdd: () => void;
 }) {
-  const still = cover?.thumbnail_url || cover?.content_url || null;
   return (
-    <div className="w-[86px] shrink-0">
-      <div className="relative">
+    <div className="relative aspect-[7/10] h-full shrink-0 snap-start">
+      <button
+        type="button"
+        onClick={onAdd}
+        aria-label="Add your moment"
+        title="Add your moment"
+        className="group relative flex h-full w-full flex-col items-center justify-center gap-5 overflow-hidden rounded-[16px] border border-dashed border-[color-mix(in_srgb,var(--accent)_30%,transparent)] bg-[color-mix(in_srgb,var(--accent)_2.5%,var(--card))] px-5 text-center transition-[background-color,transform] duration-300 ease-out-soft hover:bg-[color-mix(in_srgb,var(--accent)_5%,var(--card))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      >
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-24 text-accent opacity-[0.14]"
+        >
+          <svg
+            viewBox="0 0 200 112"
+            preserveAspectRatio="none"
+            className="size-full"
+          >
+            <path
+              d="M0 74C34 30 78 24 112 46c30 20 56 22 88-6v72H0z"
+              fill="currentColor"
+            />
+          </svg>
+        </span>
+        <span
+          aria-hidden="true"
+          className="relative block w-[75%] max-w-[320px] select-none"
+        >
+          <svg
+            viewBox="0 0 220 150"
+            fill="none"
+            className="h-auto w-full overflow-visible"
+          >
+            {/* Background Card */}
+            <g transform="rotate(13 122 65)">
+              <rect
+                x="76"
+                y="15"
+                width="98"
+                height="110"
+                rx="13"
+                fill="var(--accent)"
+                fillOpacity="0.10"
+              />
+            </g>
+
+            {/* Video Card */}
+            <g transform="rotate(13 158 88)">
+              <rect
+                x="108"
+                y="49"
+                width="103"
+                height="83"
+                rx="13"
+                fill="var(--accent)"
+                fillOpacity="0.25"
+              />
+
+              {/* Play Button Background */}
+              <circle
+                cx="159.5"
+                cy="90.5"
+                r="17"
+                fill="var(--card)"
+                fillOpacity="0.75"
+              />
+
+              {/* Play Icon */}
+              <path
+                d="M155 82.5L168 90.5L155 98.5V82.5Z"
+                fill="var(--accent)"
+                fillOpacity="0.45"
+                strokeLinejoin="round"
+              />
+            </g>
+
+            {/* Front Photo Card */}
+            <g transform="rotate(-12 68 82)">
+              <rect
+                x="8"
+                y="37"
+                width="120"
+                height="90"
+                rx="13"
+                fill="var(--card)"
+              />
+
+              {/* Photo Card Background and Border */}
+              <rect
+                x="8"
+                y="37"
+                width="120"
+                height="90"
+                rx="13"
+                fill="var(--accent)"
+                fillOpacity="0.045"
+                stroke="var(--accent)"
+                strokeOpacity="0.20"
+                strokeWidth="2.5"
+              />
+
+              {/* Sun */}
+              <circle
+                cx="88"
+                cy="65"
+                r="10"
+                fill="var(--accent)"
+                fillOpacity="0.23"
+              />
+
+              {/* Mountains */}
+              <path
+                d="M24 109L48 78Q51 74 55 78L76 99L88 86Q91 83 95 87L115 109Z"
+                fill="var(--accent)"
+                fillOpacity="0.22"
+              />
+            </g>
+          </svg>
+        </span>
+        <span className="relative flex size-14 items-center justify-center rounded-full bg-accent text-on-accent transition-transform duration-300 ease-out-soft group-hover:scale-105">
+          <Plus className="size-7" strokeWidth={2.2} />
+        </span>
+        <span className="relative flex flex-col items-center gap-1.5">
+          <span className="text-[18px] font-bold tracking-[-0.3px] text-ink">
+            Add your moment
+          </span>
+          <span className="flex flex-col text-[12.5px] leading-[1.5] text-dim">
+            <span>A picture, a clip or a note.</span>
+            <span>It stays up for a day.</span>
+          </span>
+        </span>
+      </button>
+      {count ? (
         <button
           type="button"
           onClick={onOpen}
-          className="block w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          aria-label={count ? `Your moments, ${count} up` : "Add to your moments"} title={count ? `Your moments, ${count} up` : "Add to your moments"}
+          className="absolute right-3.5 top-3.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] px-3 py-1.5 text-[11.5px] font-semibold tabular-nums text-ink backdrop-blur-sm transition hover:bg-[color-mix(in_srgb,var(--ink)_12%,transparent)]"
         >
-          <span className="relative block h-[129px] w-full overflow-hidden rounded-[14px] bg-[color-mix(in_srgb,var(--accent)_10%,var(--card))]">
-            {count ? (
-              <SensitiveVeil
-                sensitive={sensitive}
-                cover={cover}
-                note="Yours. Everybody else sees it covered."
-                aspect={129 / 86}
-              >
-                {still ? <AuthedImage src={still} alt="Your moment" className="h-full w-full" /> : null}
-              </SensitiveVeil>
-            ) : null}
-          </span>
-          <span className="mt-1.5 block truncate text-[11.5px] text-ink">
-            {count ? `${count} up` : "Your moments"}
-          </span>
+          View yours · {count}
         </button>
-        {/* The plus sits on the cover rather than beside it: the card *is* the
-            way to add, and a card that only says "nothing here" is a dead end.
-            Only over a cover — the empty tile is one big plus already, and a
-            second, smaller one in its corner is the same button twice. */}
-        {count ? (
-          <button
-            type="button"
-            onClick={onAdd}
-            className="absolute right-1 top-[105px] flex size-[22px] items-center justify-center rounded-full border-2 border-card bg-accent text-on-accent"
-            aria-label="Add to your moments" title="Add to your moments"
-          >
-            <Plus className="size-3" />
-          </button>
-        ) : null}
-      </div>
+      ) : null}
     </div>
   );
 }
@@ -140,18 +224,21 @@ function RailCard({
   row,
   ring,
   opening,
+  now,
   onOpen,
   onHold,
 }: {
   row: TrayMoment;
   ring: string | null;
   opening: boolean;
+  now: number;
   onOpen: () => void;
   onHold: () => void;
 }) {
   const name = row.author?.name || row.author?.username || "Moment";
   const first = name.split(" ")[0];
   const cover = railStill(row);
+  const left = hoursLeft(row.expires_at, now);
   const timer = useRef<number | null>(null);
   const held = useRef(false);
 
@@ -189,44 +276,105 @@ function RailCard({
       onPointerCancel={stop}
       disabled={opening}
       className={cn(
-        "relative w-[86px] shrink-0 touch-manipulation select-none text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-        // Faint for the people this reader has asked to be shown last, and full
-        // strength for everybody else — a watched face included, which is a
-        // different statement. `silencedFade` on the phone is 0.55.
+        TILE_BOX,
+        "group relative block aspect-[6/9] touch-manipulation select-none overflow-hidden text-start transition-transform duration-300 ease-out-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
         row.silenced && "opacity-[0.55]",
       )}
-      aria-label={`${first}, ${row.count ?? 1} moments${row.seen ? ", already watched" : ""}`} title={`${first}, ${row.count ?? 1} moments${row.seen ? ", already watched" : ""}`}
+      aria-label={`${first}, ${row.count ?? 1} moments${row.seen ? ", already watched" : ""}${left ? `, ${left.text} left` : ""}`}
+      title={`${first}, ${row.count ?? 1} moments${row.seen ? ", already watched" : ""}${left ? `, ${left.text} left` : ""}`}
     >
-      <span className="relative block h-[129px] w-full overflow-hidden rounded-[14px] bg-[color-mix(in_srgb,var(--accent)_12%,var(--card))]">
-        <SensitiveVeil sensitive={row.sensitive} cover={row.cover ?? null} aspect={129 / 86}>
-          {cover ? <AuthedImage src={cover} alt={`${first}'s moment`} className="h-full w-full" /> : null}
-        </SensitiveVeil>
-        {/* The face, tucked into the corner of their day. Not drawn while the
-            cover is on — the veil is over the whole tile and a face left on top
-            of it would be half the picture still showing. */}
-        {row.sensitive ? null : (
-          <span className="absolute left-1.5 top-1.5 flex rounded-full bg-card p-[1.5px]">
-            <Avatar user={row.author} name={name} size={26} />
-          </span>
-        )}
-        {opening ? (
-          <span className="absolute inset-0 flex items-center justify-center bg-black/35 text-white">
-            <LoaderCircle className="size-5 animate-spin" />
-          </span>
+      <SensitiveVeil
+        sensitive={row.sensitive}
+        cover={row.cover ?? null}
+        frame={{ width: "100%", height: "100%" }}
+      >
+        {cover ? (
+          <AuthedImage
+            src={cover}
+            alt={`${first}'s moment`}
+            className={cn(
+              "h-full w-full object-cover transition-transform duration-[600ms] ease-out-soft group-hover:scale-[1.04]",
+              row.seen && "saturate-[0.85]",
+            )}
+          />
         ) : null}
-      </span>
+      </SensitiveVeil>
+      <span className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/75 via-black/30 to-transparent" />
       {/* A face still to watch wears the ring, in the colour they wear; a face
           that has nothing new wears nothing at all. Over the cover, so a marked
           day still says whether there is anything to open. */}
       {ring ? (
         <span
           aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-[129px] rounded-[14px] border-[2.6px]"
+          className="pointer-events-none absolute inset-[3px] rounded-[13px] border-2"
           style={{ borderColor: ring }}
         />
       ) : null}
-      <span className={cn("mt-1.5 block truncate text-[11.5px]", row.seen ? "text-dim" : "text-ink")}>{first}</span>
+      <span className="absolute inset-x-2 bottom-2 flex items-center gap-1.5">
+        {row.sensitive ? null : (
+          <Avatar user={row.author} name={name} size={22} />
+        )}
+        <span
+          className={cn(
+            "truncate text-[12.5px] font-semibold drop-shadow-[0_1px_3px_rgba(0,0,0,0.6)]",
+            row.seen ? "text-white/70" : "text-white",
+          )}
+        >
+          {first}
+        </span>
+        {(row.count ?? 1) > 1 ? (
+          <span className="ps-0.5 text-[11px] font-medium tabular-nums text-white/55">
+            {row.count}
+          </span>
+        ) : null}
+        {left ? (
+          <span
+            className={cn(
+              "ms-auto ps-1.5 text-[11px] font-semibold tabular-nums drop-shadow-[0_1px_3px_rgba(0,0,0,0.5)]",
+              left.soon
+                ? "text-accent"
+                : row.seen
+                  ? "text-white/45"
+                  : "text-white/75",
+            )}
+          >
+            {left.text}
+          </span>
+        ) : null}
+      </span>
+      {opening ? (
+        <span className="absolute inset-0 flex items-center justify-center bg-black/40 text-white">
+          <LoaderCircle className="size-5 animate-spin" />
+        </span>
+      ) : null}
     </button>
+  );
+}
+
+function BoardSkeleton() {
+  const shimmer =
+    "relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']";
+  return (
+    <section className="pt-5" aria-hidden>
+      <div className={cn(shimmer, "h-4 w-24 rounded-full")} />
+      <div className={cn(RAIL_TRACK, RAIL_HEIGHT)}>
+        <div
+          className={cn(
+            shimmer,
+            "aspect-[9/10] h-full shrink-0 rounded-[20px]",
+          )}
+        />
+        {[0, 1, 2, 3].map((at) => (
+          <div
+            key={at}
+            className={cn(
+              shimmer,
+              "aspect-[3/4] h-full shrink-0 rounded-[16px]",
+            )}
+          />
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -236,6 +384,7 @@ function MomentRail({
   designs,
   dark,
   opening,
+  now,
   onMine,
   onAdd,
   onOpen,
@@ -246,32 +395,40 @@ function MomentRail({
   designs: Parameters<typeof momentRingFor>[1];
   dark: boolean;
   opening: string | null;
+  now: number;
   onMine: () => void;
   onAdd: () => void;
   onOpen: (row: TrayMoment) => void;
   onHold: (row: TrayMoment) => void;
 }) {
-  const first = mine[0];
+  const unseen = others.filter((row) => !row.seen).length;
   return (
-    <div className="no-scrollbar flex gap-3 overflow-x-auto px-3.5 pb-2 pt-1 md:px-0">
-      <MineRailCard
-        cover={momentStill(first)}
-        count={mine.length}
-        sensitive={Boolean(first?.sensitive)}
-        onOpen={onMine}
-        onAdd={onAdd}
-      />
-      {others.map((row) => (
-        <RailCard
-          key={row.id || row.author?.username}
-          row={row}
-          ring={momentRingFor(row, designs, dark)}
-          opening={opening === row.id}
-          onOpen={() => onOpen(row)}
-          onHold={() => onHold(row)}
-        />
-      ))}
-    </div>
+    <section className="pt-3">
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1 mb-2">
+        <h2 className="text-[15px] font-semibold tracking-[-0.2px]">Up now</h2>
+        {others.length ? (
+          <p className="text-[12px] tabular-nums text-dim">
+            {unseen
+              ? `${unseen} of ${others.length} still to watch`
+              : "All watched"}
+          </p>
+        ) : null}
+      </div>
+      <div className={cn(RAIL_TRACK, RAIL_HEIGHT)}>
+        <MinePanel count={mine.length} onOpen={onMine} onAdd={onAdd} />
+        {others.map((row) => (
+          <RailCard
+            key={row.id || row.author?.username}
+            row={row}
+            ring={momentRingFor(row, designs, dark)}
+            opening={opening === row.id}
+            now={now}
+            onOpen={() => onOpen(row)}
+            onHold={() => onHold(row)}
+          />
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -281,7 +438,10 @@ export function MomentsPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { themes, shelf, resolvedDark } = useTheme();
-  const [viewer, setViewer] = useState<{ moments: Moment[]; startId?: string } | null>(null);
+  const [viewer, setViewer] = useState<{
+    moments: Moment[];
+    startId?: string;
+  } | null>(null);
   const [opening, setOpening] = useState<string | null>(null);
   const [composeOpen, setComposeOpen] = useState(false);
   const [textOpen, setTextOpen] = useState(false);
@@ -292,12 +452,15 @@ export function MomentsPage() {
   const [faceFor, setFaceFor] = useState<UserCard | null>(null);
   const [keepOpen, setKeepOpen] = useState(false);
   const [params, setParams] = useSearchParams();
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const ticker = window.setInterval(() => setNow(Date.now()), 60000);
+    return () => window.clearInterval(ticker);
+  }, []);
 
   const account = user?.username ?? "";
   const suggestMemory = useMemo(() => loadSuggestState(account), [account]);
-  const [suggestCut, setSuggestCut] = useState(false);
-  const showSuggest =
-    Boolean(account) && !suggestCut && !momentsCutToday(suggestMemory);
 
   const designs = useMemo(() => [...themes, ...shelf], [themes, shelf]);
 
@@ -351,30 +514,49 @@ export function MomentsPage() {
     void momentsService
       .memories()
       .then((response) => {
-        const memory = (response.memories ?? []).find((row) => String(row.id) === id);
+        const memory = (response.memories ?? []).find(
+          (row) => String(row.id) === id,
+        );
         if (!memory) {
-          toast({ title: "That Memory is no longer on your shelf", tone: "info" });
+          toast({
+            title: "That Memory is no longer on your shelf",
+            tone: "info",
+          });
           return;
         }
         // A Memory of a playlist is not a walk: it opens where that playlist is.
         if (memory.playlist) {
-          navigate(`/app/audio/${encodeURIComponent(String(memory.playlist.id))}`);
+          navigate(
+            `/app/audio/${encodeURIComponent(String(memory.playlist.id))}`,
+          );
           return;
         }
         if (memory.sensitive && !memory.openable) {
-          toast({ title: "This is sensitive content you cannot open.", tone: "error" });
+          toast({
+            title: "This is sensitive content you cannot open.",
+            tone: "error",
+          });
           return;
         }
         if (!(memory.items ?? []).length) {
-          toast({ title: "There is nothing left on this shelf.", tone: "info" });
+          toast({
+            title: "There is nothing left on this shelf.",
+            tone: "info",
+          });
           return;
         }
         setViewer({
-          moments: [memoryAsMoment(memory, user ?? null, true, user?.username ?? "")],
+          moments: [
+            memoryAsMoment(memory, user ?? null, true, user?.username ?? ""),
+          ],
         });
       })
       .catch((error) => {
-        toast({ title: "Could not open that Memory", description: errorMessage(error), tone: "error" });
+        toast({
+          title: "Could not open that Memory",
+          description: errorMessage(error),
+          tone: "error",
+        });
       })
       .finally(() => setOpening(null));
   }, [params, setParams, toast, navigate, user]);
@@ -386,10 +568,9 @@ export function MomentsPage() {
   const mine = useQuery({
     queryKey: ["moments-mine"],
     queryFn: () => momentsService.mine(),
-    select: (data) => data.moments ?? [],
   });
 
-  const mineMoments = useMemo(() => mine.data ?? [], [mine.data]);
+  const mineMoments = useMemo(() => mine.data?.moments ?? [], [mine.data]);
   // `answered` leads, and on this server it is always empty — see `TrayView`,
   // which sends it empty and hands those people to the two lists behind. It is
   // drawn because the rail's own order is what it is: the ones still to watch
@@ -442,7 +623,11 @@ export function MomentsPage() {
       }
       setViewer({ moments: response.moments, startId: row.id });
     } catch (error) {
-      toast({ title: "Could not open that moment", description: errorMessage(error), tone: "error" });
+      toast({
+        title: "Could not open that moment",
+        description: errorMessage(error),
+        tone: "error",
+      });
     } finally {
       setOpening(null);
     }
@@ -455,10 +640,19 @@ export function MomentsPage() {
     const silent = !row.silenced;
     try {
       await momentsService.silence(author.id, silent);
-      toast({ title: silent ? `Muted @${author.username}` : `Unmuted @${author.username}`, tone: "success" });
+      toast({
+        title: silent
+          ? `Muted @${author.username}`
+          : `Unmuted @${author.username}`,
+        tone: "success",
+      });
       refreshMoments();
     } catch (error) {
-      toast({ title: "Could not reach that", description: errorMessage(error), tone: "error" });
+      toast({
+        title: "Could not reach that",
+        description: errorMessage(error),
+        tone: "error",
+      });
     }
   }
 
@@ -495,7 +689,11 @@ export function MomentsPage() {
         setViewer({ moments: [response.moment], startId: id });
       })
       .catch((error) => {
-        toast({ title: "That moment is not there any more", description: errorMessage(error), tone: "error" });
+        toast({
+          title: "That moment is not there any more",
+          description: errorMessage(error),
+          tone: "error",
+        });
       })
       .finally(() => setOpening(null));
   }, [params, setParams, toast]);
@@ -522,11 +720,16 @@ export function MomentsPage() {
     void momentsService
       .byUser(username)
       .then((response) => {
-        if (response.moments?.length) setViewer({ moments: response.moments, startId: row?.id });
+        if (response.moments?.length)
+          setViewer({ moments: response.moments, startId: row?.id });
         else toast({ title: "Nothing is up right now", tone: "info" });
       })
       .catch((error) => {
-        toast({ title: "Could not open those moments", description: errorMessage(error), tone: "error" });
+        toast({
+          title: "Could not open those moments",
+          description: errorMessage(error),
+          tone: "error",
+        });
       })
       .finally(() => setOpening(null));
   }, [params, setParams, others, mineMoments, toast]);
@@ -537,98 +740,107 @@ export function MomentsPage() {
         title="Moments"
         actions={
           <>
-            <button type="button" className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" onClick={() => setPollOpen(true)} title="Ask a poll" aria-label="Ask a poll">
+            <button
+              type="button"
+              className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
+              onClick={() => setPollOpen(true)}
+              title="Ask a poll"
+              aria-label="Ask a poll"
+            >
               <BarChart3 className="size-[18px]" />
             </button>
-            <button type="button" className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" onClick={() => setTextOpen(true)} title="Write a note" aria-label="Write a note">
+            <button
+              type="button"
+              className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
+              onClick={() => setTextOpen(true)}
+              title="Write a note"
+              aria-label="Write a note"
+            >
               <PenLine className="size-[18px]" />
             </button>
-            <button type="button" className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" onClick={openAdd} title="Add to your moments" aria-label="Add to your moments">
+            <button
+              type="button"
+              className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
+              onClick={openAdd}
+              title="Add to your moments"
+              aria-label="Add to your moments"
+            >
               <ImagePlus className="size-[18px]" />
             </button>
           </>
         }
       />
 
-      <div className="mx-auto w-full max-w-[760px] px-3 pt-1.5 sm:px-4 md:px-7">
+      <div className="mx-auto w-full max-w-[1240px] px-4 md:px-7">
         {tray.isLoading && !mineMoments.length && !others.length ? (
-          <div className="no-scrollbar flex gap-3 overflow-hidden px-3.5 py-1 md:px-0" aria-hidden>
-            {[0, 1, 2, 3].map((row) => (
-              <div key={row} className="w-[86px] shrink-0">
-                <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] h-[129px] rounded-[14px]" />
-                <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] mt-1.5 h-2.5 w-12 rounded-full" />
-              </div>
-            ))}
-          </div>
-        ) : (
+          <BoardSkeleton />
+        ) : hasMoments ? (
           <MomentRail
             mine={mineMoments}
             others={others}
             designs={designs}
             dark={resolvedDark}
             opening={opening}
+            now={now}
             onMine={openMine}
             onAdd={openAdd}
             onOpen={(row) => void openTray(row)}
             onHold={(row) => setSheetFor(row)}
           />
-        )}
-
-        {!hasMoments && !tray.isLoading ? (
-          <EmptyState
-            icon={<Sparkles className="size-6" />}
-            title={tray.isError ? "No answer from the server" : "Nothing up right now"}
-            body={
-              tray.isError
-                ? "Your moments could not be reached. Try again in a moment."
-                : "What your people put up today turns up here, and is gone tomorrow. Put something up with the card at the top."
-            }
-            action={
-              tray.isError ? (
-                <Button size="sm" variant="secondary" onClick={() => void tray.refetch()}>
+        ) : (
+          <section className="pt-5">
+            <div className="flex flex-col items-start gap-4 rounded-[16px] border border-line bg-card p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+              <div className="min-w-0">
+                <h2 className="text-[15px] font-semibold tracking-[-0.2px]">
+                  {tray.isError
+                    ? "No answer from the server"
+                    : "Nothing up right now"}
+                </h2>
+                <p className="mt-1 max-w-[62ch] text-[13px] leading-relaxed text-dim">
+                  {tray.isError
+                    ? "Your moments could not be reached. Try again in a moment."
+                    : "What your people put up today shows here for a day, and then it goes."}
+                </p>
+              </div>
+              {tray.isError ? (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => void tray.refetch()}
+                >
                   Try again
                 </Button>
-              ) : undefined
-            }
-            className="py-12"
-          />
-        ) : null}
+              ) : (
+                <Button
+                  size="sm"
+                  icon={<Plus className="size-4" aria-hidden />}
+                  onClick={openAdd}
+                >
+                  Add to your moments
+                </Button>
+              )}
+            </div>
+          </section>
+        )}
 
-        {/* Under the rail, in the place the app gives it: the one thing on this
-            page that is happening *now* — who this account keeps is on air. It
-            is the last thing the rail's column holds, so it scrolls away under
-            the rail rather than sitting beside it, and its header is always
-            drawn because that header is the way to start a room. */}
-        <LiveNow />
-
-        {/* The web's own door to circles, kept below the strip. The app puts
-            circles on their own shelf now, so this is the one place a web
-            reader can still reach them — the difference is recorded in the
-            parity notes rather than passed off as the app's layout. */}
-        {/* Under the rail, in the place the app's Moments page puts it: the
-            interests picked this month and the rooms they put me in. It is the
-            last child of the page's own column, so it scrolls away under the
-            rail rather than sitting beside it. */}
-        <CirclesSection />
-
-        {showSuggest ? (
-          <SuggestShelf
-            kind={nextSuggestKind(suggestMemory)}
-            moments
-            className="mt-4"
-            onShown={(kind) => rememberShown(account, kind)}
-            onCut={() => {
-              cutMoments(account);
-              setSuggestCut(true);
-            }}
-          />
-        ) : null}
+        <SuggestShelf
+          kind={nextSuggestKind(suggestMemory)}
+          wide
+          limit={6}
+          className="mt-8"
+          onShown={(kind) => rememberShown(account, kind)}
+        />
       </div>
 
       {/* A hold on a face in the rail: the picture, the way to their page, and
           the switch that shows their day last. One gesture on one card is how a
           reader reaches everything the card can do. */}
-      <Modal open={Boolean(sheetFor)} onClose={() => setSheetFor(null)} size="sm" hideClose>
+      <Modal
+        open={Boolean(sheetFor)}
+        onClose={() => setSheetFor(null)}
+        size="sm"
+        hideClose
+      >
         <div className="pb-2">
           <div className="flex items-center gap-3 px-4 pb-3 pt-4">
             <Avatar user={sheetFor?.author} size={40} />
@@ -654,7 +866,13 @@ export function MomentsPage() {
             }}
           />
           <SheetRow
-            icon={sheetFor?.silenced ? <Volume2 className="size-5" /> : <VolumeX className="size-5" />}
+            icon={
+              sheetFor?.silenced ? (
+                <Volume2 className="size-5" />
+              ) : (
+                <VolumeX className="size-5" />
+              )
+            }
             label={sheetFor?.silenced ? "Unmute" : "Mute"}
             line="Shown last on this rail."
             onClick={() => {
@@ -666,7 +884,11 @@ export function MomentsPage() {
         </div>
       </Modal>
 
-      <FaceDialog open={Boolean(faceFor)} onClose={() => setFaceFor(null)} user={faceFor ?? undefined} />
+      <FaceDialog
+        open={Boolean(faceFor)}
+        onClose={() => setFaceFor(null)}
+        user={faceFor ?? undefined}
+      />
 
       <ShareMoment
         open={Boolean(picks?.length)}
@@ -675,9 +897,21 @@ export function MomentsPage() {
         onPosted={refreshMoments}
       />
 
-      <TextMoment open={textOpen} onClose={() => setTextOpen(false)} onPosted={refreshMoments} />
-      <PollMoment open={pollOpen} onClose={() => setPollOpen(false)} onPosted={refreshMoments} />
-      <ComposeMoment open={composeOpen} onClose={() => setComposeOpen(false)} onPosted={refreshMoments} />
+      <TextMoment
+        open={textOpen}
+        onClose={() => setTextOpen(false)}
+        onPosted={refreshMoments}
+      />
+      <PollMoment
+        open={pollOpen}
+        onClose={() => setPollOpen(false)}
+        onPosted={refreshMoments}
+      />
+      <ComposeMoment
+        open={composeOpen}
+        onClose={() => setComposeOpen(false)}
+        onPosted={refreshMoments}
+      />
 
       {/* No `moment`, so the picking comes first: this is the "New Memory" card
           on my own profile, which is a door onto the shelf rather than onto one

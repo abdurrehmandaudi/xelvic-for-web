@@ -121,7 +121,7 @@ export function TagPage() {
           </p>
           <div className="grid grid-cols-3 gap-1 p-1">
             {posts.map((drop) => (
-              <Square key={String(drop.id)} drop={drop} />
+              <Square key={String(drop.id)} drop={drop} className="aspect-square" />
             ))}
           </div>
           {feed.isFetchingNextPage ? (

@@ -18,6 +18,7 @@ import {
   Sparkles,
   StickyNote,
   Users,
+  Video,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
@@ -930,6 +931,15 @@ export function DropsPage() {
             onClick={() => {
               setCreateOpen(false);
               openComposer("vibe");
+            }}
+          />
+          <CreateRow
+            icon={<Video className="size-4" />}
+            label="Video"
+            line="A clip for the Videos tab"
+            onClick={() => {
+              setCreateOpen(false);
+              openComposer("video");
             }}
           />
           <CreateRow

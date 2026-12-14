@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -10,6 +10,7 @@ import {
   LoaderCircle,
   Lock,
   MoreVertical,
+  Music2,
   Pause,
   Play,
   Repeat,
@@ -38,11 +39,14 @@ import { mediaBlob } from "@/utils/mediaCache";
 import { uploadAsset } from "@/utils/upload";
 import { lockScroll } from "@/utils/scrollLock";
 import { useAuth } from "@/hooks/useAuth";
+import { usePlayer } from "@/hooks/usePlayer";
 import { useToast } from "@/hooks/useToast";
+import { audioService } from "@/services/audio.service";
 import { chatService } from "@/services/chat.service";
+import { dropsService } from "@/services/drops.service";
 import { momentsService } from "@/services/moments.service";
 import { AddToMemories } from "./AddToMemories";
-import { MomentStage, isVideoItem } from "./MomentStage";
+import { MomentStage, isVideoItem, mediaShape } from "./MomentStage";
 import { MomentPlaceLine, placeOf } from "./MomentPlace";
 import type {
   DropPreview,
@@ -52,6 +56,7 @@ import type {
   MomentPollVoters,
   MomentReactor,
   MomentReactions,
+  Track,
   UserCard,
 } from "@/types/api";
 
@@ -101,6 +106,13 @@ const STORY_FACES = ["❤️", "😂", "🔥", "👏", "😮"];
 const CONTROL_FILL = "rgba(0,0,0,0.38)";
 /** The shadow under every line of white type over a photograph — `_overMedia`. */
 const OVER_MEDIA = { textShadow: "0 0 4px rgba(0,0,0,0.8)" } as const;
+/** The card is as wide as the media on it, and the chrome is drawn on the card. */
+const STAGE_SIDE = "md:left-1/2 md:right-auto md:w-[var(--stage-w)] md:-translate-x-1/2";
+const STAGE_COLUMN = `${STAGE_SIDE} md:inset-y-6`;
+/** The room the card leaves above and below it — `md:inset-y-6`. */
+const STAGE_MARGIN = 48;
+/** The widest the card is ever drawn, whatever the window. */
+const STAGE_MAX_W = 480;
 
 /** One piece of the walk, and the day it belongs to. */
 interface Frame {
@@ -154,6 +166,29 @@ export function holdMs(item: MomentItem): number {
   return HOLD_FLOOR_MS;
 }
 
+function withFace(base: MomentReactions | null, face: string): MomentReactions {
+  const current: MomentReactions = base ?? { count: 0, mine: null, counts: {} };
+  const counts = { ...(current.counts ?? {}) };
+  const was = current.mine || null;
+  let total = current.count ?? 0;
+  if (was) {
+    const left = (counts[was] ?? 0) - 1;
+    if (left > 0) counts[was] = left;
+    else delete counts[was];
+    if (!face) total = Math.max(0, total - 1);
+  } else if (face) {
+    total += 1;
+  }
+  if (face) counts[face] = (counts[face] ?? 0) + 1;
+  return { ...current, mine: face || null, counts, count: total };
+}
+
+/** A sound file's own name, without its extension, for a moment with no source row. */
+function soundName(original: string | null | undefined): string {
+  const name = String(original ?? "").trim();
+  return name.replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[-_]+/g, " ").trim();
+}
+
 /** "3 moments" — the app's `momentCountLabel`. */
 function momentCountLabel(value: number): string {
   return value === 1 ? "1 moment" : `${count(value)} moments`;
@@ -195,6 +230,7 @@ export function MomentViewer({
   const navigate = useNavigate();
   const { toast } = useToast();
   const { user } = useAuth();
+  const player = usePlayer();
 
   /**
    * Whether this is my own day, which is a question about the payload rather
@@ -262,6 +298,10 @@ export function MomentViewer({
    */
   const consumed = useRef(false);
   const facesPressed = useRef(false);
+  const reactSeq = useRef(0);
+  const soundBox = useRef<HTMLSpanElement | null>(null);
+  const soundText = useRef<HTMLSpanElement | null>(null);
+  const [rolls, setRolls] = useState(false);
 
   const frame = frames[index] ?? null;
   const moment = frame?.moment ?? null;
@@ -277,11 +317,6 @@ export function MomentViewer({
   const memory = Boolean(moment?.isMemory);
   const strip = useMemo(
     () => (moment ? frames.filter((row) => row.moment.id === moment.id) : []),
-    [frames, moment],
-  );
-  /** Where this day's first piece sits in the whole walk, for the bars. */
-  const stripStart = useMemo(
-    () => (moment ? frames.findIndex((row) => row.moment.id === moment.id) : 0),
     [frames, moment],
   );
   const reaction = (moment && reactions[String(moment.id)]) || null;
@@ -311,11 +346,45 @@ export function MomentViewer({
       return { kind: "vibe", id: String(item.made_from.vibe), where: "Vibes" };
     if (item.made_from?.drop)
       return { kind: "drop", id: String(item.made_from.drop), where: "the drop" };
-    if (item.sound) return { kind: "sound", id: "", where: "Audio" };
+    if (item.sound)
+      return {
+        kind: "sound",
+        id: item.sound_source?.id ? String(item.sound_source.id) : "",
+        where: item.sound_source?.title?.trim() || soundName(item.sound.original_name) || "Audio",
+      };
     if (moment.source_id)
       return { kind: "source", id: String(moment.source_id), where: "what it came from" };
     return null;
   }, [item, moment]);
+
+  const soundKind = item?.sound_source?.kind ?? "";
+  const soundTrack = useQuery({
+    queryKey: ["audio-track", item?.sound_source?.id],
+    queryFn: () => audioService.track(String(item?.sound_source?.id)),
+    enabled: Boolean(item?.sound_source?.id) && soundKind !== "drop",
+    staleTime: 5 * 60_000,
+  });
+
+  const soundSource = useQuery({
+    queryKey: ["audio-sound", item?.sound_source?.id],
+    queryFn: () => dropsService.detail<{ drop: DropPreview }>("drops", String(item?.sound_source?.id)),
+    enabled: Boolean(item?.sound_source?.id) && soundKind === "drop",
+    staleTime: 5 * 60_000,
+  });
+
+  const soundTitle =
+    soundKind === "drop"
+      ? String(soundSource.data?.drop?.title || soundSource.data?.drop?.body || "").trim()
+      : String(soundTrack.data?.title ?? "").trim();
+  const soundArtist =
+    soundKind === "drop"
+      ? soundSource.data?.drop?.author?.name || soundSource.data?.drop?.author?.username || ""
+      : String(soundTrack.data?.artist ?? "").trim();
+
+  const soundLabel =
+    carried?.kind === "sound"
+      ? [soundTitle || carried.where, soundArtist].filter(Boolean).join(" · ")
+      : "";
 
   /** Whether this piece names me, which is the whole of what a carry needs. */
   const named = useMemo(() => {
@@ -363,6 +432,12 @@ export function MomentViewer({
     setLeaving(false);
     elapsed.current = 0;
   }, [index]);
+
+  useLayoutEffect(() => {
+    const box = soundBox.current;
+    const text = soundText.current;
+    setRolls(Boolean(box && text && text.scrollWidth > box.clientWidth + 1));
+  }, [index, soundLabel]);
 
   // What is watched, said as it is watched: the piece, and the day once its last
   // piece has been reached. The day's own answers ride along on the payload, so
@@ -476,19 +551,23 @@ export function MomentViewer({
 
   /** Say a face about the moment. A blank one is the same button taking it back. */
   async function react(face: string) {
-    if (!moment || mine || busy) return;
-    setBusy(true);
+    if (!moment || mine) return;
+    const id = String(moment.id);
+    const before = reactions[id] ?? null;
+    const turn = (reactSeq.current += 1);
+    setReactions((current) => ({ ...current, [id]: withFace(before, face) }));
     try {
       // A Memory is answered at its own route — the moment one looks its subject
       // up among live moments only and would 404 on a shelf.
       const answer = memory
         ? await momentsService.memoryReact(moment.id, face)
         : await momentsService.react(moment.id, face);
-      setReactions((current) => ({ ...current, [String(moment.id)]: answer.reactions }));
+      if (turn !== reactSeq.current) return;
+      setReactions((current) => ({ ...current, [id]: answer.reactions }));
     } catch (error) {
+      if (turn !== reactSeq.current) return;
+      setReactions((current) => ({ ...current, [id]: before ?? undefined }));
       toast({ title: "That did not land", description: errorMessage(error), tone: "error" });
-    } finally {
-      setBusy(false);
     }
   }
 
@@ -770,8 +849,41 @@ export function MomentViewer({
       return;
     }
     if (carried.kind === "sound") {
-      onClose();
-      navigate("/app/audio");
+      const source = item?.sound_source ?? null;
+      if (source && source.id && source.kind !== "track") {
+        onClose();
+        navigate(`/app/drops/${source.id}`);
+        return;
+      }
+      if (!source || !source.id) {
+        onClose();
+        navigate("/app/audio");
+        return;
+      }
+      setBusy(true);
+      try {
+        const page = soundTrack.data ?? (await audioService.track(String(source.id)));
+        const track: Track = {
+          id: page.id ?? source.id,
+          title: page.title ?? source.title,
+          artist: page.artist ?? "",
+          kind: page.kind,
+          seed: page.seed,
+          seconds: page.seconds ?? page.duration,
+          stream: page.stream ?? null,
+          liked: page.liked,
+        };
+        player.play(track, [track]);
+        onClose();
+      } catch (error) {
+        toast({
+          title: "That song would not open",
+          description: errorMessage(error),
+          tone: "error",
+        });
+      } finally {
+        setBusy(false);
+      }
       return;
     }
     setBusy(true);
@@ -825,47 +937,74 @@ export function MomentViewer({
   if (!frame || !moment || !item) return null;
 
   const when = timeAgoShort(moment.created_at);
+  /**
+   * The card's width is the **moment's**, not the piece's.
+   *
+   * Measured from the narrowest shape the day holds rather than from whatever
+   * is on screen: a strip of a tall picture and a landscape clip would otherwise
+   * resize the whole card — and the progress bars drawn on its top edge — on
+   * every step, which reads as separate bars rather than one row of them. The
+   * app keeps one box for the strip for the same reason.
+   */
+  const cardShape = strip.length
+    ? strip.reduce(
+        (narrowest, row) => {
+          const shape = mediaShape(row.item);
+          return shape.w / shape.h < narrowest.w / narrowest.h ? shape : narrowest;
+        },
+        mediaShape(strip[0].item),
+      )
+    : mediaShape(item);
+  const cardWidth = `min(${STAGE_MAX_W}px, calc((100dvh - ${STAGE_MARGIN}px) * ${(cardShape.w / cardShape.h).toFixed(4)}))`;
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[90] bg-black text-white"
+      className="fixed inset-0 z-[79] bg-black text-white"
       role="dialog"
       aria-modal="true"
       aria-label="Moments"
+      style={{ "--stage-w": cardWidth } as CSSProperties}
     >
       {/* The story, under the cover when the day is marked. One veil for the
           whole strip rather than one per piece: a story is what was marked, so
           covering a single piece of several would leak the rest — and the bytes
           of a covered moment are not fetched until somebody opens it. */}
-      <SensitiveVeil
-        sensitive={moment.sensitive}
-        openable={moment.openable}
-        cover={item.asset ?? item.vibe?.asset ?? null}
-        note={mine ? "Yours. Everybody else sees it covered." : null}
+      <div
+        className={cn(
+          "absolute inset-0 md:overflow-hidden md:rounded-[22px] md:ring-1 md:ring-white/15",
+          STAGE_COLUMN,
+        )}
       >
-        <MomentStage
-          item={item}
-          poll={polls[String(item.id)] ?? null}
-          onPoll={(fresh) => setPolls((current) => ({ ...current, [String(item.id)]: fresh }))}
-          playing={!paused}
-          clipRef={setClipEl}
-          onClipEnded={() => go(index + 1)}
-          onOpenDrop={(drop: DropPreview) => {
-            if (drop.kind === "vibe") openVibe(String(drop.id));
-            else {
-              onClose();
-              navigate(`/app/drops/${drop.id}`);
-            }
-          }}
-          onHoldSound={setSoundHeld}
-        />
-      </SensitiveVeil>
+        <SensitiveVeil
+          sensitive={moment.sensitive}
+          openable={moment.openable}
+          cover={item.asset ?? item.vibe?.asset ?? null}
+          note={mine ? "Yours. Everybody else sees it covered." : null}
+        >
+          <MomentStage
+            item={item}
+            poll={polls[String(item.id)] ?? null}
+            onPoll={(fresh) => setPolls((current) => ({ ...current, [String(item.id)]: fresh }))}
+            playing={!paused}
+            clipRef={setClipEl}
+            onClipEnded={() => go(index + 1)}
+            onOpenDrop={(drop: DropPreview) => {
+              if (drop.kind === "vibe") openVibe(String(drop.id));
+              else {
+                onClose();
+                navigate(`/app/drops/${drop.id}`);
+              }
+            }}
+            onHoldSound={setSoundHeld}
+          />
+        </SensitiveVeil>
+      </div>
 
       {/* The tap that steps and the hold that stops it. A tap steps and never
           leaves, whatever the moment is carrying: the right-hand side goes
           forward, the left-hand third goes back. */}
       <div
-        className="absolute inset-0 z-[5]"
+        className={cn("absolute inset-0 z-[5]", STAGE_COLUMN)}
         onClick={(event) => {
           if (consumed.current) {
             consumed.current = false;
@@ -881,16 +1020,20 @@ export function MomentViewer({
         aria-hidden
       />
 
-      {/* The bars: one per piece of this day, the one on screen filling at the
-          clock's own rate, the ones behind it filled and the ones ahead empty. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex gap-1.5 px-2 pb-1 pt-[max(.5rem,env(safe-area-inset-top))]">
-        {strip.map((row, at) => {
+      {/* The bars: one per piece of the whole walk, the one on screen filling at
+          the clock's own rate, the ones behind it filled and the ones ahead
+          empty. The app's strip is every item of every day (`_flatten`), so a
+          walk of three days is three bars however many pieces each holds — a
+          row laid out per day would redraw itself on every step. */}
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-0 z-20 flex gap-[3px] px-2 pt-[max(.5rem,env(safe-area-inset-top))] md:top-[25px] md:px-3.5 md:pt-0",
+          STAGE_SIDE,
+        )}
+      >
+        {frames.map((row, at) => {
           const width =
-            stripStart + at < index
-              ? "100%"
-              : stripStart + at === index
-                ? `${Math.min(100, Math.max(0, progress * 100))}%`
-                : "0%";
+            at < index ? "100%" : at === index ? `${Math.min(100, Math.max(0, progress * 100))}%` : "0%";
           return (
             <span
               key={String(row.item.id)}
@@ -907,7 +1050,12 @@ export function MomentViewer({
           dots. The share lives here rather than along the foot because it reads
           with the other controls — the foot is left to the two things that are
           about the person who put it up. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 mx-auto flex max-w-[760px] items-start gap-0.5 px-3 pt-[max(2.1rem,env(safe-area-inset-top))]">
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-wrap items-start gap-x-0.5 gap-y-2 px-3 pt-[max(2.1rem,env(safe-area-inset-top))] md:top-[25px] md:px-3.5 md:pt-3.5",
+          STAGE_SIDE,
+        )}
+      >
         {mine ? (
           <span className="flex min-w-0 flex-1 items-center gap-2.5">
             <Avatar user={author} size={36} />
@@ -983,11 +1131,42 @@ export function MomentViewer({
         <HeaderButton label="Close" onClick={onClose}>
           <X className="size-6" aria-hidden />
         </HeaderButton>
+        {carried?.kind === "sound" ? (
+          <span className="flex basis-full">
+            <button
+              type="button"
+              onClick={() => void openCarried()}
+              aria-label={`Open ${soundLabel}`}
+              title={`Open ${soundLabel}`}
+              className="pointer-events-auto flex max-w-[min(100%,340px)] items-center gap-2 rounded-full bg-black/40 px-2 py-1 text-left text-[12.5px] font-semibold text-white/85 backdrop-blur-sm transition-colors hover:bg-black/55 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              style={OVER_MEDIA}
+            >
+              <Music2 className="size-[14px] shrink-0" aria-hidden />
+              <span ref={soundBox} className="min-w-0 overflow-hidden">
+                <span className={cn("flex w-max", rolls && "gap-6 xelvic-sound-roll")}>
+                  <span ref={soundText} className="whitespace-nowrap">
+                    {soundLabel}
+                  </span>
+                  {rolls ? (
+                    <span aria-hidden className="whitespace-nowrap">
+                      {soundLabel}
+                    </span>
+                  ) : null}
+                </span>
+              </span>
+            </button>
+          </span>
+        ) : null}
       </div>
 
       {/* The foot of the picture: whatever was written on this piece, where the
           hold would lead, and then the two things there are to say. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 mx-auto max-w-[640px] px-3.5 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div
+        className={cn(
+          "pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] md:bottom-6 md:pb-4",
+          STAGE_SIDE,
+        )}
+      >
         {(item.body?.trim() || placeOf(item)) && !isTextItem(item) && !isSongCoverItem(item) ? (
           <div className="pointer-events-auto mb-2 rounded-[14px] bg-black/55 px-5 py-3">
             {item.body?.trim() ? (
@@ -1005,7 +1184,7 @@ export function MomentViewer({
             ) : null}
           </div>
         ) : null}
-        {carried ? (
+        {carried && carried.kind !== "sound" ? (
           <p className="mb-1.5 px-1 text-[12.5px] font-semibold text-white/70" style={OVER_MEDIA}>
             {leaving ? `Let go to open ${carried.where}` : `Hold to open ${carried.where}`}
           </p>
@@ -1085,10 +1264,8 @@ export function MomentViewer({
                       facesPressed.current = false;
                       return;
                     }
-                    if (busy) return;
                     void react(liked ? "" : STORY_LIKE);
                   }}
-                  disabled={busy}
                   aria-label="React"
                   title={liked ? "Press again to take it back" : "Long press for other faces"}
                   className="flex size-[42px] items-center justify-center rounded-full text-[18px] leading-none"
@@ -1113,7 +1290,7 @@ export function MomentViewer({
                 placeholder="Reply..."
                 maxLength={2200}
                 aria-label="Reply" title="Reply"
-                className="min-h-[44px] min-w-0 flex-1 rounded-[22px] border-0 px-4 text-[15px] text-white outline-none placeholder:text-white/50"
+                className="min-h-[44px] min-w-0 flex-1 rounded-[22px] border border-white/15 px-4 text-[15px] text-white outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-white/50 focus:border-white/45 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.10)]"
                 style={{ backgroundColor: CONTROL_FILL }}
               />
               <RoundButton
@@ -1135,7 +1312,7 @@ export function MomentViewer({
         type="button"
         onClick={() => go(index - 1)}
         aria-label="Previous" title="Previous"
-        className="absolute left-3 top-1/2 z-20 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full text-white/75 hover:bg-white/10 md:flex"
+        className="absolute top-1/2 z-20 hidden size-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-black/60 md:left-[calc(50%_-_var(--stage-w)/2_-_3rem)] md:flex"
       >
         <ArrowLeft className="size-4" aria-hidden />
       </button>
@@ -1143,7 +1320,7 @@ export function MomentViewer({
         type="button"
         onClick={() => go(index + 1)}
         aria-label="Next" title="Next"
-        className="absolute right-3 top-1/2 z-20 hidden size-10 -translate-y-1/2 items-center justify-center rounded-full text-white/75 hover:bg-white/10 md:flex"
+        className="absolute top-1/2 z-20 hidden size-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-black/60 md:right-[calc(50%_-_var(--stage-w)/2_-_3rem)] md:flex"
       >
         <ArrowRight className="size-4" aria-hidden />
       </button>

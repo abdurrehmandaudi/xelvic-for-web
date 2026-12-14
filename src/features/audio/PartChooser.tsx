@@ -331,7 +331,7 @@ export function PartChooser({
     if (player.current?.id !== track.id) player.play(track, [track]);
     else if (!player.playing) player.toggle();
     player.seek(startMs / 1000);
-    onApply({ startMs, endMs });
+    onApply({ startMs: Math.round(startMs), endMs: Math.round(endMs) });
   }
 
   if (!open) return null;

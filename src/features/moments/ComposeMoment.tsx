@@ -1,42 +1,70 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AtSign, Check, ImagePlus, LoaderCircle, MapPin, ShieldAlert, Users, X } from "lucide-react";
+import {
+  AtSign,
+  Camera,
+  ChartColumn,
+  Check,
+  Images,
+  MapPin,
+  Music2,
+  ShieldAlert,
+  Type,
+  Video,
+  X,
+} from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/overlays/Modal";
 import { cn } from "@/utils/cn";
-import { errorMessage } from "@/utils/errors";
+import { ApiError, errorMessage } from "@/utils/errors";
 import { uploadAsset } from "@/utils/upload";
 import { useToast } from "@/hooks/useToast";
 import { momentsService } from "@/services/moments.service";
 import type { UserCard } from "@/types/api";
+import { CameraCapture } from "@/features/camera/CameraCapture";
+import { PartChooser } from "@/features/audio/PartChooser";
+import { SoundPicker, type PickedSound } from "@/features/audio/SoundPicker";
+import { hasWindow, soundWindowLabel, type SoundWindow } from "@/features/audio/audioWindow";
+import { fetchAudioFile } from "@/features/audio/soundBits";
 import {
   audienceIds,
-  audienceLabel,
-  AudienceSheet,
+  AudienceMenu,
   EVERYONE,
   MentionSheet,
   type Audience,
 } from "./AudienceSheet";
 import { MomentEditor } from "./MomentEditor";
 import { MomentPlaceSheet } from "./MomentPlaceSheet";
-import type { MomentPick } from "./ShareMoment";
 
-/**
- * A moment put together out of several pieces, with words offered under them.
- *
- * The app's `MomentComposerBody` is the one composer the phone has, and this is
- * the web's answer to the same screen: pictures and clips chosen from the
- * roll, each of which has already been through the editor before it arrives
- * here, a caption that rides on the first piece, the people it names, the reach
- * for this one moment, and the mark that asks readers before a graphic thing is
- * drawn.
- *
- * What it deliberately does not draw is the old editor panel — filter radios,
- * crop sliders and sticker tiles whose handlers were empty and whose Apply
- * wrote nothing. Every control here is a request or an edit that lands: the
- * pixels are edited in the camera's own editor before the file reaches this
- * sheet, and the words, the names, the reach and the mark are fields the
- * server is sent.
- */
+type PieceKind = "image" | "video" | "note" | "poll";
+
+interface PollDraft {
+  question: string;
+  options: string[];
+  multi: boolean;
+}
+
+interface Piece {
+  key: string;
+  kind: PieceKind;
+  file?: File;
+  url?: string;
+  body?: string;
+  poll?: PollDraft;
+  people: UserCard[];
+  place: string;
+}
+
+let serial = 0;
+const nextKey = () => `p${(serial += 1)}`;
+
+function firstField(fields: Record<string, string | string[]>): string {
+  for (const value of Object.values(fields ?? {})) {
+    const line = Array.isArray(value) ? value.find((row) => String(row).trim()) : value;
+    if (line && String(line).trim()) return String(line).trim();
+  }
+  return "";
+}
+
 export function ComposeMoment({
   open,
   onClose,
@@ -48,96 +76,240 @@ export function ComposeMoment({
   onPosted: () => void;
   seed?: File[];
 }) {
-  const [picks, setPicks] = useState<MomentPick[]>([]);
-  const [caption, setCaption] = useState("");
-  const [people, setPeople] = useState<UserCard[]>([]);
+  const { toast } = useToast();
+  const [pieces, setPieces] = useState<Piece[]>([]);
   const [audience, setAudience] = useState<Audience>(EVERYONE);
   const [sensitive, setSensitive] = useState(false);
-  const [place, setPlace] = useState("");
-  const [audienceOpen, setAudienceOpen] = useState(false);
-  const [mentionOpen, setMentionOpen] = useState(false);
-  const [placeOpen, setPlaceOpen] = useState(false);
-  const [editing, setEditing] = useState<File[] | null>(null);
+  const [writing, setWriting] = useState(false);
+  const [noteText, setNoteText] = useState("");
+  const [notePeople, setNotePeople] = useState<UserCard[]>([]);
+  const [sound, setSound] = useState<{ track: PickedSound; startMs: number; endMs: number } | null>(null);
+  const [soundOpen, setSoundOpen] = useState(false);
+  const [partTrack, setPartTrack] = useState<PickedSound | null>(null);
+  const [partFrom, setPartFrom] = useState({ startMs: 0, endMs: 0 });
+  const [partOpen, setPartOpen] = useState(false);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [editing, setEditing] = useState<{ files: File[]; key: string | null } | null>(null);
+  const [mentionFor, setMentionFor] = useState<string | null>(null);
+  const [placeFor, setPlaceFor] = useState<string | null>(null);
+  const [pollOpen, setPollOpen] = useState(false);
+  const [question, setQuestion] = useState("");
+  const [options, setOptions] = useState(["", ""]);
+  const [multi, setMulti] = useState(false);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState("");
+  const [progress, setProgress] = useState(0);
   const input = useRef<HTMLInputElement>(null);
-  const { toast } = useToast();
+  const noteBox = useRef<HTMLTextAreaElement>(null);
+  const piecesRef = useRef<Piece[]>([]);
+  piecesRef.current = pieces;
+  const seedRef = useRef<File[]>([]);
 
-  const previews = useMemo(
-    () =>
-      picks.map((pick, index) => ({
-        ...pick,
-        key: `${index}-${pick.file.name}-${pick.file.size}`,
-        url: URL.createObjectURL(pick.file),
-      })),
-    [picks],
-  );
-  useEffect(() => () => previews.forEach((row) => URL.revokeObjectURL(row.url)), [previews]);
+  useEffect(() => {
+    seedRef.current = seed;
+  }, [seed]);
 
   useEffect(() => {
     if (!open) return;
-    setPicks(
-      seed.map((file) => ({
-        file,
+    piecesRef.current.forEach((piece) => {
+      if (piece.url) URL.revokeObjectURL(piece.url);
+    });
+    setPieces(
+      seedRef.current.map((file) => ({
+        key: nextKey(),
         kind: file.type.startsWith("video/") ? ("video" as const) : ("image" as const),
+        file,
+        url: URL.createObjectURL(file),
+        people: [],
+        place: "",
       })),
     );
-    setCaption("");
-    setPeople([]);
     setAudience(EVERYONE);
     setSensitive(false);
-    setPlace("");
+    setWriting(false);
+    setNoteText("");
+    setNotePeople([]);
+    setSound(null);
     setEditing(null);
+    setMentionFor(null);
+    setPlaceFor(null);
+    setPollOpen(false);
+    setQuestion("");
+    setOptions(["", ""]);
+    setMulti(false);
     setBusy(false);
     setStage("");
-  }, [open, seed]);
+    setProgress(0);
+  }, [open]);
 
-  function stagePicks(files: File[]) {
+  useEffect(() => {
+    if (!writing) return;
+    const timer = window.setTimeout(() => noteBox.current?.focus(), 80);
+    return () => window.clearTimeout(timer);
+  }, [writing]);
+
+  useEffect(
+    () => () => {
+      piecesRef.current.forEach((piece) => {
+        if (piece.url) URL.revokeObjectURL(piece.url);
+      });
+    },
+    [],
+  );
+
+  const ready = pieces.length > 0;
+  const pollReady =
+    question.trim().length > 0 &&
+    options.filter((option) => option.trim()).length >= 2 &&
+    new Set(options.map((option) => option.trim().toLowerCase()).filter(Boolean)).size >= 2;
+  const mentioned = mentionFor === "note" ? notePeople : pieces.find((piece) => piece.key === mentionFor)?.people ?? [];
+  const placing = placeFor ? pieces.find((piece) => piece.key === placeFor) ?? null : null;
+  const span = useMemo(() => (sound ? soundWindowLabel(sound.startMs, sound.endMs) : ""), [sound]);
+
+  function addFiles(files: File[]) {
     if (!files.length) return;
-    setPicks((current) => [
+    setEditing({ files, key: null });
+  }
+
+  function seat(files: File[], key: string | null) {
+    if (key) {
+      const file = files[0];
+      if (!file) return;
+      setPieces((current) =>
+        current.map((piece) =>
+          piece.key === key
+            ? {
+                ...piece,
+                file,
+                url: URL.createObjectURL(file),
+                kind: file.type.startsWith("video/") ? "video" : "image",
+              }
+            : piece,
+        ),
+      );
+      return;
+    }
+    setPieces((current) => [
       ...current,
-      ...files.slice(0, 6 - current.length).map((file) => ({
-        file,
+      ...files.slice(0, 8 - current.length).map((file) => ({
+        key: nextKey(),
         kind: file.type.startsWith("video/") ? ("video" as const) : ("image" as const),
+        file,
+        url: URL.createObjectURL(file),
+        people: [],
+        place: "",
       })),
     ]);
   }
 
-  function addFiles(files: File[]) {
-    if (!files.length) return;
-    const images = files.filter((file) => !file.type.startsWith("video/"));
-    if (files.length > 1 && images.length === files.length) {
-      setEditing(files);
-      return;
-    }
-    stagePicks(files);
+  function writeNote() {
+    const body = noteText.trim();
+    if (!body) return;
+    setPieces((current) => [
+      ...current,
+      { key: nextKey(), kind: "note", body, people: notePeople, place: "" },
+    ]);
+    setNoteText("");
+    setNotePeople([]);
+    setWriting(false);
+  }
+
+  function addPoll() {
+    if (!pollReady) return;
+    setPieces((current) => [
+      ...current,
+      {
+        key: nextKey(),
+        kind: "poll",
+        poll: { question: question.trim(), options: options.map((option) => option.trim()).filter(Boolean), multi },
+        people: [],
+        place: "",
+      },
+    ]);
+    setQuestion("");
+    setOptions(["", ""]);
+    setMulti(false);
+    setPollOpen(false);
+  }
+
+  function forget(key: string) {
+    setPieces((current) =>
+      current.filter((piece) => {
+        if (piece.key !== key) return true;
+        if (piece.url) URL.revokeObjectURL(piece.url);
+        return false;
+      }),
+    );
+  }
+
+  function patch(key: string, next: Partial<Piece>) {
+    setPieces((current) => current.map((piece) => (piece.key === key ? { ...piece, ...next } : piece)));
+  }
+
+  async function musicKeys() {
+    const chosen = sound;
+    if (!chosen) return null;
+    const id =
+      chosen.track.assetId ??
+      String((await uploadAsset(await fetchAudioFile(chosen.track), { kind: "audio" })).id);
+    return {
+      sound: id,
+      ...(chosen.track.assetId
+        ? {}
+        : {
+            sound_source_kind: chosen.track.source === "drop" ? "drop" : "track",
+            sound_source_id: String(chosen.track.id),
+          }),
+      ...(hasWindow(chosen.startMs, chosen.endMs)
+        ? { sound_start_ms: Math.round(chosen.startMs), sound_end_ms: Math.round(chosen.endMs) }
+        : {}),
+    };
   }
 
   async function post() {
-    if (busy) return;
-    if (!picks.length && !caption.trim()) {
-      toast({ title: "Put something in the frame", description: "Words, a picture, or a clip.", tone: "info" });
-      return;
-    }
+    if (busy || !pieces.length) return;
     setBusy(true);
+    setProgress(0);
+    setStage("");
     try {
-      const where = place.trim();
+      const music = await musicKeys();
       const items: Record<string, unknown>[] = [];
-      for (const [index, pick] of picks.entries()) {
-        setStage(`Uploading ${index + 1} of ${picks.length}...`);
-        const asset = await uploadAsset(pick.file);
+      for (const [index, piece] of pieces.entries()) {
+        setStage(`${index + 1} of ${pieces.length}`);
+        setProgress(index / pieces.length);
+        if (piece.kind === "poll" && piece.poll) {
+          items.push({
+            kind: "poll",
+            poll: {
+              question: piece.poll.question,
+              multi_select: piece.poll.multi,
+              options: piece.poll.options.map((option) => ({ text: option })),
+            },
+          });
+          continue;
+        }
+        if (piece.kind === "note") {
+          items.push({
+            kind: "text",
+            body: piece.body ?? "",
+            ...(piece.place ? { place: piece.place } : {}),
+            ...(piece.people.length ? { mentions: piece.people.map((person) => person.id) } : {}),
+            ...(music ?? {}),
+          });
+          continue;
+        }
+        if (!piece.file) continue;
+        const asset = await uploadAsset(piece.file);
         items.push({
-          kind: pick.kind === "video" ? "video" : "image",
+          kind: piece.kind,
           asset: asset.id,
-          ...(index === 0 && caption.trim() ? { body: caption.trim() } : {}),
-          ...(people.length ? { mentions: people.map((person) => person.id) } : {}),
-          ...(where ? { place: where } : {}),
+          ...(piece.place ? { place: piece.place } : {}),
+          ...(piece.people.length ? { mentions: piece.people.map((person) => person.id) } : {}),
+          ...(music ?? {}),
         });
+        setProgress((index + 1) / pieces.length);
       }
-      if (!items.length) {
-        items.push({ kind: "text", body: caption.trim(), ...(where ? { place: where } : {}) });
-      }
-      setStage("Putting it up...");
+      setStage("Putting it up");
       await momentsService.post({
         items,
         audience: audience.mode,
@@ -148,216 +320,455 @@ export function ComposeMoment({
       onPosted();
       onClose();
     } catch (error) {
-      toast({ title: "That moment did not post", description: errorMessage(error), tone: "error" });
+      const said = error instanceof ApiError ? firstField(error.fields) : "";
+      toast({
+        title: "That moment did not post",
+        description: said ? `${errorMessage(error)} ${said}` : errorMessage(error),
+        tone: "error",
+      });
     } finally {
       setBusy(false);
       setStage("");
+      setProgress(0);
     }
   }
+
+  function openPart(track: PickedSound, from = { startMs: 0, endMs: 0 }) {
+    setPartTrack(track);
+    setPartFrom(from);
+    setPartOpen(true);
+  }
+
+  function applyPart(window: SoundWindow) {
+    if (!partTrack) return;
+    setSound({ track: partTrack, startMs: window.startMs, endMs: window.endMs });
+    setPartOpen(false);
+    setPartTrack(null);
+  }
+
+  const choices = [
+    { key: "camera", icon: Camera, label: "Camera", run: () => setCameraOpen(true) },
+    { key: "clip", icon: Video, label: "Clip", run: () => setCameraOpen(true) },
+    { key: "gallery", icon: Images, label: "Gallery", run: () => input.current?.click() },
+    { key: "note", icon: Type, label: "Note", run: () => setWriting((value) => !value) },
+    { key: "poll", icon: ChartColumn, label: "Poll", run: () => setPollOpen(true) },
+    { key: "audio", icon: Music2, label: "Audio", run: () => setSoundOpen(true) },
+  ];
 
   return (
     <>
       <Modal
         open={open}
         onClose={busy ? () => undefined : onClose}
-        title="New moment"
-        description="Pictures and clips, with words under them. It stays for the day."
-        footer={
-          <div className="flex items-center justify-between gap-3">
-            <span className="min-w-0 flex-1 truncate text-[11px] text-dim">
-              {stage || (picks.length ? `${picks.length} of 6 pieces` : "Camera, library, or words")}
-            </span>
-            <Button onClick={() => void post()} loading={busy} icon={<ImagePlus className="size-4" />}>
+        size="full"
+        hideClose
+        className="md:h-auto md:max-h-[min(100dvh-48px,880px)] md:max-w-[560px] md:rounded-[20px]"
+      >
+        <div className="flex h-full min-h-0 flex-col bg-[var(--page)] md:bg-card">
+          <header className="flex items-center gap-1.5 border-b border-line px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:px-4 md:pt-4">
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={busy}
+              aria-label="Close" title="Close"
+              className="flex size-10 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-ink-5 disabled:opacity-40"
+            >
+              <X className="size-5" aria-hidden />
+            </button>
+            <h1 className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.01em]">New moment</h1>
+            <AudienceMenu value={audience} onPick={setAudience} disabled={busy} compact />
+            <Button onClick={() => void post()} loading={busy} disabled={!ready} size="sm">
               Put up
             </Button>
-          </div>
-        }
-      >
-        <div className="space-y-3 p-5">
-          {previews.length ? (
-            <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-              {previews.map((row, index) => (
-                <span key={row.key} className="relative aspect-square overflow-hidden rounded-[10px] border border-line bg-paper">
-                  {row.kind === "image" ? (
-                    <img src={row.url} alt="" className="h-full w-full object-cover" />
+          </header>
+
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
+            {busy ? (
+              <div>
+                <span className="block h-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--ink)_10%,transparent)]">
+                  <span className="block h-full bg-accent transition-[width] duration-300" style={{ width: `${Math.round(progress * 100)}%` }} />
+                </span>
+                <p className="mt-1.5 text-[12px] text-dim">
+                  {stage ? `Uploading ${stage}` : "Putting it up"}
+                </p>
+              </div>
+            ) : null}
+
+            {pieces.map((piece) => (
+              <div key={piece.key} className="flex items-start gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (piece.file) setEditing({ files: [piece.file], key: piece.key });
+                  }}
+                  disabled={busy || !piece.file}
+                  aria-label={piece.file ? `Edit ${piece.kind}` : piece.kind}
+                  title={piece.file ? `Edit ${piece.kind}` : piece.kind}
+                  className="relative block size-[68px] shrink-0 overflow-hidden rounded-[12px] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]"
+                >
+                  {piece.url && piece.kind === "image" ? (
+                    <img src={piece.url} alt="" className="size-full object-cover" />
+                  ) : piece.url && piece.kind === "video" ? (
+                    <video src={piece.url} className="size-full object-cover" muted playsInline preload="metadata" />
+                  ) : piece.kind === "note" ? (
+                    <span className="line-clamp-4 p-2 text-left text-[11px] leading-[1.3] text-ink">{piece.body}</span>
                   ) : (
-                    <video src={row.url} className="h-full w-full object-cover" muted playsInline preload="metadata" />
+                    <span className="flex size-full flex-col p-2 text-left">
+                      <ChartColumn className="size-[18px] text-accent" aria-hidden />
+                      <span className="mt-1 line-clamp-3 text-[11px] leading-[1.3] text-ink">{piece.poll?.question}</span>
+                    </span>
                   )}
+                </button>
+
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <p className="pt-1 text-[13px] font-semibold text-dim">
+                    {piece.kind === "note"
+                      ? "A note"
+                      : piece.kind === "poll"
+                        ? piece.poll?.multi
+                          ? "Pick many"
+                          : "Pick one"
+                        : piece.kind === "video"
+                          ? "Clip"
+                          : "Picture"}
+                  </p>
+                  {piece.kind !== "poll" ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setMentionFor(piece.key)}
+                        disabled={busy}
+                        className="flex w-full items-center gap-1 text-left"
+                      >
+                        <AtSign className="size-[13px] shrink-0 text-accent" aria-hidden />
+                        <span className={cn("truncate text-[11.5px]", piece.people.length ? "text-ink" : "text-dim")}>
+                          {piece.people.length ? piece.people.map((person) => `@${person.username}`).join(", ") : "Name people"}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPlaceFor(piece.key)}
+                        disabled={busy}
+                        className="flex w-full items-center gap-1 text-left"
+                      >
+                        <MapPin className="size-[13px] shrink-0 text-accent" aria-hidden />
+                        <span className={cn("truncate text-[11.5px]", piece.place ? "text-ink" : "text-dim")}>
+                          {piece.place || "Add a place"}
+                        </span>
+                        {piece.place ? (
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            aria-label="Take the place off" title="Take the place off"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              patch(piece.key, { place: "" });
+                            }}
+                            onKeyDown={(event) => {
+                              if (event.key !== "Enter" && event.key !== " ") return;
+                              event.stopPropagation();
+                              patch(piece.key, { place: "" });
+                            }}
+                            className="flex size-6 shrink-0 items-center justify-center rounded-full text-dim transition hover:text-ink"
+                          >
+                            <X className="size-3.5" aria-hidden />
+                          </span>
+                        ) : null}
+                      </button>
+                    </>
+                  ) : null}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => forget(piece.key)}
+                  disabled={busy}
+                  aria-label="Take it out" title="Take it out"
+                  className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition hover:text-ink disabled:opacity-40"
+                >
+                  <X className="size-4" aria-hidden />
+                </button>
+              </div>
+            ))}
+
+            {writing ? (
+              <div className="rounded-[14px] border border-line bg-card p-3">
+                <textarea
+                  ref={noteBox}
+                  value={noteText}
+                  onChange={(event) => setNoteText(event.target.value)}
+                  rows={3}
+                  maxLength={2200}
+                  placeholder="Write it in the frame..."
+                  className="w-full resize-none border-0 bg-transparent text-[17px] font-semibold leading-[1.3] outline-none placeholder:font-normal placeholder:text-dim"
+                />
+                <div className="mt-2 flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => setPicks((current) => current.filter((_, at) => at !== index))}
-                    disabled={busy}
-                    className="absolute right-0.5 top-0.5 flex size-5 items-center justify-center rounded-full bg-black/65 text-white"
-                    aria-label={`Remove piece ${index + 1}`} title={`Remove piece ${index + 1}`}
+                    onClick={() => setMentionFor("note")}
+                    className="flex min-w-0 flex-1 items-center gap-1 text-left"
                   >
-                    <X className="size-3" />
+                    <AtSign className="size-[13px] shrink-0 text-accent" aria-hidden />
+                    <span className={cn("truncate text-[11.5px]", notePeople.length ? "text-ink" : "text-dim")}>
+                      {notePeople.length ? notePeople.map((person) => `@${person.username}`).join(", ") : "Name people"}
+                    </span>
                   </button>
-                </span>
-              ))}
-            </div>
-          ) : null}
+                  <button
+                    type="button"
+                    onClick={writeNote}
+                    disabled={!noteText.trim()}
+                    aria-label="Add the note" title="Add the note"
+                    className="flex size-9 items-center justify-center rounded-full text-accent transition hover:bg-[var(--accent-soft)] disabled:text-dim"
+                  >
+                    <Check className="size-5" aria-hidden />
+                  </button>
+                </div>
+              </div>
+            ) : null}
 
-          <textarea
-            value={caption}
-            onChange={(event) => setCaption(event.target.value)}
-            maxLength={2200}
-            rows={3}
-            placeholder={picks.length ? "Say something under it..." : "Write it in the frame..."}
-            className="w-full resize-none rounded-[14px] border border-line bg-paper p-3.5 text-sm leading-6 outline-none transition placeholder:text-dim focus:border-accent"
-          />
+            {sound ? (
+              <div className="flex items-center gap-2 rounded-[12px] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] px-3 py-2">
+                <Music2 className="size-[18px] shrink-0 text-accent" aria-hidden />
+                <button
+                  type="button"
+                  onClick={() => openPart(sound.track, { startMs: sound.startMs, endMs: sound.endMs })}
+                  disabled={busy}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <span className="block truncate text-[13px] font-semibold">
+                    {sound.track.title}
+                    {span ? ` · ${span}` : ""}
+                  </span>
+                  <span className="block truncate text-[11.5px] text-dim">{sound.track.artist}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSound(null)}
+                  disabled={busy}
+                  aria-label="Take the audio off" title="Take the audio off"
+                  className="flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition hover:text-ink"
+                >
+                  <X className="size-4" aria-hidden />
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSoundOpen(true)}
+                disabled={busy}
+                className="flex items-center gap-1.5 px-1 text-[13px] font-semibold text-accent transition hover:opacity-80"
+              >
+                <Music2 className="size-[17px]" aria-hidden /> Add audio
+              </button>
+            )}
 
-          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => input.current?.click()}
-              disabled={busy || picks.length >= 6}
-              className="inline-flex select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-line bg-card text-ink hover:[&:not(:disabled)]:border-accent-30 hover:[&:not(:disabled)]:bg-accent-5 min-h-9"
-            >
-              <ImagePlus className="size-4" /> {picks.length ? "Add another" : "Choose from library"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMentionOpen(true)}
+              onClick={() => setSensitive((value) => !value)}
+              aria-pressed={sensitive}
               disabled={busy}
-              className={cn("inline-flex select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 min-h-9", people.length ? "border border-transparent bg-accent text-on-accent hover:[&:not(:disabled)]:brightness-105" : "border border-line bg-card text-ink hover:[&:not(:disabled)]:border-accent-30 hover:[&:not(:disabled)]:bg-accent-5")}
+              className="flex w-full items-start gap-2.5 rounded-[12px] border border-line bg-card p-3 text-left transition"
             >
-              <AtSign className="size-4" />
-              {people.length ? people.map((person) => `@${person.username}`).join(", ") : "Name people"}
+              <ShieldAlert className={cn("mt-0.5 size-[17px] shrink-0", sensitive ? "text-accent" : "text-dim")} aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-bold">Mark as sensitive</span>
+                <span className="mt-0.5 block text-[12px] leading-[1.35] text-dim">
+                  Adult, violent or graphic. Readers are asked before it is drawn.
+                </span>
+              </span>
+              <span className={cn("shrink-0 text-[12.5px] font-bold", sensitive ? "text-accent" : "text-dim")}>
+                {sensitive ? "Turn off" : "Turn on"}
+              </span>
             </button>
           </div>
 
-          <input
-            ref={input}
-            type="file"
-            accept="image/*,video/*"
-            multiple
-            className="sr-only"
-            onChange={(event) => {
-              addFiles(Array.from(event.target.files ?? []));
-              event.target.value = "";
-            }}
-          />
-
-          <button
-            type="button"
-            onClick={() => setAudienceOpen(true)}
-            disabled={busy}
-            className="flex w-full items-center gap-3 rounded-[14px] border border-line bg-paper px-3.5 py-3 text-left transition hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--line))]"
-          >
-            <Users className="size-5 shrink-0 text-accent" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[11.5px] text-dim">Who this is for</span>
-              <span className="block text-[14.5px] font-semibold">{audienceLabel(audience)}</span>
-            </span>
-            <span className="text-[11.5px] font-bold text-dim">Change</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setPlaceOpen(true)}
-            disabled={busy}
-            className="flex w-full items-center gap-3 rounded-[14px] border border-line bg-paper px-3.5 py-3 text-left transition hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--line))]"
-          >
-            <MapPin className="size-5 shrink-0 text-accent" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[11.5px] text-dim">Place</span>
-              <span className={cn("block truncate text-[14.5px] font-semibold", !place && "text-dim")}>
-                {place || "Add a place"}
-              </span>
-            </span>
-            {place ? (
-              <span
-                role="button"
-                tabIndex={0}
-                aria-label="Remove the place"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setPlace("");
-                }}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter" && event.key !== " ") return;
-                  event.stopPropagation();
-                  setPlace("");
-                }}
-                className="flex size-7 items-center justify-center rounded-full text-dim transition hover:text-ink"
-              >
-                <X className="size-4" />
-              </span>
-            ) : (
-              <span className="text-[11.5px] font-bold text-dim">Change</span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setSensitive((value) => !value)}
-            aria-pressed={sensitive}
-            disabled={busy}
-            className={cn(
-              "flex w-full items-start gap-2.5 rounded-[12px] border p-3 text-left transition",
-              sensitive
-                ? "border-[var(--bad)] bg-[color-mix(in_srgb,var(--bad)_7%,transparent)]"
-                : "border-line bg-card",
-            )}
-          >
-            <span
-              className={cn(
-                "mt-0.5 flex size-5 items-center justify-center rounded-[6px] border",
-                sensitive ? "border-[var(--bad)] bg-[var(--bad)] text-white" : "border-line",
-              )}
-            >
-              {sensitive ? <Check className="size-3.5" aria-hidden /> : null}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-1.5 text-[11.5px] font-extrabold">
-                <ShieldAlert className="size-3.5" /> Mark as sensitive
-              </span>
-              <span className="mt-0.5 block text-[10px] text-dim">
-                Adult, violent or graphic. Readers are asked before it is drawn.
-              </span>
-            </span>
-          </button>
-
-          <p className="text-[10px] leading-4 text-dim">
-            Pictures and clips are checked before uploading. A moment is shown to the people your
-            account already lets in, narrowed by the reach above when you pick one.
-          </p>
-
-          {busy ? (
-            <p className="flex items-center gap-2 text-[12px] text-dim">
-              <LoaderCircle className="size-4 animate-spin" /> {stage || "Putting it up..."}
-            </p>
-          ) : null}
+          <div className="border-t border-line px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-1.5 md:pb-2">
+            <div className="flex items-stretch justify-evenly">
+              {choices.map((choice) => {
+                const Icon = choice.icon;
+                const active =
+                  (choice.key === "note" && writing) ||
+                  (choice.key === "audio" && Boolean(sound));
+                return (
+                  <button
+                    key={choice.key}
+                    type="button"
+                    onClick={choice.run}
+                    disabled={busy}
+                    className={cn(
+                      "flex w-full flex-col items-center gap-1 rounded-[12px] py-2 transition hover:bg-ink-5 disabled:opacity-40",
+                      active && "bg-[var(--accent-soft)]",
+                    )}
+                  >
+                    <Icon className={cn("size-[22px]", active ? "text-accent" : "text-ink")} aria-hidden />
+                    <span className="text-[11.5px] text-dim">{choice.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </Modal>
 
-      <AudienceSheet
-        open={audienceOpen}
-        value={audience}
-        onClose={() => setAudienceOpen(false)}
-        onPick={setAudience}
+      <input
+        ref={input}
+        type="file"
+        accept="image/*,video/*"
+        multiple
+        className="sr-only"
+        onChange={(event) => {
+          addFiles(Array.from(event.target.files ?? []));
+          event.target.value = "";
+        }}
       />
+
       <MentionSheet
-        open={mentionOpen}
-        chosen={people}
-        onClose={() => setMentionOpen(false)}
-        onPick={setPeople}
+        open={mentionFor !== null}
+        chosen={mentioned}
+        onClose={() => setMentionFor(null)}
+        onPick={(people) => {
+          if (mentionFor === "note") setNotePeople(people);
+          else if (mentionFor) patch(mentionFor, { people });
+        }}
       />
+
       <MomentPlaceSheet
-        open={placeOpen}
-        current={place || null}
-        onClose={() => setPlaceOpen(false)}
-        onPick={setPlace}
+        open={placing !== null}
+        current={placing?.place || null}
+        onClose={() => setPlaceFor(null)}
+        onPick={(place) => {
+          if (placeFor) patch(placeFor, { place });
+        }}
       />
+
       {editing ? (
         <MomentEditor
-          files={editing}
+          files={editing.files}
           onDone={(files) => {
+            const key = editing.key;
             setEditing(null);
-            stagePicks(files);
+            seat(files, key);
           }}
         />
       ) : null}
+
+      <CameraCapture
+        open={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onPosted={onPosted}
+        onMediaReady={(file, kind) => {
+          setCameraOpen(false);
+          setPieces((current) => [
+            ...current,
+            {
+              key: nextKey(),
+              kind,
+              file,
+              url: URL.createObjectURL(file),
+              people: [],
+              place: "",
+            },
+          ]);
+        }}
+      />
+
+      <SoundPicker
+        open={soundOpen}
+        selectedId={sound ? String(sound.track.id) : null}
+        onClose={() => setSoundOpen(false)}
+        onPick={(track) => {
+          setSoundOpen(false);
+          openPart(track);
+        }}
+      />
+
+      <PartChooser
+        open={partOpen}
+        track={partTrack}
+        knownDurationMs={(partTrack?.seconds ?? 0) * 1000}
+        initialStartMs={partFrom.startMs}
+        initialEndMs={partFrom.endMs}
+        onApply={applyPart}
+        onClose={() => {
+          setPartOpen(false);
+          setPartTrack(null);
+        }}
+      />
+
+      <Modal
+        open={pollOpen}
+        onClose={() => setPollOpen(false)}
+        title="Ask a poll"
+        description="It goes up as one piece of this moment."
+        size="sm"
+      >
+        <div className="space-y-3 px-4 pb-4">
+          <textarea
+            value={question}
+            onChange={(event) => setQuestion(event.target.value)}
+            rows={2}
+            maxLength={200}
+            placeholder="What do you want to ask?"
+            className="w-full resize-none rounded-[14px] border border-line bg-paper p-3.5 text-[16px] font-semibold leading-6 outline-none transition placeholder:font-normal placeholder:text-dim focus:border-accent focus:shadow-field-focus"
+          />
+          {options.map((option, index) => (
+            <div key={index} className="flex items-center gap-2">
+              <input
+                value={option}
+                onChange={(event) =>
+                  setOptions((current) => current.map((row, at) => (at === index ? event.target.value : row)))
+                }
+                maxLength={80}
+                placeholder={`Option ${index + 1}`}
+                className="h-11 min-w-0 flex-1 rounded-control border border-line bg-card px-3 text-[14px] outline-none transition focus:border-accent focus:shadow-field-focus"
+              />
+              {options.length > 2 ? (
+                <button
+                  type="button"
+                  onClick={() => setOptions((current) => current.filter((_, at) => at !== index))}
+                  aria-label={`Remove option ${index + 1}`} title={`Remove option ${index + 1}`}
+                  className="flex size-9 shrink-0 items-center justify-center rounded-full text-dim transition hover:text-ink"
+                >
+                  <X className="size-4" aria-hidden />
+                </button>
+              ) : null}
+            </div>
+          ))}
+          {options.length < 6 ? (
+            <button
+              type="button"
+              onClick={() => setOptions((current) => [...current, ""])}
+              className="flex h-11 w-full items-center justify-center gap-2 rounded-control border border-dashed border-line text-[13.5px] font-semibold text-dim transition hover:border-accent hover:text-accent"
+            >
+              Add option
+            </button>
+          ) : null}
+          <div className="flex gap-2">
+            {[
+              { key: false, label: "Pick one" },
+              { key: true, label: "Pick many" },
+            ].map((row) => (
+              <button
+                key={String(row.key)}
+                type="button"
+                onClick={() => setMulti(row.key)}
+                aria-pressed={multi === row.key}
+                className={cn(
+                  "h-8 flex-1 rounded-full border px-3.5 text-[12.5px] font-semibold transition",
+                  multi === row.key
+                    ? "border-accent bg-[var(--accent-soft)] text-accent"
+                    : "border-line bg-card text-dim hover:text-ink",
+                )}
+              >
+                {row.label}
+              </button>
+            ))}
+          </div>
+          <Button onClick={addPoll} disabled={!pollReady} className="w-full">
+            Add poll
+          </Button>
+        </div>
+      </Modal>
     </>
   );
 }

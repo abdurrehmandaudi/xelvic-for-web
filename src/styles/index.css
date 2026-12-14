@@ -58,6 +58,31 @@
   color-scheme: light;
 }
 
+[data-room='dark'] {
+  --page: #13131a !important;
+  --page-rgb: 19 19 26 !important;
+  --card: #1b1b22 !important;
+  --card-rgb: 27 27 34 !important;
+  --line: #2b2b34 !important;
+  --line-rgb: 43 43 52 !important;
+  --ink: #f4f4f8 !important;
+  --ink-rgb: 244 244 248 !important;
+  --dim: #9b9baa !important;
+  --dim-rgb: 155 155 170 !important;
+  --surface-2: color-mix(in srgb, #f4f4f8 6%, #1b1b22) !important;
+  --surface-3: color-mix(in srgb, #f4f4f8 3.5%, #1b1b22) !important;
+  --accent-chip: color-mix(in srgb, var(--accent) 12%, #1b1b22) !important;
+  --accent-strong: color-mix(in srgb, var(--accent) 18%, #1b1b22) !important;
+  --pane: #1b1b22 !important;
+  --pane-edge: #2b2b34 !important;
+  --pane-text: #f4f4f8 !important;
+  --good: #69db7c !important;
+  --good-rgb: 105 219 124 !important;
+  --bad: #ff6b6b !important;
+  --bad-rgb: 255 107 107 !important;
+  color-scheme: dark;
+}
+
 @layer base {
   * {
     border-color: var(--line);
@@ -314,6 +339,25 @@
 
 .xelvic-panel-in {
   animation: xelvic-panel-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes xelvic-sound-roll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(-50% - 0.75rem));
+  }
+}
+
+.xelvic-sound-roll {
+  animation: xelvic-sound-roll 10s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xelvic-sound-roll {
+    animation: none;
+  }
 }
 
 @keyframes xelvic-link-in {
@@ -623,4 +667,8 @@
   border-radius: 9999px;
   background: var(--accent);
   border: 2px solid var(--card);
+}
+
+.call-stage {
+  background-color: var(--solid);
 }

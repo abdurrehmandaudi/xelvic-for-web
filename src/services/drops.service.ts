@@ -357,9 +357,13 @@ export const dropsService = {
     return response.data;
   },
 
-  /** Agrees with one respond. Its likes are not on the card, so the caller re-reads. */
-  likeComment: async (base: string, id: ID, on: boolean): Promise<unknown> => {
-    const response = await api.post<unknown>(
+  /** Agrees with one respond, or takes that back. The answer is the row as it now stands. */
+  likeComment: async (
+    base: string,
+    id: ID,
+    on: boolean,
+  ): Promise<{ likes: number; liked: boolean }> => {
+    const response = await api.post<{ likes: number; liked: boolean }>(
       `${commentTable(base)}/${encodeURIComponent(id)}/like/`,
       { on },
     );

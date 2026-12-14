@@ -385,6 +385,15 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       host: "127.0.0.1",
       proxy: {
+        // Upload bodies must stream to the API. The redirect-following proxy
+        // buffers request bodies for replay, which can reset large video uploads.
+        // This endpoint creates an asset and does not need storage redirects.
+        "^/api/v1/chat/assets/?(?:\\?.*)?$": {
+          target: apiTarget,
+          changeOrigin: true,
+          secure: true,
+          followRedirects: false,
+        },
         "/api": {
           target: apiTarget,
           changeOrigin: true,

@@ -1,5 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { releaseExportFile } from "@/features/editor/exportFiles";
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import {
   Baby,
   BarChart3,
@@ -7,25 +17,44 @@ import {
   ChevronDown,
   Clapperboard,
   Globe,
+  Hash,
   ImagePlus,
   ListMusic,
+  Loader2,
+  MapPin,
   Mic,
   Music2,
   Pause,
   Play,
   Plus,
   ShieldAlert,
+  SlidersHorizontal,
+  Smile,
   Store,
   Trash2,
   Upload,
   Users,
-  Video,
+  Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/overlays/Modal";
 import { SoundRecorder } from "@/features/audio/SoundRecorder";
+import { ClipEditor } from "@/features/editor/ClipEditor";
+import { ClipDropZone } from "@/features/videos/ClipDropZone";
+import { readClipFacts } from "@/features/videos/clipFacts";
+import {
+  clipNote,
+  runDropPost,
+  runVibePost,
+  runVideoPost,
+  stableIds,
+  type PostShape,
+} from "@/features/uploads/jobs";
+import { useUploads } from "@/hooks/useUploads";
+import { usePasteFiles } from "@/hooks/usePasteFiles";
 import { readAudioTags } from "@/features/audio/tags";
 import { CoverArt, seedOf, waveShape } from "@/features/audio/parts";
 import { cn } from "@/utils/cn";
@@ -39,9 +68,17 @@ import { collabsService } from "@/services/collabs.service";
 import { circlesService } from "@/services/circles.service";
 import { dropsService } from "@/services/drops.service";
 import { productsService } from "@/services/products.service";
+import { searchService } from "@/services/search.service";
 import { socialService } from "@/services/social.service";
 import type { Asset, Drop, ID, Playlist, UserCard } from "@/types/api";
 import { dropIsVibe } from "./model";
+import { framePicture, shrinkPicture, stillFromClip } from "./coverFrame";
+
+const EmojiPicker = lazy(() =>
+  import("@/features/emoji/EmojiPicker").then((module) => ({
+    default: module.EmojiPicker,
+  })),
+);
 
 /**
  * The shapes a picture drop may reserve, as `kDropShapes` in the app has them.
@@ -112,7 +149,13 @@ function clipSeconds(file: File): Promise<number> {
   });
 }
 
-export type ComposerMode = "drop" | "note" | "vibe" | "sound" | "poll" | "video";
+export type ComposerMode =
+  | "drop"
+  | "note"
+  | "vibe"
+  | "sound"
+  | "poll"
+  | "video";
 
 /** One object URL for one chosen file, revoked when the choice changes. */
 function useObjectUrl(file: File | null): string | null {
@@ -124,7 +167,9 @@ function useObjectUrl(file: File | null): string | null {
     }
     const made = URL.createObjectURL(file);
     setUrl(made);
-    return () => URL.revokeObjectURL(made);
+    return () => {
+      window.setTimeout(() => URL.revokeObjectURL(made), 1000);
+    };
   }, [file]);
   return url;
 }
@@ -135,9 +180,114 @@ function useObjectUrls(files: File[]): string[] {
   useEffect(() => {
     const made = files.map((file) => URL.createObjectURL(file));
     setUrls(made);
-    return () => made.forEach((url) => URL.revokeObjectURL(url));
+    return () => {
+      window.setTimeout(
+        () => made.forEach((url) => URL.revokeObjectURL(url)),
+        1000,
+      );
+    };
   }, [files]);
   return urls;
+}
+
+function PlaceSheet({
+  open,
+  current,
+  onClose,
+  onPick,
+}: {
+  open: boolean;
+  current: string;
+  onClose: () => void;
+  onPick: (name: string | null) => void;
+}) {
+  const [query, setQuery] = useState(current);
+  const [settled, setSettled] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    setQuery(current);
+    setSettled("");
+  }, [open, current]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(query.trim()), 340);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  const found = useQuery({
+    queryKey: ["places", settled],
+    queryFn: () => searchService.places(settled),
+    enabled: open && settled.length > 1,
+    staleTime: 120_000,
+  });
+  const rows = settled.length > 1 ? (found.data ?? []) : [];
+  const typed = query.trim();
+
+  return (
+    <Modal open={open} onClose={onClose} title="Place" size="sm">
+      <div className="px-3 pb-3">
+        <label className="block">
+          <span className="sr-only">Search for a place</span>
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            maxLength={80}
+            placeholder="Search for a place"
+            className="w-full rounded-control border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-10 py-2 text-[13px]"
+          />
+        </label>
+        <div className="mt-2 space-y-0.5">
+          {typed ? (
+            <button
+              type="button"
+              onClick={() => onPick(typed)}
+              className="flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2.5 text-left transition-colors duration-150 hover:bg-ink-5"
+            >
+              <MapPin className="size-4 flex-none text-accent" aria-hidden />
+              <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold text-ink">
+                {typed}
+              </span>
+            </button>
+          ) : null}
+          {found.isFetching && settled.length > 1 ? (
+            <p className="px-2.5 py-2 text-[12px] text-dim">Looking...</p>
+          ) : null}
+          {rows
+            .filter((name) => name !== typed)
+            .map((name) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => onPick(name)}
+                className="flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2.5 text-left transition-colors duration-150 hover:bg-ink-5"
+              >
+                <MapPin className="size-4 flex-none text-dim" aria-hidden />
+                <span className="min-w-0 flex-1 truncate text-[13.5px] text-ink">
+                  {name}
+                </span>
+              </button>
+            ))}
+          {!typed && !rows.length ? (
+            <p className="px-2.5 py-2 text-[12px] leading-[1.45] text-dim">
+              Name the place, or search for it. What you choose is what the post
+              wears.
+            </p>
+          ) : null}
+        </div>
+        {current ? (
+          <button
+            type="button"
+            onClick={() => onPick(null)}
+            className="mt-1 flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2.5 text-left text-[13px] font-semibold text-[var(--bad)] transition-colors duration-150 hover:bg-ink-5"
+          >
+            <X className="size-4" aria-hidden />
+            Take the place off
+          </button>
+        ) : null}
+      </div>
+    </Modal>
+  );
 }
 
 /**
@@ -192,7 +342,7 @@ function PeoplePicker({
   );
 
   return (
-    <div className="rounded-[12px] border border-line bg-card p-3">
+    <div className="rounded-lg border border-line bg-card px-2 py-1">
       <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-ink">
           <Users className="size-3.5 text-accent" aria-hidden /> {label}
@@ -207,7 +357,8 @@ function PeoplePicker({
               type="button"
               onClick={() => onRemove(person)}
               className="flex items-center gap-1.5 rounded-full border border-line bg-surface-2 px-2 py-1 text-[11px] font-semibold"
-              aria-label={`Remove ${person.name || person.username}`} title={`Remove ${person.name || person.username}`}
+              aria-label={`Remove ${person.name || person.username}`}
+              title={`Remove ${person.name || person.username}`}
             >
               <Avatar user={person} size={18} />
               {person.name || person.username}
@@ -221,7 +372,7 @@ function PeoplePicker({
         onChange={(event) => setQuery(event.target.value)}
         placeholder={hint}
         maxLength={40}
-        className="mt-2 h-10 w-full rounded-[10px] border border-line bg-card px-3.5 text-[13px] text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
+        className="mt-2 h-10 w-full rounded-lg border border-line bg-card px-3.5 text-[13px] text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
       />
       {settled.length >= 1 ? (
         <div className="mt-1 max-h-[180px] overflow-y-auto rounded-lg border border-line scroll-thin">
@@ -355,7 +506,8 @@ function SoundPlayer({
           if (node.paused) void node.play().catch(() => undefined);
           else node.pause();
         }}
-        aria-label={playing ? "Pause" : "Play"} title={playing ? "Pause" : "Play"}
+        aria-label={playing ? "Pause" : "Play"}
+        title={playing ? "Pause" : "Play"}
         className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition-transform duration-150 hover:scale-[1.04] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       >
         {playing ? (
@@ -378,7 +530,8 @@ function SoundPlayer({
             setTime(node.currentTime);
           }}
           disabled={!total}
-          aria-label="Seek" title="Seek"
+          aria-label="Seek"
+          title="Seek"
           className="range-theme h-1 w-full rounded-full disabled:cursor-not-allowed"
           style={{
             background: `linear-gradient(to right, var(--accent) ${Math.round(ratio * 100)}%, color-mix(in srgb, var(--ink) 14%, transparent) ${Math.round(ratio * 100)}%)`,
@@ -546,7 +699,8 @@ function SoundPreview({
               <button
                 type="button"
                 onClick={onRemoveCover}
-                aria-label="Remove cover" title="Remove cover"
+                aria-label="Remove cover"
+                title="Remove cover"
                 className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink"
               >
                 <X className="size-3.5" />
@@ -579,6 +733,8 @@ export function DropComposer({
 }) {
   const { toast } = useToast();
   const { user } = useAuth();
+  const queue = useUploads();
+  const navigate = useNavigate();
   const answering = Boolean(circle);
   const vibe = mode === "vibe";
   const poll = mode === "poll";
@@ -586,11 +742,14 @@ export function DropComposer({
   const note = mode === "note" || (answering && answer === "text");
   const wantsClip = answering && answer === "clip";
   const video = mode === "video";
-  const clipOnly = vibe || video;
+  const plainDrop =
+    !vibe && !video && !sound && !poll && !note && !wantsClip && !answering;
   const [body, setBody] = useState("");
   const [clipSpan, setClipSpan] = useState(0);
   const [forKids, setForKids] = useState(false);
-  const [showcase, setShowcase] = useState<{ id: string; name: string } | null>(null);
+  const [showcase, setShowcase] = useState<{ id: string; name: string } | null>(
+    null,
+  );
   const [showcaseOpen, setShowcaseOpen] = useState(false);
   // A drop's pictures, in the order they were chosen — the first is the card's
   // own face and the rest page behind it. A sound's cover and a picture's
@@ -631,10 +790,31 @@ export function DropComposer({
   const [pickedPlaylists, setPickedPlaylists] = useState<Playlist[]>([]);
   const [playlistName, setPlaylistName] = useState("");
   const [makingPlaylist, setMakingPlaylist] = useState(false);
+  const [coverFrame, setCoverFrame] = useState<"video" | "full">("video");
+  const [clipRatio, setClipRatio] = useState(16 / 9);
+  const [placeOpen, setPlaceOpen] = useState(false);
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [previewClip, setPreviewClip] = useState<File | null>(null);
+  const [editedAt, setEditedAt] = useState(0);
+  const [summary, setSummary] = useState<string[]>([]);
+  const [clipPlaying, setClipPlaying] = useState(false);
+  const [clipTime, setClipTime] = useState(0);
+  const [clipMuted, setClipMuted] = useState(true);
+  const [reading, setReading] = useState(false);
+  const [clipOver, setClipOver] = useState(false);
+  const [coverOver, setCoverOver] = useState(false);
+  const [, setClipFrame] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
   const autoTitle = useRef("");
   const autoWords = useRef("");
   const autoCover = useRef<File | null>(null);
   const coverRef = useRef<File | null>(null);
+  const coverSource = useRef<File | null>(null);
+  const bodyField = useRef<HTMLTextAreaElement | null>(null);
+  const clipStage = useRef<HTMLVideoElement | null>(null);
   const tagRead = useRef(0);
 
   useEffect(() => {
@@ -652,8 +832,10 @@ export function DropComposer({
     [shelves.data],
   );
 
+  const editFiles = useMemo(() => (clip ? [clip] : []), [clip]);
   const pictureUrls = useObjectUrls(pictures);
   const clipUrl = useObjectUrl(clip);
+  const previewClipUrl = useObjectUrl(previewClip);
   const coverUrl = useObjectUrl(cover);
   const trackUrl = useObjectUrl(track);
   const audioUrl = useObjectUrl(audio);
@@ -700,10 +882,24 @@ export function DropComposer({
     setPickedPlaylists([]);
     setPlaylistName("");
     setProgress(null);
+    setCoverFrame("video");
+    setClipRatio(16 / 9);
+    setPlaceOpen(false);
+    setEmojiOpen(false);
+    setEditing(false);
+    setPreviewClip(null);
+    setClipPlaying(false);
+    setReading(false);
+    setClipFrame(null);
+    setClipOver(false);
+    setCoverOver(false);
+    setEditedAt(0);
+    setSummary([]);
     autoTitle.current = "";
     autoWords.current = "";
     autoCover.current = null;
     coverRef.current = null;
+    coverSource.current = null;
     tagRead.current += 1;
     setStage(null);
     setError(null);
@@ -729,8 +925,11 @@ export function DropComposer({
   }
 
   async function pickClip(file: File | null) {
+    if (busy) return;
     if (!file) {
+      if (clip) await releaseExportFile(clip).catch(() => undefined);
       setClip(null);
+      setPreviewClip(null);
       return;
     }
     if (!file.type.startsWith("video/")) {
@@ -751,7 +950,84 @@ export function DropComposer({
       return;
     }
     setError(null);
+    if (clip && clip !== file) await releaseExportFile(clip).catch(() => undefined);
     setClip(file);
+    setPreviewClip(null);
+    if (video) void readFromClip(file);
+  }
+
+  function landFiles(files: File[]) {
+    if (busy || reading) return;
+    const clipFile = files.find((file) => file.type.startsWith("video/"));
+    const coverFile = files.find((file) => file.type.startsWith("image/"));
+    if (clipFile) void pickClip(clipFile);
+    if (coverFile) void pickCover(coverFile);
+    if (!clipFile && !coverFile) {
+      setError("Drop a video for the clip or a picture for the cover.");
+    }
+  }
+
+  usePasteFiles({ enabled: open && (video || vibe), onFiles: landFiles });
+
+  async function readFromClip(file: File) {
+    setReading(true);
+    try {
+      const facts = await readClipFacts(file);
+      const ratio =
+        facts.width && facts.height ? facts.width / facts.height : clipRatio;
+      if (facts.seconds) setClipSpan(facts.seconds);
+      if (facts.width && facts.height) {
+        setClipFrame({ width: facts.width, height: facts.height });
+        setClipRatio(ratio);
+      }
+      if (facts.title) {
+        setTitle((current) => (current.trim() ? current : facts.title));
+      }
+      if (facts.description) {
+        setBody((current) => (current.trim() ? current : facts.description));
+      }
+      if (coverRef.current) return;
+      const still = await stillFromClip(
+        file,
+        Math.min(1.5, Math.max(0.2, facts.seconds * 0.1)),
+        ratio,
+      );
+      if (!still) return;
+      coverSource.current = still;
+      setCover((current) => current ?? still);
+    } finally {
+      setReading(false);
+    }
+  }
+
+  async function pickCover(file: File | null) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setError("A cover is a picture. Choose an image file.");
+      return;
+    }
+    if (file.size > 16 * 1024 * 1024) {
+      setError("That picture is larger than 16 MB.");
+      return;
+    }
+    setError(null);
+    coverSource.current = file;
+    if (coverFrame === "full") {
+      setCover(await shrinkPicture(file));
+      return;
+    }
+    setCover(await framePicture(file, clipRatio));
+  }
+
+  async function shapeCover(frame: "video" | "full") {
+    setCoverFrame(frame);
+    const source = coverSource.current;
+    if (!source) return;
+    setCover(
+      frame === "full"
+        ? await shrinkPicture(source)
+        : await framePicture(source, clipRatio),
+    );
   }
 
   function pickAudio(file: File | null, adoptTitle = true) {
@@ -873,6 +1149,17 @@ export function DropComposer({
     return response.drop!;
   }
 
+  function postShape(words: string): PostShape {
+    return {
+      words,
+      mentions: tagged,
+      sensitive,
+      forKids: forKids && !user?.is_private,
+      showcase: showcase?.id ?? null,
+      crew,
+    };
+  }
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busy) return;
@@ -940,61 +1227,43 @@ export function DropComposer({
     setError(null);
     setStage("Getting ready…");
     try {
-      if (vibe) {
-        if (!clip) return;
-        const asset = await uploadAsset(clip, {
-          kind: "video",
-          onProgress: setProgress,
+      if (vibe && clip) {
+        const idFor = stableIds();
+        queue.start({
+          kind: "vibe",
+          title: "",
+          words: text,
+          thumb: null,
+          run: (report, signal) =>
+            runVibePost(
+              { clip, music, shape: postShape(text), idFor },
+              report,
+              signal,
+            ),
         });
-        const payload: Record<string, unknown> = {
-          asset: asset.id,
-          caption: text,
-        };
-        if (music.trim()) payload.music = music.trim();
-        if (tagged.length) payload.mentions = tagged.map((person) => person.id);
-        if (sensitive) payload.sensitive = true;
-        if (forKids && !user?.is_private) payload.for_kids = true;
-        if (showcase) payload.showcase = showcase.id;
-        const response = await dropsService.create("drops/vibes", payload);
-        await invite(response.vibe!);
-        toast({ title: "Vibe posted", tone: "success" });
         reset();
-        onCreated?.(response.vibe!);
         onClose();
         return;
       }
 
-      if (video) {
-        if (!clip) return;
-        setStage("Uploading the clip...");
-        const asset = await uploadAsset(clip, {
+      if (video && clip) {
+        const idFor = stableIds();
+        queue.start({
           kind: "video",
-          onProgress: setProgress,
-        });
-        const payload: Record<string, unknown> = {
-          asset: asset.id,
           title: title.trim(),
-          door: "videos",
-        };
-        if (text) payload.body = text;
-        if (cover) {
-          setStage("Uploading the cover...");
-          payload.cover = (
-            await uploadAsset(cover, { kind: "image", onProgress: setProgress })
-          ).id;
-        }
-        if (place.trim()) payload.place = place.trim();
-        if (tagged.length) payload.mentions = tagged.map((person) => person.id);
-        if (sensitive) payload.sensitive = true;
-        if (forKids && !user?.is_private) payload.for_kids = true;
-        if (showcase) payload.showcase = showcase.id;
-        setStage("Posting...");
-        const made = await put(payload);
-        await invite(made);
-        toast({ title: "Video posted", tone: "success" });
+          words: text,
+          note: clipNote(clip),
+          thumb: cover,
+          run: (report, signal) =>
+            runVideoPost(
+              { clip, title, cover, place, shape: postShape(text), idFor },
+              report,
+              signal,
+            ),
+        });
         reset();
-        onCreated?.(made);
         onClose();
+        navigate("/app/videos");
         return;
       }
 
@@ -1006,6 +1275,26 @@ export function DropComposer({
         const asset = await uploadAsset(clip, {
           kind: "video",
           onProgress: setProgress,
+          onShrink: (percent) => {
+            setStage(
+              percent === null
+                ? "Uploading the clip..."
+                : `Making the clip smaller... ${percent}% — keep this tab open`,
+            );
+            setProgress(percent);
+          },
+          onChecking: () => {
+            setStage("The server is checking the clip...");
+            setProgress(99);
+          },
+          onRewrite: (percent) => {
+            setStage(
+              percent === null
+                ? "Posting it again..."
+                : `The server refused that file — writing the clip again... ${percent}% — keep this tab open`,
+            );
+            setProgress(percent);
+          },
         });
         const payload: Record<string, unknown> = {
           body: text,
@@ -1047,6 +1336,7 @@ export function DropComposer({
         if (coverId) payload.cover = coverId;
         if (tagged.length) payload.mentions = tagged.map((person) => person.id);
         if (sensitive) payload.sensitive = true;
+        if (forKids && !user?.is_private) payload.for_kids = true;
         const made = await put(payload);
         await invite(made);
         if (pickedPlaylists.length) {
@@ -1075,6 +1365,34 @@ export function DropComposer({
         });
         reset();
         onCreated?.(made);
+        onClose();
+        return;
+      }
+
+      if (plainDrop && !poll && !pollOn) {
+        const idFor = stableIds();
+        queue.start({
+          kind: "drop",
+          title: "",
+          words: text,
+          thumb: pictures[0] ?? null,
+          run: (report, signal) =>
+            runDropPost(
+              {
+                pictures,
+                track,
+                trackTitle,
+                aspect: shape,
+                place,
+                tag,
+                shape: postShape(text),
+                idFor,
+              },
+              report,
+              signal,
+            ),
+        });
+        reset();
         onClose();
         return;
       }
@@ -1195,7 +1513,7 @@ export function DropComposer({
     : vibe
       ? "A short clip for the shelf."
       : video
-        ? "A clip for the Videos tab."
+        ? "A clip, named and framed, for the Videos tab."
         : poll
           ? "Ask the room."
           : sound
@@ -1212,6 +1530,21 @@ export function DropComposer({
         : poll || note
           ? body.trim().length > 0
           : Boolean(body.trim() || pictures.length);
+
+  function insertAtCaret(char: string) {
+    const field = bodyField.current;
+    const at = field?.selectionStart ?? body.length;
+    const to = field?.selectionEnd ?? at;
+    const next = `${body.slice(0, at)}${char}${body.slice(to)}`;
+    setBody(next);
+    window.requestAnimationFrame(() => {
+      const live = bodyField.current;
+      if (!live) return;
+      live.focus();
+      const landing = at + char.length;
+      live.setSelectionRange(landing, landing);
+    });
+  }
 
   const captionField = (
     <label className="block">
@@ -1242,12 +1575,621 @@ export function DropComposer({
     </label>
   );
 
+  const videoTitle = (
+    <label className="block">
+      <span className="flex items-baseline justify-between gap-2">
+        <span className="text-[12px] font-semibold text-dim">Title</span>
+        <span className="text-[11px] tabular-nums text-dim">
+          {title.length}/140
+        </span>
+      </span>
+      <input
+        value={title}
+        onChange={(event) => setTitle(event.target.value)}
+        maxLength={140}
+        placeholder="Name this video"
+        className="w-full rounded-lg border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-10 py-1 text-[13px]"
+      />
+    </label>
+  );
+
+  const videoCover = (
+    <div>
+      <span className="mb-0.5 flex items-baseline justify-between gap-2">
+        <span className="text-[12px] font-semibold text-dim">Cover</span>
+        {cover ? (
+          <button
+            type="button"
+            onClick={() => {
+              coverSource.current = null;
+              setCover(null);
+            }}
+            className="relative -top-[1px] text-[11.5px] font-semibold text-[var(--bad)]"
+          >
+            Remove
+          </button>
+        ) : null}
+      </span>
+      <div className="flex items-center gap-3 rounded-lg border border-line bg-card p-2">
+        <label
+          onDragOver={(event) => {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "copy";
+            setCoverOver(true);
+          }}
+          onDragLeave={() => setCoverOver(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setCoverOver(false);
+            const picture = Array.from(event.dataTransfer.files).find((file) =>
+              file.type.startsWith("image/"),
+            );
+            if (picture) void pickCover(picture);
+            else setError("A cover is a picture. Drop an image file.");
+          }}
+          className={cn(
+            "relative flex size-[56px] flex-none cursor-pointer items-center justify-center overflow-hidden rounded-[8px] bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-dim transition-[color,box-shadow] duration-150 hover:text-ink",
+            coverOver && "ring-2 ring-accent ring-offset-2 ring-offset-card",
+          )}
+        >
+          {coverUrl ? (
+            <img src={coverUrl} alt="" className="size-full object-cover" />
+          ) : (
+            <ImagePlus className="size-5" aria-hidden />
+          )}
+          <input
+            type="file"
+            accept="image/*"
+            className="sr-only"
+            onChange={(event) => {
+              void pickCover(event.target.files?.[0] ?? null);
+              event.target.value = "";
+            }}
+          />
+        </label>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11.5px] leading-[1.4] text-dim">
+            {cover
+              ? "The still the list draws for this clip."
+              : "The still the list and the player draw for it."}
+          </p>
+          {cover ? (
+            <div className="mt-1.5 flex gap-1.5">
+              {[
+                { key: "video" as const, label: "Video frame" },
+                { key: "full" as const, label: "Full picture" },
+              ].map((choice) => (
+                <button
+                  key={choice.key}
+                  type="button"
+                  onClick={() => void shapeCover(choice.key)}
+                  aria-pressed={coverFrame === choice.key}
+                  className={cn(
+                    "rounded-full border px-2 py-1 text-[11px] font-semibold transition-colors duration-150",
+                    coverFrame === choice.key
+                      ? "border-accent bg-accent text-on-accent"
+                      : "border-line bg-card text-dim hover:text-ink",
+                  )}
+                >
+                  {choice.label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  );
+
+  const videoCaption = (
+    <div className="relative rounded-[10px] border border-line bg-card px-2.5">
+      <label className="sr-only" htmlFor="drop-caption">
+        Caption
+      </label>
+      <textarea
+        id="drop-caption"
+        ref={bodyField}
+        value={body}
+        onChange={(event) => setBody(event.target.value)}
+        rows={3}
+        maxLength={4000}
+        placeholder="Add a caption..."
+        className="block w-full resize-y border-0 bg-transparent px-0 py-1.5 text-[14px] leading-6 text-ink placeholder:text-dim-80 focus:outline-none"
+      />
+      <div className="flex items-center gap-0.5 border-t border-line">
+        <button
+          type="button"
+          onClick={() => setEmojiOpen((value) => !value)}
+          aria-label="Emoji"
+          title="Emoji"
+          aria-expanded={emojiOpen}
+          className="inline-flex size-8 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink"
+        >
+          <Smile className="size-[17px]" aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={() => insertAtCaret("#")}
+          aria-label="Hashtag"
+          title="Hashtag"
+          className="inline-flex size-8 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink"
+        >
+          <Hash className="size-[17px]" aria-hidden />
+        </button>
+        <span className="ms-auto text-[11px] tabular-nums text-dim">
+          {body.length}/4000
+        </span>
+      </div>
+      {emojiOpen ? (
+        <Suspense fallback={null}>
+          <EmojiPicker
+            className="absolute bottom-[46px] start-2 z-30"
+            onPick={(char) => insertAtCaret(char)}
+            onClose={() => setEmojiOpen(false)}
+          />
+        </Suspense>
+      ) : null}
+    </div>
+  );
+
+  const videoPlace = (
+    <div>
+      <button
+        type="button"
+        onClick={() => setPlaceOpen(true)}
+        className="flex w-full items-center gap-3 rounded-lg border border-line bg-card px-1.5 py-1 text-left transition-colors duration-150 hover:bg-ink-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+      >
+        <span className="flex size-9 flex-none items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] text-accent">
+          <MapPin className="size-[18px]" aria-hidden />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13.5px] font-semibold text-ink">
+            Place
+          </span>
+          <span className="mt-px block truncate text-[11.5px] text-dim">
+            {place.trim() || "Add a location to your video"}
+          </span>
+        </span>
+        <span className="flex-none text-[12px] font-semibold text-dim">
+          {place.trim() ? "Change" : "Add place"}
+        </span>
+      </button>
+      {place.trim() ? (
+        <div className="mt-1 flex flex-wrap gap-1.5">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card py-1 pe-1.5 ps-2.5">
+            <MapPin className="size-3.5 text-accent" aria-hidden />
+            <span className="max-w-[220px] truncate text-[12px] text-ink">
+              {place.trim()}
+            </span>
+            <button
+              type="button"
+              onClick={() => setPlace("")}
+              aria-label="Take the place off"
+              title="Take the place off"
+              className="inline-flex size-5 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink"
+            >
+              <X className="size-3.5" aria-hidden />
+            </button>
+          </span>
+        </div>
+      ) : null}
+    </div>
+  );
+
+  const vibeSound = (
+    <label className="block">
+      <span className="mb-2 block text-[12px] font-semibold text-dim">
+        Sound <span className="font-normal">optional</span>
+      </span>
+      <input
+        value={music}
+        onChange={(event) => setMusic(event.target.value)}
+        maxLength={80}
+        placeholder="Track — artist"
+        className="w-full rounded-control border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-10 py-2 text-[13px]"
+      />
+    </label>
+  );
+
+  const stageBlock = (
+    <>
+      <div
+        onDragOver={(event) => {
+          if (busy) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "copy";
+          setClipOver(true);
+        }}
+        onDragLeave={() => setClipOver(false)}
+        onDrop={(event) => {
+          event.preventDefault();
+          setClipOver(false);
+          landFiles(Array.from(event.dataTransfer.files));
+        }}
+        className={cn(
+          "group relative mx-auto w-fit max-w-full overflow-hidden rounded-[14px] bg-black transition-shadow duration-150",
+          clipOver && "ring-2 ring-accent ring-offset-2 ring-offset-card",
+        )}
+      >
+        <video
+          ref={clipStage}
+          src={clipUrl ?? undefined}
+          playsInline
+          muted={clipMuted}
+          onClick={() => {
+            const stage = clipStage.current;
+            if (!stage) return;
+            if (stage.paused) void stage.play();
+            else stage.pause();
+          }}
+          onPlay={() => setClipPlaying(true)}
+          onPause={() => setClipPlaying(false)}
+          onEnded={() => setClipPlaying(false)}
+          onTimeUpdate={(event) =>
+            setClipTime(event.currentTarget.currentTime)
+          }
+          onLoadedMetadata={(event) => {
+            setClipSpan(
+              Number.isFinite(event.currentTarget.duration)
+                ? event.currentTarget.duration
+                : 0,
+            );
+            setClipTime(event.currentTarget.currentTime);
+            const { videoWidth, videoHeight } = event.currentTarget;
+            if (videoWidth && videoHeight) {
+              setClipFrame({ width: videoWidth, height: videoHeight });
+              setClipRatio(videoWidth / videoHeight);
+            }
+          }}
+          className="block max-h-[40vh] w-auto max-w-full cursor-pointer object-contain"
+        />
+        {clipPlaying ? null : (
+          <button
+            type="button"
+            onClick={() => void clipStage.current?.play()}
+            aria-label="Play the clip"
+            title="Play the clip"
+            className="absolute left-1/2 top-1/2 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[rgb(8_8_12_/_0.55)] text-white backdrop-blur-sm transition-transform duration-150 hover:scale-[1.04]"
+          >
+            <Play className="size-6 ps-0.5" aria-hidden />
+          </button>
+        )}
+        <div
+          className={cn(
+            "absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-[rgb(8_8_12_/_0.82)] via-[rgb(8_8_12_/_0.4)] to-transparent px-3 pb-2.5 pt-10 transition-[opacity,transform] duration-200",
+            clipPlaying
+              ? "pointer-events-none translate-y-1 opacity-0 group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100"
+              : "translate-y-0 opacity-100",
+          )}
+        >
+          <input
+            type="range"
+            min={0}
+            max={Math.max(clipSpan, 0.1)}
+            step={0.05}
+            value={Math.min(clipTime, clipSpan)}
+            onChange={(event) => {
+              const stage = clipStage.current;
+              if (!stage) return;
+              stage.currentTime = Number(event.target.value);
+              setClipTime(stage.currentTime);
+            }}
+            disabled={!clipSpan}
+            aria-label="Seek"
+            title="Seek"
+            className="range-theme h-1 w-full rounded-full disabled:cursor-not-allowed"
+            style={{
+              background: `linear-gradient(to right, var(--accent) ${
+                clipSpan ? Math.round((clipTime / clipSpan) * 100) : 0
+              }%, rgb(255 255 255 / 0.28) ${
+                clipSpan ? Math.round((clipTime / clipSpan) * 100) : 0
+              }%)`,
+            }}
+          />
+          <div className="mt-2 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                const stage = clipStage.current;
+                if (!stage) return;
+                if (stage.paused) void stage.play();
+                else stage.pause();
+              }}
+              aria-label={clipPlaying ? "Pause" : "Play"}
+              title={clipPlaying ? "Pause" : "Play"}
+              className="flex size-8 items-center justify-center rounded-full bg-[rgb(255_255_255_/_0.16)] text-white backdrop-blur-sm transition-transform duration-150 hover:scale-[1.06] active:scale-95"
+            >
+              {clipPlaying ? (
+                <Pause className="size-4 fill-current" aria-hidden />
+              ) : (
+                <Play className="size-4 fill-current ps-0.5" aria-hidden />
+              )}
+            </button>
+            <span className="text-[11.5px] font-semibold tabular-nums text-white">
+              {duration(clipTime)}
+              <span className="text-white/55"> / {duration(clipSpan)}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !clipMuted;
+                setClipMuted(next);
+                if (clipStage.current) clipStage.current.muted = next;
+              }}
+              aria-label={clipMuted ? "Unmute" : "Mute"}
+              title={clipMuted ? "Unmute" : "Mute"}
+              className="ms-auto flex size-8 items-center justify-center rounded-full bg-[rgb(255_255_255_/_0.16)] text-white backdrop-blur-sm transition-transform duration-150 hover:scale-[1.06] active:scale-95"
+            >
+              {clipMuted ? (
+                <VolumeX className="size-4" aria-hidden />
+              ) : (
+                <Volume2 className="size-4" aria-hidden />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-[rgb(255_255_255_/_0.92)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--solid)] transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98]"
+            >
+              <SlidersHorizontal className="size-[15px]" aria-hidden />
+              <span className="relative -top-[1px]">Edit</span>
+            </button>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setClipSpan(0);
+            setClipTime(0);
+            setClipFrame(null);
+            autoCover.current = null;
+            void pickClip(null);
+          }}
+          className="absolute end-3 top-3 flex size-8 items-center justify-center rounded-full bg-[rgb(8_8_12_/_0.55)] text-white backdrop-blur-sm transition-transform duration-150 hover:scale-[1.06]"
+          aria-label="Remove clip"
+          title="Remove clip"
+        >
+          <X className="size-4" aria-hidden />
+        </button>
+        {reading ? (
+          <span className="absolute inset-x-0 top-0 flex items-center justify-center gap-2 bg-[rgb(8_8_12_/_0.6)] py-1.5 text-[11.5px] font-semibold text-white">
+            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            Reading the clip...
+          </span>
+        ) : null}
+        {clipOver ? (
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[rgb(8_8_12_/_0.45)] text-[12.5px] font-semibold text-white">
+            Drop the clip or its cover
+          </span>
+        ) : null}
+      </div>
+    </>
+  );
+
+  const tailRows = (
+    <>
+      <div className="space-y-2 border-t border-line pt-3">
+        {!answering && user?.is_company ? (
+          <div
+            className={cn(
+              "flex items-center gap-3 rounded-lg border p-2 transition-[border-color,background-color] duration-200",
+              showcase
+                ? "border-accent-30 bg-[color-mix(in_srgb,var(--accent)_5%,transparent)]"
+                : "border-line bg-card hover:border-[color-mix(in_srgb,var(--ink)_16%,transparent)]",
+            )}
+          >
+            <span className="flex size-9 flex-none items-center justify-center rounded-[10px] bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] text-accent">
+              <Store className="size-4" aria-hidden />
+            </span>
+            <button
+              type="button"
+              onClick={() => setShowcaseOpen(true)}
+              className="min-w-0 flex-1 text-left"
+            >
+              <span className="block text-[12px] font-bold text-ink">
+                Showcase
+              </span>
+              <span className="mt-0.5 block truncate text-[10.5px] text-dim">
+                {showcase
+                  ? `${showcase.name} is on this post`
+                  : "Put one of your products on this post"}
+              </span>
+            </button>
+            {showcase ? (
+              <button
+                type="button"
+                onClick={() => setShowcase(null)}
+                aria-label="Take the product off"
+                title="Take the product off"
+                className="inline-flex size-8 flex-none items-center justify-center rounded-full text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
+              >
+                <X className="size-4" aria-hidden />
+              </button>
+            ) : (
+              <ChevronDown
+                className="size-4 flex-none -rotate-90 text-dim"
+                aria-hidden
+              />
+            )}
+          </div>
+        ) : null}
+
+        <PeoplePicker
+          label="Tag people"
+          line="on the post"
+          hint="Search a name or @handle"
+          chosen={tagged}
+          onAdd={(person) => setTagged((current) => [...current, person])}
+          onRemove={(person) =>
+            setTagged((current) =>
+              current.filter((row) => String(row.id) !== String(person.id)),
+            )
+          }
+          fetcher={(query) => socialService.mentionable(query)}
+        />
+
+        {!poll && !video ? (
+          <PeoplePicker
+            label="Collaborate"
+            line="asked onto it"
+            hint="Search who to ask"
+            chosen={crew}
+            onAdd={(person) => setCrew((current) => [...current, person])}
+            onRemove={(person) =>
+              setCrew((current) =>
+                current.filter((row) => String(row.id) !== String(person.id)),
+              )
+            }
+            fetcher={(query) =>
+              collabsService.people(query).then((answer) => answer.people ?? [])
+            }
+          />
+        ) : null}
+      </div>
+
+      <div className="space-y-2 border-t border-line pt-3">
+        <button
+          type="button"
+          onClick={() =>
+            setSensitive((value) => {
+              if (!value) setForKids(false);
+              return !value;
+            })
+          }
+          aria-pressed={sensitive}
+          className={cn(
+            "flex w-full items-center gap-3 rounded-lg border p-2 text-left transition-[border-color,background-color] duration-200",
+            sensitive
+              ? "border-[var(--bad)] bg-[color-mix(in_srgb,var(--bad)_7%,transparent)]"
+              : "border-line bg-card hover:border-[color-mix(in_srgb,var(--ink)_16%,transparent)]",
+          )}
+        >
+          <span
+            className={cn(
+              "flex size-9 flex-none items-center justify-center rounded-lg border transition-colors duration-200",
+              sensitive
+                ? "border-transparent bg-[var(--bad)] text-white"
+                : "border-line bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] text-dim",
+            )}
+          >
+            <ShieldAlert className="size-4" aria-hidden />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[12px] font-bold text-ink">
+              Mark as sensitive
+            </span>
+            <span className="mt-0.5 block text-[10.5px] leading-[1.45] text-dim">
+              Adult, violent or graphic. Readers are asked before it is drawn.
+            </span>
+          </span>
+          <span
+            aria-hidden
+            className={cn(
+              "relative h-5 w-9 flex-none rounded-full transition-colors duration-200",
+              sensitive
+                ? "bg-[var(--bad)]"
+                : "bg-[color-mix(in_srgb,var(--ink)_16%,transparent)]",
+            )}
+          >
+            <span
+              className={cn(
+                "absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-[left] duration-200",
+                sensitive ? "left-[18px]" : "left-0.5",
+              )}
+            />
+          </span>
+        </button>
+
+        {!answering ? (
+          user?.is_private ? (
+            <p className="rounded-[14px] border border-line bg-card px-3.5 py-3 text-[11.5px] leading-[1.5] text-dim">
+              Kids is public, so a private account&apos;s posts are not shown
+              there. Go public again to put this in Kids.
+            </p>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                if (!sensitive) setForKids((value) => !value);
+              }}
+              aria-pressed={forKids}
+              disabled={sensitive}
+              className={cn(
+                "flex w-full items-center gap-3 rounded-lg border p-2 text-left transition-[border-color,background-color,opacity] duration-200",
+                forKids
+                  ? "border-accent bg-[color-mix(in_srgb,var(--accent)_7%,transparent)]"
+                  : "border-line bg-card hover:border-[color-mix(in_srgb,var(--ink)_16%,transparent)]",
+                sensitive && "cursor-not-allowed opacity-55",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex size-9 flex-none items-center justify-center rounded-lg border transition-colors duration-200",
+                  forKids
+                    ? "border-transparent bg-accent text-on-accent"
+                    : "border-line bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] text-dim",
+                )}
+              >
+                <Baby className="size-4" aria-hidden />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[12px] font-bold text-ink">
+                  For kids
+                </span>
+                <span className="mt-0.5 block text-[10.5px] leading-[1.45] text-dim">
+                  {sensitive
+                    ? "Sensitive content cannot go in Kids"
+                    : forKids
+                      ? "In Kids: it appears there if it is rated all-ages"
+                      : "Shows in Kids, where only all-ages posts appear"}
+                </span>
+              </span>
+              <span
+                aria-hidden
+                className={cn(
+                  "relative h-5 w-9 flex-none rounded-full transition-colors duration-200",
+                  forKids
+                    ? "bg-accent"
+                    : "bg-[color-mix(in_srgb,var(--ink)_16%,transparent)]",
+                )}
+              >
+                <span
+                  className={cn(
+                    "absolute top-0.5 size-4 rounded-full bg-white shadow-sm transition-[left] duration-200",
+                    forKids ? "left-[18px]" : "left-0.5",
+                  )}
+                />
+              </span>
+            </button>
+          )
+        ) : null}
+
+        <div className="flex items-start gap-3 rounded-lg border border-transparent bg-[color-mix(in_srgb,var(--accent)_6%,transparent)] p-2">
+          <span className="flex size-8 flex-none items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-accent">
+            <Globe className="size-4" aria-hidden />
+          </span>
+          <p className="text-[11.5px] leading-[1.5] text-dim">
+            {poll
+              ? "A poll is public: anybody can read it and answer it, and it stays up until you take it down."
+              : vibe
+                ? "A Vibe is public, and it stays up until you take it down."
+                : "A drop is public: anybody can read it, and it stays up until you take it down."}
+          </p>
+        </div>
+      </div>
+    </>
+  );
+
   const footer = (
     <div className="flex items-end justify-between gap-4 py-0.5">
       <div className="min-w-0 flex-1">
         <p className="flex items-baseline gap-2 text-[11px] text-dim">
           <span className="min-w-0 truncate">
-            {busy ? (stage ?? "Uploading...") : `${body.length}/4000`}
+            {busy
+              ? (stage ?? "Uploading...")
+              : video || vibe
+                ? ""
+                : `${body.length}/4000`}
           </span>
           {busy && progress != null ? (
             <span className="shrink-0 font-medium tabular-nums text-ink">
@@ -1638,6 +2580,52 @@ export function DropComposer({
                   </span>
                 </button>
 
+                {user?.is_private ? (
+                  <p className="px-1 text-[11.5px] leading-[1.45] text-dim">
+                    Kids is public, so a private account&apos;s posts are not
+                    shown there. Go public again to put this in Kids.
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!sensitive) setForKids((value) => !value);
+                    }}
+                    aria-pressed={forKids}
+                    disabled={sensitive}
+                    className={cn(
+                      "flex w-full items-start gap-2.5 rounded-lg border p-2 text-left transition",
+                      forKids
+                        ? "border-accent bg-[color-mix(in_srgb,var(--accent)_7%,transparent)]"
+                        : "border-line bg-card",
+                      sensitive && "opacity-55",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "mt-0.5 flex size-5 items-center justify-center rounded-[6px] border",
+                        forKids
+                          ? "border-accent bg-accent text-on-accent"
+                          : "border-line",
+                      )}
+                    >
+                      {forKids ? <Check className="size-3.5" /> : null}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 text-[11.5px] font-extrabold">
+                        <Baby className="size-3.5" /> For kids
+                      </span>
+                      <span className="mt-0.5 block text-[10px] text-dim">
+                        {sensitive
+                          ? "Sensitive content cannot go in Kids"
+                          : forKids
+                            ? "In Kids: it appears there if it is rated all-ages"
+                            : "Shows in Kids, where only all-ages posts appear"}
+                      </span>
+                    </span>
+                  </button>
+                )}
+
                 <div className="flex items-start gap-2.5 rounded-lg bg-[color-mix(in_srgb,var(--accent)_7%,transparent)] px-3 py-2.5">
                   <Globe
                     className="mt-0.5 size-4 shrink-0 text-accent"
@@ -1686,90 +2674,62 @@ export function DropComposer({
         <form
           id="drop-composer"
           onSubmit={submit}
-          className="space-y-6 px-4 py-5 sm:px-6"
+          className={cn("px-4 py-5 sm:px-6", video ? "space-y-5" : "space-y-6")}
         >
-          {sound ? null : captionField}
+          {sound || video || vibe ? null : captionField}
 
-          {clipOnly || wantsClip ? (
-            <div>
-              {clipOnly ? (
-                <div className="flex items-stretch gap-2.5">
-                  <label
-                    className={cn(
-                      "flex h-24 flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-[14px] border border-line bg-card text-center transition-colors duration-150",
-                      "hover:border-accent data-[blocked=true]:cursor-default",
-                    )}
-                  >
-                    <Video className="size-[26px] text-accent" aria-hidden />
-                    <span className="text-[12.5px] font-semibold text-ink">Record</span>
-                    <input
-                      type="file"
-                      accept="video/*"
-                      capture="environment"
-                      className="sr-only"
-                      onChange={(event) => {
-                        void pickClip(event.target.files?.[0] ?? null);
-                        event.target.value = "";
-                      }}
-                    />
-                  </label>
-                  <label className="flex h-24 flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-[14px] border border-line bg-card text-center transition-colors duration-150 hover:border-accent">
-                    <Clapperboard className="size-[26px] text-accent" aria-hidden />
-                    <span className="text-[12.5px] font-semibold text-ink">
-                      Your clips
-                    </span>
-                    <input
-                      type="file"
-                      accept="video/*"
-                      className="sr-only"
-                      onChange={(event) => {
-                        void pickClip(event.target.files?.[0] ?? null);
-                        event.target.value = "";
-                      }}
-                    />
-                  </label>
-                </div>
-              ) : null}
-              {clipUrl ? (
-                <div
-                  className={cn(
-                    "relative overflow-hidden rounded-[14px] bg-black",
-                    clipOnly ? "mt-2.5 border-2 border-[var(--accent)]" : "border border-line",
-                  )}
+          {!video && !vibe && wantsClip ? (
+            clipUrl ? (
+              <div className="relative overflow-hidden rounded-[14px] border border-line bg-black">
+                <video
+                  ref={clipStage}
+                  src={clipUrl}
+                  controls
+                  playsInline
+                  muted
+                  className="mx-auto max-h-[380px] w-full object-contain"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setClipSpan(0);
+                    void pickClip(null);
+                  }}
+                  className="absolute end-2 top-2 flex size-8 items-center justify-center rounded-full bg-[#13131A]/75 text-white backdrop-blur"
+                  aria-label="Remove clip"
+                  title="Remove clip"
                 >
-                  <video
-                    src={clipUrl}
-                    controls
-                    playsInline
-                    muted
-                    onLoadedMetadata={(event) =>
-                      setClipSpan(
-                        Number.isFinite(event.currentTarget.duration)
-                          ? event.currentTarget.duration
-                          : 0,
-                      )
-                    }
-                    className="mx-auto max-h-[380px] w-full object-contain"
-                  />
-                  {clipSpan ? (
-                    <span className="pointer-events-none absolute bottom-2.5 start-2.5 rounded-[4px] bg-[rgb(8_8_12_/_0.62)] px-1.5 py-0.5 text-[11.5px] font-semibold tabular-nums text-white">
-                      {duration(clipSpan)}
-                    </span>
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setClipSpan(0);
-                      void pickClip(null);
-                    }}
-                    className="absolute end-2 top-2 flex size-8 items-center justify-center rounded-full bg-[#13131A]/75 text-white backdrop-blur"
-                    aria-label="Remove clip" title="Remove clip"
-                  >
-                    <X className="size-4" />
-                  </button>
-                </div>
-              ) : null}
-            </div>
+                  <X className="size-4" aria-hidden />
+                </button>
+              </div>
+            ) : null
+          ) : null}
+
+          {video || vibe ? (
+            clipUrl ? (
+              <>
+                {stageBlock}
+                {vibe ? (
+                  <p className="text-[12px] text-dim">
+                    {editedAt
+                      ? summary.join(" · ")
+                      : `${duration(clipSpan)} · not edited · tap Edit to trim, cut or add words`}
+                  </p>
+                ) : null}
+                {video ? videoTitle : null}
+                {video ? videoCover : null}
+                {videoCaption}
+                {vibe ? vibeSound : null}
+                {video ? videoPlace : null}
+                {tailRows}
+              </>
+            ) : (
+              <ClipDropZone
+                onPick={(file) => void pickClip(file)}
+                busy={reading}
+                refusal={error}
+              />
+            )
           ) : null}
 
           {sound ? (
@@ -1922,7 +2882,8 @@ export function DropComposer({
                           coverRef.current = null;
                           setCover(null);
                         }}
-                        aria-label="Remove cover" title="Remove cover"
+                        aria-label="Remove cover"
+                        title="Remove cover"
                         className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink"
                       >
                         <X className="size-4" />
@@ -2084,7 +3045,8 @@ export function DropComposer({
                         )
                       }
                       className="absolute end-1 top-1 flex size-6 items-center justify-center rounded-full bg-black/70 text-white"
-                      aria-label={`Remove picture ${index + 1}`} title={`Remove picture ${index + 1}`}
+                      aria-label={`Remove picture ${index + 1}`}
+                      title={`Remove picture ${index + 1}`}
                     >
                       <X className="size-3.5" />
                     </button>
@@ -2135,7 +3097,7 @@ export function DropComposer({
             </div>
           ) : null}
 
-          {poll || pollOn ? (
+          {!video && (poll || pollOn) ? (
             <div className="rounded-[14px] border border-line bg-[color-mix(in_srgb,var(--accent)_5%,var(--card))] p-3">
               <div className="flex items-center justify-between">
                 <p className="flex items-center gap-1.5 text-[11px] font-extrabold">
@@ -2195,7 +3157,8 @@ export function DropComposer({
                             options.filter((_, position) => position !== index),
                           )
                         }
-                        aria-label={`Remove answer ${index + 1}`} title={`Remove answer ${index + 1}`}
+                        aria-label={`Remove answer ${index + 1}`}
+                        title={`Remove answer ${index + 1}`}
                       >
                         <Trash2 className="size-3.5" />
                       </button>
@@ -2273,127 +3236,55 @@ export function DropComposer({
             </div>
           ) : null}
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {wantsClip ? (
-              <label className="inline-flex min-h-[34px] items-center gap-[0.4rem] whitespace-nowrap rounded-full border border-line bg-card px-[0.8rem] text-[0.78rem] font-bold text-dim data-[active=true]:border-accent data-[active=true]:bg-accent data-[active=true]:text-on-accent cursor-pointer">
-                <Clapperboard className="size-3.5" />
-                {clip ? "Replace clip" : "Clip"}
-                <input
-                  type="file"
-                  accept="video/*"
-                  className="hidden"
-                  onChange={(event) => {
-                    pickClip(event.target.files?.[0] ?? null);
-                    event.target.value = "";
-                  }}
-                />
-              </label>
-            ) : null}
-            {video ? (
-              <label className="inline-flex min-h-[34px] items-center gap-[0.4rem] whitespace-nowrap rounded-full border border-line bg-card px-[0.8rem] text-[0.78rem] font-bold text-dim data-[active=true]:border-accent data-[active=true]:bg-accent data-[active=true]:text-on-accent cursor-pointer">
-                <ImagePlus className="size-3.5" />
-                {cover ? "Replace cover" : "Cover"}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(event) => {
-                    setCover(event.target.files?.[0] ?? null);
-                    event.target.value = "";
-                  }}
-                />
-              </label>
-            ) : null}
-            {!vibe && !sound && !note && !wantsClip && !video ? (
-              <label className="inline-flex min-h-[34px] items-center gap-[0.4rem] whitespace-nowrap rounded-full border border-line bg-card px-[0.8rem] text-[0.78rem] font-bold text-dim data-[active=true]:border-accent data-[active=true]:bg-accent data-[active=true]:text-on-accent cursor-pointer">
-                <ImagePlus className="size-3.5" />
-                Photo
-                <input
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="hidden"
-                  onChange={(event) => {
-                    addPictures(event.target.files);
-                    event.target.value = "";
-                  }}
-                />
-              </label>
-            ) : null}
-            {!vibe && !sound && !poll && !note && !answering ? (
-              <button
-                type="button"
-                className="inline-flex min-h-[34px] items-center gap-[0.4rem] whitespace-nowrap rounded-full border border-line bg-card px-[0.8rem] text-[0.78rem] font-bold text-dim data-[active=true]:border-accent data-[active=true]:bg-accent data-[active=true]:text-on-accent"
-                data-active={pollOn}
-                onClick={() => setPollOn((value) => !value)}
-              >
-                <BarChart3 className="size-3.5" /> Poll
-              </button>
-            ) : null}
-          </div>
+          {video || vibe ? null : (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {wantsClip ? (
+                <label className="inline-flex min-h-[34px] items-center gap-[0.4rem] whitespace-nowrap rounded-full border border-line bg-card px-[0.8rem] text-[0.78rem] font-bold text-dim data-[active=true]:border-accent data-[active=true]:bg-accent data-[active=true]:text-on-accent cursor-pointer">
+                  <Clapperboard className="size-3.5" />
+                  {clip ? "Replace clip" : "Clip"}
+                  <input
+                    type="file"
+                    accept="video/*"
+                    className="hidden"
+                    onChange={(event) => {
+                      pickClip(event.target.files?.[0] ?? null);
+                      event.target.value = "";
+                    }}
+                  />
+                </label>
+              ) : null}
+              {!vibe && !sound && !note && !wantsClip && !video ? (
+                <label className="inline-flex min-h-[34px] items-center gap-[0.4rem] whitespace-nowrap rounded-full border border-line bg-card px-[0.8rem] text-[0.78rem] font-bold text-dim data-[active=true]:border-accent data-[active=true]:bg-accent data-[active=true]:text-on-accent cursor-pointer">
+                  <ImagePlus className="size-3.5" />
+                  Photo
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={(event) => {
+                      addPictures(event.target.files);
+                      event.target.value = "";
+                    }}
+                  />
+                </label>
+              ) : null}
+            </div>
+          )}
 
-          {video ? (
+          {plainDrop || wantsClip ? (
             <label className="block">
-              <span className="mb-[0.45rem] flex items-baseline justify-between gap-2">
-                <span className="text-[0.78rem] font-bold tracking-[0.01em] text-dim">
-                  Title
-                </span>
-                <span className="text-[11px] tabular-nums text-dim">
-                  {title.length}/140
-                </span>
-              </span>
-              <input
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                maxLength={140}
-                placeholder="Name this video"
-                className="w-full rounded-control border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-10 py-2 text-[13px]"
-              />
-            </label>
-          ) : null}
-
-          {vibe ? (
-            <label>
               <span className="mb-2 block text-[12px] font-semibold text-dim">
-                Sound <span className="font-normal">optional</span>
+                Place <span className="font-normal">optional</span>
               </span>
               <input
-                value={music}
-                onChange={(event) => setMusic(event.target.value)}
-                maxLength={80}
-                placeholder="Track — artist"
+                value={place}
+                onChange={(event) => setPlace(event.target.value)}
+                maxLength={60}
+                placeholder="Where was this?"
                 className="w-full rounded-control border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-10 py-2 text-[12px]"
               />
             </label>
-          ) : null}
-
-          {!vibe && !sound && !poll ? (
-            <div className="grid gap-2 sm:grid-cols-2">
-              <label>
-                <span className="mb-2 block text-[12px] font-semibold text-dim">
-                  Place <span className="font-normal">optional</span>
-                </span>
-                <input
-                  value={place}
-                  onChange={(event) => setPlace(event.target.value)}
-                  maxLength={60}
-                  placeholder="Where was this?"
-                  className="w-full rounded-control border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-10 py-2 text-[12px]"
-                />
-              </label>
-              <label>
-                <span className="mb-2 block text-[12px] font-semibold text-dim">
-                  Tag <span className="font-normal">optional</span>
-                </span>
-                <input
-                  value={tag}
-                  onChange={(event) => setTag(event.target.value)}
-                  maxLength={20}
-                  placeholder="A word for it"
-                  className="w-full rounded-control border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-10 py-2 text-[12px] uppercase"
-                />
-              </label>
-            </div>
           ) : null}
 
           {!vibe && !sound && !poll && trackUrl ? (
@@ -2405,7 +3296,8 @@ export function DropComposer({
                   type="button"
                   className="inline-flex flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] size-8"
                   onClick={() => setTrack(null)}
-                  aria-label="Remove the sound" title="Remove the sound"
+                  aria-label="Remove the sound"
+                  title="Remove the sound"
                 >
                   <X className="size-4" />
                 </button>
@@ -2436,174 +3328,9 @@ export function DropComposer({
             </label>
           ) : null}
 
-          <div className="space-y-3 border-t border-line pt-5">
-            <p className="text-[12px] font-semibold text-dim">On the post</p>
+          {video || vibe ? null : tailRows}
 
-          {!answering && user?.is_company ? (
-            <div className="flex items-center gap-2.5 rounded-[12px] border border-line bg-card p-3">
-              <Store className="size-4 flex-none text-accent" aria-hidden />
-              <button
-                type="button"
-                onClick={() => setShowcaseOpen(true)}
-                className="min-w-0 flex-1 text-left"
-              >
-                <span className="block text-[11.5px] font-extrabold">Showcase</span>
-                <span className="mt-0.5 block text-[10px] text-dim">
-                  {showcase
-                    ? `${showcase.name} is on this post`
-                    : "Put one of your products on this post"}
-                </span>
-              </button>
-              {showcase ? (
-                <button
-                  type="button"
-                  onClick={() => setShowcase(null)}
-                  aria-label="Take the product off" title="Take the product off"
-                  className="inline-flex size-8 flex-none items-center justify-center rounded-full text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
-                >
-                  <X className="size-4" aria-hidden />
-                </button>
-              ) : null}
-            </div>
-          ) : null}
-
-          <PeoplePicker
-            label="Tag people"
-            line="on the post"
-            hint="Search a name or @handle"
-            chosen={tagged}
-            onAdd={(person) => setTagged((current) => [...current, person])}
-            onRemove={(person) =>
-              setTagged((current) =>
-                current.filter((row) => String(row.id) !== String(person.id)),
-              )
-            }
-            fetcher={(query) => socialService.mentionable(query)}
-          />
-
-          {!poll ? (
-            <PeoplePicker
-              label="Collaborate"
-              line="asked onto it"
-              hint="Search who to ask"
-              chosen={crew}
-              onAdd={(person) => setCrew((current) => [...current, person])}
-              onRemove={(person) =>
-                setCrew((current) =>
-                  current.filter((row) => String(row.id) !== String(person.id)),
-                )
-              }
-              fetcher={(query) =>
-                collabsService
-                  .people(query)
-                  .then((answer) => answer.people ?? [])
-              }
-            />
-          ) : null}
-
-          </div>
-
-          <div className="space-y-3 border-t border-line pt-5">
-            <p className="text-[12px] font-semibold text-dim">Who sees it</p>
-
-          <button
-            type="button"
-            onClick={() =>
-              setSensitive((value) => {
-                if (!value) setForKids(false);
-                return !value;
-              })
-            }
-            aria-pressed={sensitive}
-            className={cn(
-              "flex w-full items-start gap-2.5 rounded-[12px] border p-3 text-left transition",
-              sensitive
-                ? "border-[var(--bad)] bg-[color-mix(in_srgb,var(--bad)_7%,transparent)]"
-                : "border-line bg-card",
-            )}
-          >
-            <span
-              className={cn(
-                "mt-0.5 flex size-5 items-center justify-center rounded-[6px] border",
-                sensitive
-                  ? "border-[var(--bad)] bg-[var(--bad)] text-white"
-                  : "border-line",
-              )}
-            >
-              {sensitive ? <Check className="size-3.5" /> : null}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-1.5 text-[11.5px] font-extrabold">
-                <ShieldAlert className="size-3.5" /> Mark as sensitive
-              </span>
-              <span className="mt-0.5 block text-[10px] text-dim">
-                Adult, violent or graphic. Readers are asked before it is drawn.
-              </span>
-            </span>
-          </button>
-
-          {!answering ? (
-            user?.is_private ? (
-              <p className="px-1 text-[11.5px] leading-[1.45] text-dim">
-                Kids is public, so a private account&apos;s posts are not shown
-                there. Go public again to put this in Kids.
-              </p>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  if (!sensitive) setForKids((value) => !value);
-                }}
-                aria-pressed={forKids}
-                disabled={sensitive}
-                className={cn(
-                  "flex w-full items-start gap-2.5 rounded-[12px] border p-3 text-left transition",
-                  forKids
-                    ? "border-accent bg-[color-mix(in_srgb,var(--accent)_7%,transparent)]"
-                    : "border-line bg-card",
-                  sensitive && "opacity-55",
-                )}
-              >
-                <span
-                  className={cn(
-                    "mt-0.5 flex size-5 items-center justify-center rounded-[6px] border",
-                    forKids
-                      ? "border-accent bg-accent text-on-accent"
-                      : "border-line",
-                  )}
-                >
-                  {forKids ? <Check className="size-3.5" /> : null}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5 text-[11.5px] font-extrabold">
-                    <Baby className="size-3.5" /> For kids
-                  </span>
-                  <span className="mt-0.5 block text-[10px] text-dim">
-                    {sensitive
-                      ? "Sensitive content cannot go in Kids"
-                      : forKids
-                        ? "In Kids: it appears there if it is rated all-ages"
-                        : "Shows in Kids, where only all-ages posts appear"}
-                  </span>
-                </span>
-              </button>
-            )
-          ) : null}
-
-          <div className="flex items-start gap-2.5 rounded-[12px] bg-[color-mix(in_srgb,var(--accent)_6%,transparent)] px-3 py-2.5">
-            <Globe className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden />
-            <p className="text-[11.5px] leading-[1.45] text-dim">
-              {poll
-                ? "A poll is public: anybody can read it and answer it, and it stays up until you take it down."
-                : vibe
-                  ? "A Vibe is public, and it stays up until you take it down."
-                  : "A drop is public: anybody can read it, and it stays up until you take it down."}
-            </p>
-          </div>
-
-          </div>
-
-          {error ? (
+          {error && !(video && !clipUrl) ? (
             <p className="rounded-[10px] bg-[color-mix(in_srgb,var(--bad)_8%,transparent)] px-3 py-2 text-[11px] text-[var(--bad)]">
               {error}
             </p>
@@ -2624,6 +3351,79 @@ export function DropComposer({
         onClose={() => setRecording(false)}
         onReady={(file) => pickAudio(file, false)}
       />
+      <PlaceSheet
+        open={placeOpen}
+        current={place.trim()}
+        onClose={() => setPlaceOpen(false)}
+        onPick={(name) => {
+          setPlace(name ?? "");
+          setPlaceOpen(false);
+        }}
+      />
+      {editing && clip ? (
+        <ClipEditor
+          open
+          files={editFiles}
+          onClose={() => setEditing(false)}
+          onDone={({
+            file,
+            cover: still,
+            seconds,
+            pieces,
+            words,
+            voice,
+            look,
+          }) => {
+            setClip(file);
+            setPreviewClip(file);
+            setClipSpan(0);
+            setEditedAt(Date.now());
+            setSummary(
+              [
+                `${pieces} ${pieces === 1 ? "clip" : "clips"}`,
+                words ? `${words} over it` : "",
+                voice ? "voiceover" : "",
+                look !== "original" ? "a look" : "",
+                duration(seconds),
+              ].filter(Boolean),
+            );
+            if (still) {
+              coverSource.current = still;
+              setCoverFrame("video");
+              setCover(still);
+            }
+            setEditing(false);
+          }}
+        />
+      ) : null}
+      <Modal
+        open={Boolean(previewClip)}
+        onClose={() => setPreviewClip(null)}
+        title="Preview edited clip"
+        description="Review the exported result before publishing."
+        size="md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setPreviewClip(null)}>
+              Close preview
+            </Button>
+            <Button size="sm" onClick={() => setPreviewClip(null)}>
+              Use this clip
+            </Button>
+          </div>
+        }
+      >
+        {previewClipUrl ? (
+          <video
+            src={previewClipUrl}
+            controls
+            playsInline
+            className="max-h-[62vh] w-full rounded-lg bg-black"
+            aria-label="Edited clip preview"
+          />
+        ) : null}
+        {previewClip ? <p className="mt-2 text-[11px] text-dim">{previewClip.name}</p> : null}
+      </Modal>
     </>
   );
 }
@@ -2645,13 +3445,17 @@ function ShowcasePicker({
     enabled: open,
     staleTime: 60_000,
   });
-  const rows = (mine.data?.products ?? []).filter((product) => product.is_active);
+  const rows = (mine.data?.products ?? []).filter(
+    (product) => product.is_active,
+  );
 
   return (
     <Modal open={open} onClose={onClose} title="Showcase" size="sm">
       <div className="pb-2">
         {mine.isLoading ? (
-          <p className="px-3 py-4 text-[13px] text-dim">Reading your shelf...</p>
+          <p className="px-3 py-4 text-[13px] text-dim">
+            Reading your shelf...
+          </p>
         ) : rows.length ? (
           <>
             {rows.map((product) => (

@@ -172,12 +172,21 @@ export function cutMoments(account: string) {
   saveSuggestState(account, { ...state, cutDay: today() });
 }
 
-export async function fetchSuggestions(kind: SuggestKind, limit = 5): Promise<Suggestion[]> {
+export function suggestOrder(kind: SuggestKind): SuggestKind[] {
+  const at = SUGGEST_CYCLE.indexOf(kind);
+  const start = at < 0 ? 0 : at;
+  return [...SUGGEST_CYCLE.slice(start), ...SUGGEST_CYCLE.slice(0, start)];
+}
+
+export async function fetchSuggestions(
+  kind: SuggestKind,
+  limit = 5,
+): Promise<Suggestion[] | null> {
   try {
     const answer = await socialService.suggest(kind, limit);
-    return Array.isArray(answer.results) ? answer.results : [];
+    return Array.isArray(answer.results) ? answer.results : null;
   } catch {
-    return [];
+    return null;
   }
 }
 

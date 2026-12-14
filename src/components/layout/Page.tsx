@@ -10,6 +10,7 @@ export function PageHeader({
   actions,
   children,
   className,
+  width,
   sticky = true,
 }: {
   title: ReactNode;
@@ -18,6 +19,7 @@ export function PageHeader({
   actions?: ReactNode;
   children?: ReactNode;
   className?: string;
+  width?: string;
   sticky?: boolean;
 }) {
   const navigate = useNavigate();
@@ -29,7 +31,12 @@ export function PageHeader({
         className,
       )}
     >
-      <div className="mx-auto flex w-full max-w-[1240px] items-center gap-3 px-4 py-3 md:px-7">
+      <div
+        className={cn(
+          "mx-auto flex w-full items-center gap-3 px-4 py-3 md:px-7",
+          width ?? "max-w-[1240px]",
+        )}
+      >
         {back ? (
           <button
             type="button"

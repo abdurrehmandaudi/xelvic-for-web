@@ -95,6 +95,11 @@ export function PersonVibesPage() {
       index={start}
       onIndex={() => undefined}
       onClose={close}
+      // A grid's tiles run newest first and somebody who taps one is walking
+      // the account's Vibes rather than a rail they were served: the walk keeps
+      // that order and merely opens on the tile that was tapped, so a swipe
+      // either way is the tile either side of it in the grid. See [keepOrder].
+      keepOrder
       onNeedMore={() => {
         if (vibes.hasNextPage && !vibes.isFetchingNextPage) {
           void vibes.fetchNextPage();

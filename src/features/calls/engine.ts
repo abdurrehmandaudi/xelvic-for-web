@@ -167,6 +167,14 @@ export class CallEngine {
   private kind: CallKind = "audio";
   private party: CallParty | null = null;
   private callerId: string | null = null;
+  /**
+   * Whether this tab sent the ring that opened the call.
+   *
+   * The fallback for [iAmHost] on a frame that somehow names no caller at all,
+   * which the server always does — the phone keeps the same answer for the same
+   * reason (`_placed` in `call.dart`).
+   */
+  private placed = false;
   private answered = false;
   private note = "";
   /** The call the goodbye on screen is about, so it is not resurrected. */
@@ -312,6 +320,36 @@ export class CallEngine {
   }
 
   /**
+   * Whether this tab placed the call — the one thing that decides who may
+   * bring somebody else in.
+   *
+   * The server enforces the same rule (`services.add` refuses anybody but the
+   * caller), so this is the control keeping step with the answer rather than a
+   * rule of its own: offering the row to somebody it would refuse is offering
+   * a 403. Read off the frames, which name the caller on every one of them,
+   * rather than remembered from the moment the button was pressed — a tab
+   * reloaded mid-call never pressed anything.
+   */
+  get iAmHost(): boolean {
+    if (this.callerId) return this.callerId === this.selfId;
+    return this.placed;
+  }
+
+  /**
+   * Bring somebody else in.
+   *
+   * Only once somebody has picked up and only by the caller, and the refusal
+   * is the server's: it arrives as an error frame, so it is thrown rather than
+   * swallowed. The screen that offered the row is the one that has to say why
+   * nothing happened.
+   */
+  async bringIn(userId: string) {
+    const id = this.callId;
+    if (!id || !userId || this.phase !== "live") return;
+    await this.ask("call.add", { call: id, user: userId });
+  }
+
+  /**
    * Ring somebody.
    *
    * The devices are opened now, while the call is nothing but a ring: a
@@ -322,6 +360,7 @@ export class CallEngine {
   async ring(userId: string, kind: CallKind) {
     if (this.busy || !userId) return;
     this.kind = kind;
+    this.placed = true;
     this.phase = "dialling";
     this.note = "";
     this.answered = false;
@@ -1227,6 +1266,7 @@ export class CallEngine {
     this.callId = null;
     this.overCallId = null;
     this.callerId = null;
+    this.placed = false;
     this.kind = "audio";
     this.party = null;
     this.answered = false;

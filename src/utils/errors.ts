@@ -5,12 +5,16 @@ export class ApiError extends Error {
   code: string;
   fields: Record<string, string | string[]>;
   retryAfter: number | null;
+  body: unknown;
+  headers: Record<string, string>;
 
   constructor(message: string, options: {
     status?: number;
     code?: string;
     fields?: Record<string, string | string[]>;
     retryAfter?: number | null;
+    body?: unknown;
+    headers?: Record<string, string>;
   } = {}) {
     super(message);
     this.name = "ApiError";
@@ -18,6 +22,8 @@ export class ApiError extends Error {
     this.code = options.code ?? "request_failed";
     this.fields = options.fields ?? {};
     this.retryAfter = options.retryAfter ?? null;
+    this.body = options.body;
+    this.headers = options.headers ?? {};
   }
 }
 
@@ -33,8 +39,11 @@ function parseRetryAfter(value?: string | null): number | null {
 export function errorFromResponse(status: number, body: unknown, retryAfter?: string | null): ApiError {
   const parsed = (body ?? {}) as ApiErrorBody;
   const detail = parsed.error;
+  const code = detail?.code || (status === 429 ? "throttled" : "request_failed");
   const fallback =
-    status === 0
+    code === "storage_unavailable"
+      ? "Upload storage is temporarily unavailable. Please retry."
+      : status === 0
       ? "The server could not be reached."
       : status === 401
         ? "Your session has ended. Sign in again."
@@ -61,7 +70,8 @@ export function errorFromResponse(status: number, body: unknown, retryAfter?: st
   const bare = typeof parsed.detail === "string" ? parsed.detail : "";
   return new ApiError(detail?.message || bare || fallback, {
     status,
-    code: detail?.code || (status === 429 ? "throttled" : "request_failed"),
+    body,
+    code,
     fields: detail?.fields || {},
     retryAfter: parseRetryAfter(retryAfter),
   });

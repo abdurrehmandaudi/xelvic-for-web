@@ -222,7 +222,7 @@ export function SparkMoment({
           })
         ).id,
       );
-    return { id, startMs: chosen.startMs, endMs: chosen.endMs };
+    return { id, startMs: chosen.startMs, endMs: chosen.endMs, track: chosen.track };
   }
 
   async function share() {
@@ -241,8 +241,14 @@ export function SparkMoment({
             ...(music
               ? {
                   sound: music.id,
-                  sound_start_ms: music.startMs,
-                  sound_end_ms: music.endMs,
+                  ...(music.track.assetId
+                    ? {}
+                    : {
+                        sound_source_kind: music.track.source === "drop" ? "drop" : "track",
+                        sound_source_id: String(music.track.id),
+                      }),
+                  sound_start_ms: Math.round(music.startMs),
+                  sound_end_ms: Math.round(music.endMs),
                 }
               : {}),
           },

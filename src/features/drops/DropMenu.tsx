@@ -25,13 +25,16 @@ import {
   ThumbsDown,
   Trash,
   UserRound,
+  X,
 } from "lucide-react";
 import { FaRegCommentDots } from "react-icons/fa6";
+import { Avatar } from "@/components/ui/Avatar";
 import { Modal, ConfirmDialog } from "@/components/overlays/Modal";
 import { SheetRow } from "@/features/profile/parts";
 import { ReportSheet } from "@/features/report/ReportSheet";
 import { ApiError, errorMessage } from "@/utils/errors";
 import { mediaBlob } from "@/utils/mediaCache";
+import { lockScroll } from "@/utils/scrollLock";
 import { useSaved } from "@/hooks/useSaved";
 import { useLater } from "@/hooks/useLater";
 import { savedKindOf } from "@/store/saved";
@@ -68,12 +71,14 @@ export function DropMenu({
   onPlaylist,
   onChanged,
   anchor,
+  placement = "sheet",
 }: {
   drop: Drop;
   open: boolean;
   onClose: () => void;
   /** The ⋮ that opened it: given, the menu opens under it as a dropdown. */
   anchor?: RefObject<HTMLElement | null>;
+  placement?: "sheet" | "right";
   /** It is gone from this reader's feed — hidden, or taken down by its author. */
   onRemoved?: () => void;
   /** Open this post in the composer. Drawn only where the caller can do it. */
@@ -292,7 +297,7 @@ export function DropMenu({
     line?: string;
     onClick: () => void;
     danger?: boolean;
-  }) => <SheetRow {...props} dense={Boolean(anchor)} />;
+  }) => <SheetRow {...props} dense={Boolean(anchor) || placement === "right"} />;
 
   const rows = (
     <>
@@ -458,6 +463,18 @@ export function DropMenu({
             {rows}
           </AnchoredMenu>
         ) : null
+      ) : placement === "right" ? (
+        open ? (
+          <PopupMenu
+            name={name}
+            handle={drop.author.username}
+            avatar={drop.author.avatar ?? null}
+            label={`${name} menu`}
+            onClose={onClose}
+          >
+            {rows}
+          </PopupMenu>
+        ) : null
       ) : (
         <Modal
           open={open}
@@ -494,6 +511,83 @@ export function DropMenu({
         icon={<Trash className="size-4" />}
       />
     </>
+  );
+}
+
+function PopupMenu({
+  name,
+  handle,
+  avatar,
+  label,
+  onClose,
+  children,
+}: {
+  name: string;
+  handle: string;
+  avatar: string | null;
+  label: string;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const panel = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const release = lockScroll();
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    window.setTimeout(
+      () => panel.current?.querySelector<HTMLElement>("button")?.focus(),
+      20,
+    );
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      release();
+    };
+  }, [onClose]);
+
+  return createPortal(
+    <div className="fixed inset-0 z-[80]" role="presentation">
+      <button
+        type="button"
+        tabIndex={-1}
+        onClick={onClose}
+        aria-label="Close"
+        title="Close"
+        className="absolute inset-0 bg-[rgb(8_8_12_/_0.45)]"
+      />
+      <div
+        ref={panel}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        className="absolute end-4 top-[88px] flex max-h-[min(74dvh,540px)] w-[min(320px,calc(100vw-32px))] flex-col overflow-hidden rounded-[12px] border border-line bg-card shadow-[0_18px_40px_rgb(0_0_0/0.5)] motion-safe:animate-pop-in"
+      >
+        <header className="flex items-center gap-2.5 border-b border-line px-3 py-2.5">
+          <Avatar user={{ name, username: handle, avatar }} size={32} />
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[13.5px] font-medium">{name}</p>
+            <p className="truncate text-[11.5px] text-dim">@{handle}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            title="Close"
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition-colors hover:bg-ink-6 hover:text-ink"
+          >
+            <X className="size-[16px]" />
+          </button>
+        </header>
+        <div className="[scrollbar-width:thin] [scrollbar-color:color-mix(in_srgb,var(--dim)_30%,transparent)_transparent] min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5">
+          {children}
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 

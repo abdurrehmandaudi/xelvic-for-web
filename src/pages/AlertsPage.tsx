@@ -8,6 +8,7 @@ import {
   Bookmark,
   Check,
   Circle,
+  CloudOff,
   Film,
   Forward,
   Grid3X3,
@@ -27,9 +28,10 @@ import {
   X,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
+import { Blank } from "@/components/ui/Blank";
 import { Spinner } from "@/components/ui/Button";
 import { PageHeader } from "@/components/layout/Page";
-import { EmptyState, ErrorState } from "@/components/ui/States";
+import { cn } from "@/utils/cn";
 import { AuthedImage } from "@/components/media/Media";
 import { CommentsModal } from "@/features/drops/CommentsModal";
 import { inkOn } from "@/features/convo/skin";
@@ -105,15 +107,35 @@ function KindGlyph({ alert, className }: { alert: Alert; className?: string }) {
 }
 
 function SubjectGlyph({ about }: { about: string }) {
-  if (about === "moment") return <Sparkles className="size-[9px]" aria-hidden />;
+  if (about === "moment")
+    return <Sparkles className="size-[9px]" aria-hidden />;
   if (about === "vibe") return <Film className="size-[9px]" aria-hidden />;
-  if (about === "memory") return <Bookmark className="size-[9px]" aria-hidden />;
+  if (about === "memory")
+    return <Bookmark className="size-[9px]" aria-hidden />;
   if (about === "drop") return <Grid3X3 className="size-[9px]" aria-hidden />;
   return null;
 }
 
 const TILE_W = 58;
 const TILE_H = 76;
+
+const RING =
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
+
+function TryAgain({ onClick }: { onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "mt-4 inline-flex min-h-11 select-none items-center justify-center rounded-control border border-line bg-card px-[1.1rem] font-bold tracking-[-0.01em] text-ink transition-[transform,background-color,border-color] duration-[160ms] ease-out-soft hover:border-accent-30 hover:bg-accent-5 active:scale-[0.98]",
+        RING,
+      )}
+    >
+      Try again
+    </button>
+  );
+}
 
 export function AlertsPage() {
   const navigate = useNavigate();
@@ -125,18 +147,30 @@ export function AlertsPage() {
   const [opened, setOpened] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState<string | null>(null);
   const [commentsFor, setCommentsFor] = useState<Drop | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [freshCount, setFreshCount] = useState(0);
   const [more, setMore] = useState(false);
 
   useEffect(() => {
-    if (!alerts.data || marked.current) return;
+    const found = alerts.data?.results;
+    if (!Array.isArray(found) || marked.current) return;
     marked.current = true;
-    for (const row of alerts.data.results) {
-      if (!row.read) fresh.current.add(row.id);
+    let count = 0;
+    for (const row of found) {
+      if (!row.read) {
+        fresh.current.add(row.id);
+        count += 1;
+      }
     }
+    setFreshCount(count);
     void markAlertsRead(queryClient);
   }, [alerts.data, queryClient]);
 
-  function say(title: string, tone: "success" | "error" | "info" = "success", description?: string) {
+  function say(
+    title: string,
+    tone: "success" | "error" | "info" = "success",
+    description?: string,
+  ) {
     toast({ title, description, tone });
   }
 
@@ -159,14 +193,18 @@ export function AlertsPage() {
     if (!who || busy) return;
     setBusy(alert.id);
     try {
-      const answer = await socialService.follow<{ relation?: { following?: boolean } }>(who.id);
+      const answer = await socialService.follow<{
+        relation?: { following?: boolean };
+      }>(who.id);
       if (answer.relation?.following === true) {
         alertKeptBack(queryClient, alert.id);
         say(`Keeping ${who.name || who.username}.`);
       } else {
         say(`Asked to keep ${who.name || who.username}.`, "info");
       }
-      void queryClient.invalidateQueries({ queryKey: ["profile", who.username] });
+      void queryClient.invalidateQueries({
+        queryKey: ["profile", who.username],
+      });
     } catch (error) {
       say("Could not keep them", "error", errorMessage(error));
     } finally {
@@ -199,8 +237,14 @@ export function AlertsPage() {
     if (!target || (target.kind !== "drop" && target.kind !== "vibe")) return;
     setBusy(alert.id);
     try {
-      const answer = await dropsService.detail<{ drop: Drop }>("drops", target.id);
-      setCommentsFor(answer.drop);
+      const answer = await dropsService.detail<{ drop?: Drop; vibe?: Drop }>(
+        target.kind === "vibe" ? "drops/vibes" : "drops",
+        target.id,
+      );
+      const one = answer.drop ?? answer.vibe;
+      if (!one) throw new Error("That is not there any more.");
+      setCommentsFor(one);
+      setNotesOpen(alert.kind === "note");
     } catch (error) {
       say("That is not there any more.", "error", errorMessage(error));
     } finally {
@@ -214,6 +258,7 @@ export function AlertsPage() {
     setMore(true);
     try {
       const page = await alertsService.page(next);
+      const older = Array.isArray(page.results) ? page.results : [];
       queryClient.setQueryData<AlertsPageData>(ALERTS_KEY, (current) =>
         current
           ? {
@@ -222,7 +267,12 @@ export function AlertsPage() {
               unread: page.unread ?? current.unread,
               pinned: page.pinned ?? current.pinned,
               muted: page.muted ?? current.muted,
-              results: [...current.results, ...page.results.filter((row) => !current.results.some((old) => old.id === row.id))],
+              results: [
+                ...current.results,
+                ...older.filter(
+                  (row) => !current.results.some((old) => old.id === row.id),
+                ),
+              ],
             }
           : page,
       );
@@ -246,7 +296,8 @@ export function AlertsPage() {
     if (!node || !alerts.data?.next) return;
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) void loadMoreRef.current();
+        if (entries.some((entry) => entry.isIntersecting))
+          void loadMoreRef.current();
       },
       // A longer lead than the old 400px: the next page's first byte is the
       // slowest part, and a notifications list that stops at a spinner is a
@@ -257,7 +308,7 @@ export function AlertsPage() {
     return () => observer.disconnect();
   }, [alerts.data?.next]);
 
-  const rows = alerts.data?.results ?? [];
+  const rows = Array.isArray(alerts.data?.results) ? alerts.data.results : [];
   let above: string | null | undefined;
   const items: (string | Alert)[] = [];
   for (const row of rows) {
@@ -269,12 +320,27 @@ export function AlertsPage() {
 
   return (
     <div className="min-h-dvh pb-[calc(92px+env(safe-area-inset-bottom,0px))] md:pb-24">
-      <PageHeader title="Notifications" back />
-      <div className="mx-auto w-full max-w-[720px] px-3 pb-8 pt-3 sm:px-4">
+      <PageHeader
+        title="Notifications"
+        back
+        width="max-w-full"
+        actions={
+          freshCount > 0 ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] px-2.5 py-1 text-[11.5px] font-bold tabular-nums text-accent">
+              <span className="size-1.5 rounded-full bg-accent" aria-hidden />
+              {freshCount} new
+            </span>
+          ) : null
+        }
+      />
+      <div className="mx-auto w-full max-w-[760px] px-3 pb-8 pt-1 sm:px-4 md:px-7">
         {alerts.isLoading ? (
-          <div className="space-y-2" aria-hidden>
+          <div aria-hidden>
             {[0, 1, 2, 3, 4].map((row) => (
-              <div key={row} className="rounded-control border border-line bg-card flex items-center gap-3 p-3">
+              <div
+                key={row}
+                className="flex items-center gap-3 border-b border-line px-2 py-3"
+              >
                 <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] size-11 rounded-full" />
                 <div className="flex-1 space-y-2">
                   <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] h-3 w-3/5 rounded-full" />
@@ -285,14 +351,19 @@ export function AlertsPage() {
             ))}
           </div>
         ) : alerts.isError ? (
-          <div className="rounded-control border border-line bg-card">
-            <ErrorState error={alerts.error} onRetry={() => void alerts.refetch()} />
-          </div>
+          <Blank
+            top=""
+            icon={<CloudOff className="size-[46px]" />}
+            title="Could not load"
+            line={errorMessage(alerts.error)}
+            action={<TryAgain onClick={() => void alerts.refetch()} />}
+          />
         ) : !rows.length ? (
-          <EmptyState
-            icon={<Bell className="size-6" />}
+          <Blank
+            top=""
+            icon={<Bell className="size-[46px]" />}
             title="Nothing yet"
-            body="When somebody feels a drop, responds to one, names you or keeps you, it lands here."
+            line="When somebody feels a drop, responds to one, names you or keeps you, it lands here."
           />
         ) : (
           <div>
@@ -300,22 +371,34 @@ export function AlertsPage() {
               typeof item === "string" ? (
                 <h2
                   key={`day-${index}-${item}`}
-                  className="pb-2 pl-0.5 pt-4 text-[16.5px] font-bold tracking-[-0.2px] first:pt-1"
+                  className="flex items-center gap-2.5 pb-2 pt-4 first:pt-1"
                 >
-                  {item}
+                  <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-dim">
+                    {item}
+                  </span>
+                  <span
+                    className="h-px flex-1 bg-[color-mix(in_srgb,var(--line)_70%,transparent)]"
+                    aria-hidden
+                  />
                 </h2>
               ) : (
                 <AlertBubble
                   key={item.id}
                   alert={item}
                   unseen={!item.read || fresh.current.has(item.id)}
-                  covered={item.preview?.sensitive === true && !opened.has(item.id)}
+                  covered={
+                    item.preview?.sensitive === true && !opened.has(item.id)
+                  }
                   busy={busy === item.id}
                   onOpen={() => void openAlert(item)}
                   onMark={() => void markDoor(item)}
                   onAnswer={(keep) => void answerKeep(item, keep)}
-                  onOpenPerson={(username) => navigate(`/app/u/${encodeURIComponent(username)}`)}
-                  onOpenCover={() => setOpened((current) => new Set(current).add(item.id))}
+                  onOpenPerson={(username) =>
+                    navigate(`/app/u/${encodeURIComponent(username)}`)
+                  }
+                  onOpenCover={() =>
+                    setOpened((current) => new Set(current).add(item.id))
+                  }
                 />
               ),
             )}
@@ -331,8 +414,16 @@ export function AlertsPage() {
         <CommentsModal
           drop={commentsFor}
           open
-          onClose={() => setCommentsFor(null)}
-          onCommented={() => void queryClient.invalidateQueries({ queryKey: ["drop", commentsFor.id] })}
+          notes={notesOpen}
+          onClose={() => {
+            setCommentsFor(null);
+            setNotesOpen(false);
+          }}
+          onCommented={() =>
+            void queryClient.invalidateQueries({
+              queryKey: ["drop", commentsFor.id],
+            })
+          }
         />
       ) : null}
     </div>
@@ -366,16 +457,18 @@ function AlertBubble({
   const caption = covered ? "" : (alert.preview?.caption ?? "").trim();
   const subject = alertSubject(alert.about);
   const preview = alert.preview?.thumb ? alert.preview : null;
-  const subjectIsPost = alert.target?.kind === "drop" || alert.target?.kind === "vibe";
+  const subjectIsPost =
+    alert.target?.kind === "drop" || alert.target?.kind === "vibe";
   const hasMark =
-    alert.kind === "keep" ? alert.kept !== true : (alert.kind === "respond" || alert.kind === "note") && subjectIsPost;
+    alert.kind === "keep"
+      ? alert.kept !== true
+      : (alert.kind === "respond" || alert.kind === "note") && subjectIsPost;
 
-  // An unseen row has the accent laid over the card at the same whisper the
-  // Convo list's own paper is mixed at, so the rows that were new read as the
-  // deeper ones without a second shape. Ported from `XTheme.paper`.
+  // An unseen row carries a whisper of the accent laid straight on the page,
+  // so the new rows read as the deeper ones without turning each into a card.
   const ground = unseen
-    ? "color-mix(in srgb, var(--accent) 10%, var(--card))"
-    : "var(--card)";
+    ? "color-mix(in srgb, var(--accent) 6%, var(--page))"
+    : "var(--page)";
   // The badge's colour, off the theme's ladder rather than the single accent:
   // this is a mark on a face saying *what* happened, and the phone's `Alert.tone`
   // is the same index. `inkOn` answers which ink is legible on it, the same
@@ -386,9 +479,19 @@ function AlertBubble({
   return (
     <article
       onClick={onOpen}
-      className="mb-2 flex cursor-pointer items-center rounded-[16px] border border-line p-2.5 transition hover:border-[color-mix(in_srgb,var(--accent)_24%,var(--line))]"
-      style={{ backgroundColor: ground }}
+      className={cn(
+        "group relative flex cursor-pointer items-center border-b border-line px-2 py-3 transition-colors duration-150 last:border-b-0",
+        unseen
+          ? "bg-[color-mix(in_srgb,var(--accent)_6%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]"
+          : "hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]",
+      )}
     >
+      {unseen ? (
+        <span
+          className="pointer-events-none absolute inset-y-2 start-0 w-[3px] rounded-r-full bg-accent"
+          aria-hidden
+        />
+      ) : null}
       <div className="relative flex size-12 shrink-0 items-center justify-center">
         {selfSpoken ? (
           // The app talking about the reader's own account arrives with no actor
@@ -396,7 +499,10 @@ function AlertBubble({
           // `Alert.selfSpoken`.
           <span
             className="flex size-11 items-center justify-center rounded-full text-accent"
-            style={{ backgroundColor: "color-mix(in srgb, var(--accent) 14%, transparent)" }}
+            style={{
+              backgroundColor:
+                "color-mix(in srgb, var(--accent) 14%, transparent)",
+            }}
           >
             <KindGlyph alert={alert} className="size-[22px]" />
           </span>
@@ -404,7 +510,11 @@ function AlertBubble({
           <Avatar
             user={
               alert.actor
-                ? { name: alert.actor.name, username: alert.actor.username, avatar: alert.actor.avatar ?? null }
+                ? {
+                    name: alert.actor.name,
+                    username: alert.actor.username,
+                    avatar: alert.actor.avatar ?? null,
+                  }
                 : null
             }
             name={alertWho(alert)}
@@ -417,12 +527,13 @@ function AlertBubble({
         {!selfSpoken && alert.actor ? (
           <button
             type="button"
-            className="absolute inset-0 rounded-full"
+            className={cn("absolute inset-0 rounded-full", RING)}
             onClick={(event) => {
               event.stopPropagation();
               onOpenPerson(alert.actor!.username);
             }}
-            aria-label={alertWho(alert)} title={alertWho(alert)}
+            aria-label={alertWho(alert)}
+            title={alertWho(alert)}
           />
         ) : null}
         {/* The badge is a mark, not a door: twenty points, in its own colour of
@@ -433,7 +544,11 @@ function AlertBubble({
         {!selfSpoken ? (
           <span
             className="pointer-events-none absolute bottom-0 right-0 flex size-5 items-center justify-center rounded-full"
-            style={{ backgroundColor: tone, color: onTone, border: `2px solid ${ground}` }}
+            style={{
+              backgroundColor: tone,
+              color: onTone,
+              border: `2px solid ${ground}`,
+            }}
             aria-hidden
           >
             <KindGlyph alert={alert} className="size-[11px]" />
@@ -447,7 +562,10 @@ function AlertBubble({
               event.stopPropagation();
               onMark();
             }}
-            className="absolute -bottom-1 -right-1 flex size-7 items-center justify-center rounded-full transition hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] disabled:opacity-60"
+            className={cn(
+              "absolute -bottom-1 -right-1 flex size-7 items-center justify-center rounded-full transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] disabled:opacity-60",
+              RING,
+            )}
             aria-label={alertMarkLabel(alert)}
             title={alertMarkLabel(alert)}
           >
@@ -456,23 +574,32 @@ function AlertBubble({
         ) : null}
       </div>
 
-      <div className="ml-[11px] min-w-0 flex-1 px-[11px] py-2">
+      <button
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation();
+          onOpen();
+        }}
+        className={cn(
+          "ml-3 min-w-0 flex-1 rounded-[12px] px-3 py-2 text-left",
+          RING,
+        )}
+      >
         <p className="text-[14px] leading-[1.35] text-ink">
           {selfSpoken ? (
             <span>{alertTail(alert)}</span>
           ) : (
             <>
               {alert.actor ? (
-                <button
-                  type="button"
-                  className="font-bold hover:underline"
+                <span
+                  className="cursor-pointer font-bold hover:underline"
                   onClick={(event) => {
                     event.stopPropagation();
                     onOpenPerson(alert.actor!.username);
                   }}
                 >
                   {alertWho(alert)}
-                </button>
+                </span>
               ) : (
                 <span className="font-bold">{alertWho(alert)}</span>
               )}
@@ -487,13 +614,22 @@ function AlertBubble({
               <span className="text-dim">{alertTail(alert)}</span>
             </>
           )}
-          <span className="text-[12.5px] text-dim">{"  "}{stamp(alert.at)}</span>
+          <span className="text-[12.5px] tabular-nums text-dim md:hidden">
+            {"  "}
+            {stamp(alert.at)}
+          </span>
         </p>
         {quote ? (
-          <p className="mt-[5px] line-clamp-3 text-[13.5px] leading-[1.35] text-ink">{quote}</p>
+          <p className="mt-1.5 line-clamp-3 text-[13.5px] leading-[1.35] text-ink">
+            {quote}
+          </p>
         ) : null}
-        {caption ? <p className="mt-1 line-clamp-2 text-[12.5px] leading-[1.3] text-dim">{caption}</p> : null}
-      </div>
+        {caption ? (
+          <p className="mt-1 line-clamp-2 text-[12.5px] leading-[1.3] text-dim">
+            {caption}
+          </p>
+        ) : null}
+      </button>
 
       {/* The right edge: the thing the row is *about*. One fixed portrait frame
           cropped to it, because this is a column of thumbnails and a column
@@ -507,9 +643,16 @@ function AlertBubble({
               className="relative overflow-hidden rounded-[10px] bg-[color-mix(in_srgb,var(--ink)_6%,var(--card))]"
               style={{ width: TILE_W, height: TILE_H }}
             >
-              <AuthedImage src={preview.thumb} alt="" className="h-full w-full scale-105 object-cover blur-xl" />
+              <AuthedImage
+                src={preview.thumb}
+                alt=""
+                className="h-full w-full scale-105 object-cover blur-xl"
+              />
               <span
-                className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/25 text-[9px] font-bold text-white"
+                className={cn(
+                  "absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-[10px] bg-black/25 text-[9px] font-bold text-white",
+                  RING,
+                )}
                 role="button"
                 tabIndex={0}
                 onClick={(event) => {
@@ -537,11 +680,19 @@ function AlertBubble({
                 event.stopPropagation();
                 onOpen();
               }}
-              className="relative overflow-hidden rounded-[10px] bg-[color-mix(in_srgb,var(--ink)_6%,var(--card))]"
+              className={cn(
+                "relative overflow-hidden rounded-[10px] bg-[color-mix(in_srgb,var(--ink)_6%,var(--card))]",
+                RING,
+              )}
               style={{ width: TILE_W, height: TILE_H }}
-              aria-label={alertOpenLabel(alert)} title={alertOpenLabel(alert)}
+              aria-label={alertOpenLabel(alert)}
+              title={alertOpenLabel(alert)}
             >
-              <AuthedImage src={preview.thumb} alt="" className="h-full w-full object-cover" />
+              <AuthedImage
+                src={preview.thumb}
+                alt=""
+                className="h-full w-full object-cover"
+              />
               {preview.kind === "video" ? (
                 <PlayCircle
                   className="absolute left-1/2 top-1/2 size-[26px] -translate-x-1/2 -translate-y-1/2 text-white drop-shadow"
@@ -556,7 +707,9 @@ function AlertBubble({
           {subject.label ? (
             <span className="mt-[3px] flex w-[58px] items-center justify-center gap-[3px]">
               <SubjectGlyph about={alert.about} />
-              <span className="truncate text-[9.5px] font-semibold leading-[1.1] text-dim">{subject.label}</span>
+              <span className="truncate text-[9.5px] font-semibold leading-[1.1] text-dim">
+                {subject.label}
+              </span>
             </span>
           ) : null}
         </div>
@@ -567,37 +720,52 @@ function AlertBubble({
           about, and a stacked pair would stand taller than the face and pull one
           row of the list out of the line the others are read down. */}
       {alert.kind === "keep_request" ? (
-        <div className="ml-2 flex shrink-0 items-start gap-1.5" onClick={(event) => event.stopPropagation()}>
+        <div
+          className="ml-2 flex shrink-0 items-start gap-1.5"
+          onClick={(event) => event.stopPropagation()}
+        >
           <button
             type="button"
             disabled={busy}
             onClick={() => onAnswer(true)}
-            className="flex size-11 items-center justify-center rounded-full disabled:opacity-60"
+            className={cn(
+              "flex size-11 items-center justify-center rounded-full disabled:opacity-60",
+              RING,
+            )}
             aria-label="Keep them back"
             title="Keep back"
           >
             <span
               className="flex size-[34px] items-center justify-center rounded-full"
               style={{
-                backgroundColor: "color-mix(in srgb, var(--accent) 16%, transparent)",
+                backgroundColor:
+                  "color-mix(in srgb, var(--accent) 16%, transparent)",
                 color: "var(--accent)",
               }}
             >
-              {busy ? <Spinner className="size-4" /> : <Check className="size-[18px]" />}
+              {busy ? (
+                <Spinner className="size-4" />
+              ) : (
+                <Check className="size-[18px]" />
+              )}
             </span>
           </button>
           <button
             type="button"
             disabled={busy}
             onClick={() => onAnswer(false)}
-            className="flex size-11 items-center justify-center rounded-full disabled:opacity-60"
+            className={cn(
+              "flex size-11 items-center justify-center rounded-full disabled:opacity-60",
+              RING,
+            )}
             aria-label="Not now"
             title="Not now"
           >
             <span
               className="flex size-[34px] items-center justify-center rounded-full"
               style={{
-                backgroundColor: "color-mix(in srgb, var(--bad) 14%, transparent)",
+                backgroundColor:
+                  "color-mix(in srgb, var(--bad) 14%, transparent)",
                 color: "var(--bad)",
               }}
             >
@@ -607,11 +775,18 @@ function AlertBubble({
         </div>
       ) : null}
 
+      <span className="ml-3 hidden w-[56px] shrink-0 text-right text-[12.5px] tabular-nums text-dim md:block">
+        {stamp(alert.at)}
+      </span>
+
       {/* Whether it was new when this screen was opened: a dot at the far end,
           level with the face, so a column of rows has its dots in a line. */}
       {unseen ? (
         <span className="ml-2 flex h-12 w-[9px] shrink-0 items-center justify-center">
-          <span className="size-[9px] rounded-full bg-accent" aria-hidden />
+          <span
+            className="size-[9px] rounded-full bg-accent shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_18%,transparent)]"
+            aria-hidden
+          />
           <span className="sr-only">New</span>
         </span>
       ) : null}

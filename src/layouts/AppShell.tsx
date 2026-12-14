@@ -32,6 +32,8 @@ import { Backdrop } from "@/components/layout/Backdrop";
 import { BrandMark } from "@/components/icons/Brand";
 import { MoreSheet } from "@/components/layout/MoreSheet";
 import { PlayerBar } from "@/components/layout/PlayerBar";
+import { UploadPill } from "@/features/uploads/UploadPill";
+import { useWarmConvos } from "@/features/convo/warm";
 import { VideoMini } from "@/components/layout/VideoMini";
 import { cn } from "@/utils/cn";
 import { useAuth } from "@/hooks/useAuth";
@@ -247,6 +249,7 @@ export function AppShell() {
   // page they opened has painted. Failure is silent and harmless — see
   // `preloadRoute`.
   useIdlePrefetch(SHELL_ROUTES, !!user);
+  useWarmConvos();
 
   return (
     // `isolate` is load-bearing and not decoration: it is what keeps the
@@ -488,6 +491,7 @@ export function AppShell() {
       <PlayerBar offset="desktop" rail={inChat} />
       <PlayerBar offset="mobile" />
       <VideoMini />
+      <UploadPill />
       <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
 
       {!inChat ? (
