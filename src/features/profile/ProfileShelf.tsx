@@ -9,16 +9,23 @@ import {
   ListMusic,
   Pin,
   Play,
+  Repeat2,
   Store,
 } from "lucide-react";
 import { AuthedImage } from "@/components/media/Media";
 import { apiPathFrom } from "@/config/urls";
 import { dropsService } from "@/services/drops.service";
 import { ShowcaseShelf } from "@/features/showcase/ShowcaseShelf";
-import { errorMessage } from "@/utils/errors";
+import { RepostCard } from "@/features/drops/RepostCard";
+import {
+  repostShelfKey,
+  repostShelfNext,
+  repostShelfRows,
+} from "./reposts";
+import { ApiError, errorMessage } from "@/utils/errors";
 import { cn } from "@/utils/cn";
 import { usePreferences } from "@/hooks/usePreferences";
-import type { Drop, Page } from "@/types/api";
+import type { Drop, Page, RepostPage } from "@/types/api";
 
 /**
  * A profile's posts, under one row of three tabs.
@@ -323,7 +330,7 @@ function PinnedTile({ drop }: { drop: Drop }) {
   );
 }
 
-type Shelf = "drops" | "vibes" | "showcase" | "audios";
+type Shelf = "drops" | "vibes" | "reposts" | "showcase" | "audios";
 
 export function ProfileShelf({
   username,
@@ -357,10 +364,36 @@ export function ProfileShelf({
     enabled: Boolean(username),
   });
 
+  const reposts = useInfiniteQuery<RepostPage>({
+    queryKey: repostShelfKey(username, mine),
+    queryFn: ({ pageParam }) => {
+      const next = pageParam ? String(pageParam) : undefined;
+      return mine
+        ? dropsService.myReposts(next)
+        : dropsService.userReposts(username, next);
+    },
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => repostShelfNext(last),
+    enabled: Boolean(username) && tab === "reposts",
+    retry: false,
+  });
+
   const rows = useMemo(() => shelf.data?.pages.flatMap((page) => page.results) ?? [], [shelf.data]);
   const drops = useMemo(() => rows.filter((drop) => !isSound(drop)), [rows]);
   const sounds = useMemo(() => rows.filter(isSound), [rows]);
-  const vibeRows = useMemo(() => vibes.data?.pages.flatMap((page) => page.results) ?? [], [vibes.data]);
+  // The Vibes shelf opted into repost entries too; the grid is a wall of the
+  // person's own clips, so entries are left to the Reposts tab.
+  const vibeRows = useMemo(
+    () =>
+      (vibes.data?.pages ?? [])
+        .flatMap((page) => page.results)
+        .filter((row): row is Drop => !("type" in row && row.type === "repost")),
+    [vibes.data],
+  );
+  const repostRows = useMemo(
+    () => repostShelfRows(reposts.data?.pages),
+    [reposts.data],
+  );
 
   /**
    * The server's own sentence for a wall, and whether a wall is what this is.
@@ -369,7 +402,8 @@ export function ProfileShelf({
    * through, and a payload that forgot to say so must not turn into a wall over
    * a grid that is right there.
    */
-  const gate = shelf.data?.pages?.[0]?.gate;
+  const gate =
+    shelf.data?.pages?.[0]?.gate ?? reposts.data?.pages?.[0]?.gate;
   const locked = gate ? gate.view === false && Boolean(gate.mode) : false;
 
   /**
@@ -380,7 +414,7 @@ export function ProfileShelf({
    * thing, and it fires the same "before they reach the gap" way.
    */
   const foot = useRef<HTMLDivElement>(null);
-  const active = tab === "vibes" ? vibes : shelf;
+  const active = tab === "vibes" ? vibes : tab === "reposts" ? reposts : shelf;
   useEffect(() => {
     const node = foot.current;
     if (!node || locked) return;
@@ -402,6 +436,7 @@ export function ProfileShelf({
   const pills: { key: Shelf; label: string; icon: typeof LayoutGrid }[] = [
     { key: "drops", label: t("Drops"), icon: LayoutGrid },
     { key: "vibes", label: t("Vibes"), icon: Play },
+    { key: "reposts", label: t("Reposts"), icon: Repeat2 },
     ...(hasShowcase ? [{ key: "showcase" as const, label: t("Showcase"), icon: Store }] : []),
     { key: "audios", label: t("Audios"), icon: AudioLines },
   ];
@@ -426,6 +461,55 @@ export function ProfileShelf({
 
   function body() {
     if (tab === "showcase") return <ShowcaseShelf username={username} mine={mine} />;
+    if (tab === "reposts") {
+      if (locked) {
+        return (
+          <div className={cn("py-12 text-center", showcase ? "px-1" : "px-[18px]")}>
+            <p className="text-[14px] font-semibold">{gate?.title || t("This account is private")}</p>
+            <p className="mx-auto mt-1 max-w-[320px] text-[12px] leading-5 text-dim">
+              {gate?.text || t("Keep this account to see what they put up.")}
+            </p>
+          </div>
+        );
+      }
+      if (reposts.isError) {
+        const error = reposts.error;
+        if (error instanceof ApiError && (error.status === 403 || error.status === 404)) {
+          return (
+            <div className={cn("py-12 text-center", showcase ? "px-1" : "px-[18px]")}>
+              <p className="text-[14px] font-semibold">{t("This account is private")}</p>
+              <p className="mx-auto mt-1 max-w-[320px] text-[12px] leading-5 text-dim">
+                {error.status === 404
+                  ? t("That account is not here.")
+                  : error.message || t("Keep this account to see what they put up.")}
+              </p>
+            </div>
+          );
+        }
+        return line(errorMessage(error));
+      }
+      if (!reposts.data) return spinner;
+      if (!repostRows.length && !reposts.isFetchingNextPage) {
+        return line(mine ? t("No reposts yet") : t("Nothing here yet."));
+      }
+      return (
+        <div className={cn("flex flex-col gap-3", showcase ? undefined : "px-[18px]")}>
+          {repostRows.map((entry) => (
+            <RepostCard key={String(entry.repost_id)} entry={entry} />
+          ))}
+          {reposts.isFetchingNextPage ? spinner : null}
+          {reposts.hasNextPage && !reposts.isFetchingNextPage ? (
+            <button
+              type="button"
+              onClick={() => void reposts.fetchNextPage()}
+              className="self-center rounded-full border border-line bg-card px-4 py-2 text-[12px] font-bold text-ink transition hover:border-accent/35 hover:bg-accent-5"
+            >
+              Load more
+            </button>
+          ) : null}
+        </div>
+      );
+    }
     if (shelf.isLoading) return spinner;
     if (shelf.isError) return line(errorMessage(shelf.error));
     if (locked) {

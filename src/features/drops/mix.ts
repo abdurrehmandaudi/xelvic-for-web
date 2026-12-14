@@ -30,8 +30,8 @@
  * `mix.test.ts`, which carries the phone's own numbers.
  */
 
-import { dropIsVibe } from "./model";
-import type { Drop } from "@/types/api";
+import { dropIsVibe, isRepostEntry } from "./model";
+import type { Drop, FeedEntry } from "@/types/api";
 
 /** How many feed cards one block of the weave covers. The app's `kMixBlock`. */
 export const MIX_BLOCK = 10;
@@ -178,26 +178,38 @@ export function filledWithVibes(shelf: Drop[], rail: number = RAIL_CLIPS): Drop[
  * twice, and a vibe list that runs out leaves the rest of the feed as drops
  * rather than inventing filler.
  */
-export function mixedFeed(input: {
-  drops: Drop[];
+export function mixedFeed<T extends FeedEntry>(input: {
+  drops: T[];
   vibes: Drop[];
   share: number;
   salt: number;
-}): Drop[] {
+}): (T | Drop)[] {
   const { drops, vibes } = input;
   const want = mixPerBlock(input.share);
   if (!want || !vibes.length) return [...drops];
-  const taken = new Set<string>(
-    // A Vibe that is already a card of its own — the server does not send one
-    // in the drops page, and the weave must not double it if it ever does.
-    drops.filter(dropIsVibe).map((row) => String(row.id)),
-  );
-  const out: Drop[] = [];
+  const taken = new Set<string>();
+  // A Vibe that is already a card of its own — the server does not send one
+  // in the drops page, and the weave must not double it if it ever does. A
+  // repost entry is not a card of its own and carries no `kind`.
+  for (const row of drops) {
+    if (isRepostEntry(row)) continue;
+    const card = row as Drop;
+    if (dropIsVibe(card)) taken.add(String(card.id));
+  }
+  const out: (T | Drop)[] = [];
   let next = 0;
   let block = -1;
   let slots: Set<number> = new Set();
-  for (let at = 0; at < drops.length; at++) {
-    const which = Math.floor(at / MIX_BLOCK);
+  // Only ordinary cards take a slot in the weave's block arithmetic. A repost
+  // entry stays exactly where the server put it and does not shift the slots
+  // of the cards around it.
+  let slot = 0;
+  for (const row of drops) {
+    if (isRepostEntry(row)) {
+      out.push(row);
+      continue;
+    }
+    const which = Math.floor(slot / MIX_BLOCK);
     // Asked once per block rather than once per card. The answer depends on the
     // block number and the salt alone, so asking again inside the block would
     // be the same shuffle worked out ten times.
@@ -205,7 +217,7 @@ export function mixedFeed(input: {
       block = which;
       slots = new Set(mixSlots(input.salt, which, want));
     }
-    if (slots.has(at % MIX_BLOCK)) {
+    if (slots.has(slot % MIX_BLOCK)) {
       while (next < vibes.length && taken.has(String(vibes[next].id))) next++;
       if (next < vibes.length) {
         taken.add(String(vibes[next].id));
@@ -213,7 +225,8 @@ export function mixedFeed(input: {
         next++;
       }
     }
-    out.push(drops[at]);
+    out.push(row);
+    slot += 1;
   }
   return out;
 }
@@ -254,8 +267,8 @@ export function mixedFeed(input: {
  */
 export function railClips(input: {
   shelf: Drop[];
-  /** The feed as it is drawn, Vibes woven in. */
-  woven: Drop[];
+  /** The feed as it is drawn, Vibes woven in and repost entries in place. */
+  woven: FeedEntry[];
   /** Whether the page is a filled one — the feed has run out. */
   filling?: boolean;
   rail?: number;
@@ -264,12 +277,11 @@ export function railClips(input: {
   const rail = input.rail ?? RAIL_CLIPS;
   const held = input.filling ? input.shelf.slice(0, rail) : input.shelf;
   if (input.filling) return held;
-  const head = new Set(
-    input.woven
-      .slice(0, input.head ?? MIX_BLOCK)
-      .filter(dropIsVibe)
-      .map((row) => String(row.id)),
-  );
+  const head = new Set<string>();
+  for (const row of input.woven.slice(0, input.head ?? MIX_BLOCK)) {
+    if (isRepostEntry(row)) continue;
+    if (dropIsVibe(row)) head.add(String(row.id));
+  }
   const free = held.filter((row) => !head.has(String(row.id)));
   return (free.length ? free : held).slice(0, rail);
 }

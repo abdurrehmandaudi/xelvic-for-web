@@ -43,6 +43,8 @@ export function alertLine(alert: Alert) {
   if (kind === "respond") return about === "vibe" ? "responded to your vibe" : "responded to your drop";
   if (kind === "note") return "left you a note";
   if (kind === "share") return about === "vibe" ? "passed your vibe on" : "passed your drop on";
+  if (kind === "repost") return about === "vibe" ? "reposted your vibe" : "reposted your drop";
+  if (kind === "quote") return about === "vibe" ? "quoted your vibe" : "quoted your drop";
   if (kind === "face") return about === "memory" ? "answered your Memory" : "answered your moment";
   if (kind === "mention") return about === "moment" ? "named you in a moment" : "named you in a respond";
   if (kind === "keep") return "started keeping you";
@@ -105,6 +107,9 @@ export function alertMarkLabel(alert: Alert) {
   // The shelf's news opens the thing itself rather than a conversation about
   // it, and "Open the comments" would be a sentence about a post.
   if (alert.kind === "studio") return "Open it";
+  // A repost or quote opens the original post itself, not a conversation
+  // about it.
+  if (alert.kind === "repost" || alert.kind === "quote") return "Open the post";
   // The door onto a friend's day is the moment itself, not a conversation
   // about it.
   if (alert.kind === "friend_moment") return "Open the moment";
@@ -130,6 +135,9 @@ export function alertTone(alert: Alert) {
     case "note":
       return 2;
     case "share":
+      return 4;
+    case "repost":
+    case "quote":
       return 4;
     case "face":
       return 6;
@@ -214,6 +222,8 @@ export function alertPath(alert: Alert): string | null {
   }
   const target = alert.target;
   if (!target) return null;
+  // A repost/quote row targets the original Drop or Vibe; the target's kind
+  // answers the same two doors every other row about a post uses.
   if (target.kind === "drop") return `/drops/${encodeURIComponent(String(target.id))}`;
   if (target.kind === "vibe") return `/drops?vibe=${encodeURIComponent(String(target.id))}`;
   if (target.kind === "moment") return `/moments?moment=${encodeURIComponent(String(target.id))}`;

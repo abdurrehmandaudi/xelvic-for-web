@@ -38,6 +38,35 @@ export const publicService = {
     );
     return response.data.vibe;
   },
+
+  /**
+   * The generated 1200×630 share image for a post, in the asked theme.
+   *
+   * Tokenless and public, the same door as the post itself: a share card is
+   * fetched by the browser before anything is sent, and a viewer who may see
+   * the post is somebody who may preview it. The answer is raw PNG bytes.
+   */
+  preview: async (
+    kind: "drop" | "vibe",
+    id: string,
+    theme: "light" | "dark" = "light",
+  ): Promise<Blob> => {
+    const response = await api.get<Blob>(
+      `/public/preview/${kind}/${encodeURIComponent(id)}/`,
+      { params: { theme }, responseType: "blob", skipAuth: true },
+    );
+    return response.data;
+  },
+
+  /** The generic preview card for a theme, when a post preview cannot be drawn. */
+  previewFallback: async (theme: "light" | "dark" = "light"): Promise<Blob> => {
+    const response = await api.get<Blob>("/public/preview/fallback/", {
+      params: { theme },
+      responseType: "blob",
+      skipAuth: true,
+    });
+    return response.data;
+  },
 };
 
 export default publicService;

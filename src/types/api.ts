@@ -298,6 +298,19 @@ export interface Drop {
   comments: number;
   shares: number;
   saves: number;
+  /** Additive repost count and whether this reader has passed the post on. */
+  reposts?: number;
+  reposted?: boolean;
+  /** The post's canonical public web address (`https://xelvic.com/d/<id>` or `/v/<id>`). */
+  share_url?: string;
+  /** Alias of `share_url`, matching the share route's own word. */
+  link?: string;
+  /**
+   * Public-page aliases for the counters, as `common.public_views` sends them.
+   * The public payload has no reader and names the counts `felt`/`responds`.
+   */
+  felt?: number;
+  responds?: number;
   liked: boolean;
   saved: boolean;
   mine: boolean;
@@ -379,6 +392,45 @@ export interface Drop {
    * to look up either.
    */
   recipe?: unknown;
+}
+
+/**
+ * One repost entry, as the shelves and opt-in feeds send it.
+ *
+ * A repost is a reference to the original: `reposter` is distinct from
+ * `original.author`, and `original` is the untouched Drop or Vibe card with its
+ * own creator, media, counts and player intact. The additive entry rides in the
+ * same `results` list as ordinary cards and is told apart by `type`.
+ */
+export interface RepostEntry {
+  type: "repost";
+  repost_id: ID;
+  reposter: UserCard;
+  thoughts: string;
+  created_at: string;
+  updated_at?: string;
+  original_kind: "drop" | "vibe";
+  original: Drop;
+}
+
+/** A feed page: ordinary Drops/Vibes plus opt-in repost entries. */
+export type FeedEntry = Drop | RepostEntry;
+
+/** The answer to `GET`/`POST /drops/<id>/repost/`. */
+export interface RepostStatus {
+  reposted: boolean;
+  reposts: number;
+  thoughts: string;
+  repost?: {
+    id?: ID;
+    reposter?: UserCard;
+    user?: UserCard;
+    thoughts?: string;
+    created_at?: string;
+    updated_at?: string;
+    original_kind?: "drop" | "vibe";
+    original_id?: ID;
+  };
 }
 
 /**
@@ -1459,6 +1511,20 @@ export interface AlertsPageData {
   unread: number;
   pinned: boolean;
   muted: boolean;
+}
+
+/** One cursor page of repost shelf entries, with the profile's own gate. */
+export interface RepostPage {
+  results: RepostEntry[];
+  next: string | null;
+  previous?: string | null;
+  gate?: {
+    view?: boolean;
+    mode?: string;
+    title?: string;
+    text?: string;
+  };
+  can_post?: boolean;
 }
 
 export interface AlertFlags {

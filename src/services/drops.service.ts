@@ -4,10 +4,13 @@ import type {
   ActivityData,
   Comment,
   Drop,
+  FeedEntry,
   ID,
   Note,
   Page,
   Poll,
+  RepostPage,
+  RepostStatus,
   UserCard,
 } from "@/types/api";
 
@@ -144,8 +147,8 @@ function noteTable(base: string): string {
  * of them on the first open is several times the weight of the cards under it.
  * The walk asks for the next hand as the thumb reaches it.
  */
-export const DROPS_FEED_FIRST = "/drops/?seen=strict";
-export const VIBES_FEED_FIRST = "/drops/vibes/?limit=8";
+export const DROPS_FEED_FIRST = "/drops/?seen=strict&reposts=1";
+export const VIBES_FEED_FIRST = "/drops/vibes/?limit=8&reposts=1";
 
 export const dropsService = {
   // ---- the shelf, a page at a time ----------------------------------------
@@ -153,15 +156,19 @@ export const dropsService = {
   /**
    * The feed. `next` is the server's own cursor, taken as the path it arrives
    * as (`apiPathFrom`), and the first ask is [DROPS_FEED_FIRST].
+   *
+   * `reposts=1` is this build opting into the additive repost entries the
+   * server merges into `results`; an older build that omits the flag keeps
+   * being dealt ordinary cards only.
    */
-  feed: async (next?: string): Promise<Page<Drop>> => {
-    const response = await api.get<Page<Drop>>(next ?? DROPS_FEED_FIRST);
+  feed: async (next?: string): Promise<Page<FeedEntry>> => {
+    const response = await api.get<Page<FeedEntry>>(next ?? DROPS_FEED_FIRST);
     return response.data;
   },
 
   /** The Vibes shelf, dealt the same way and a hand of eight at a time. */
-  vibesFeed: async (next?: string): Promise<Page<Drop>> => {
-    const response = await api.get<Page<Drop>>(next ?? VIBES_FEED_FIRST);
+  vibesFeed: async (next?: string): Promise<Page<FeedEntry>> => {
+    const response = await api.get<Page<FeedEntry>>(next ?? VIBES_FEED_FIRST);
     return response.data;
   },
 
@@ -294,6 +301,57 @@ export const dropsService = {
       `/${base}/${encodeURIComponent(id)}/share/`,
       body,
     );
+    return response.data;
+  },
+
+  // ---- passing a post on, and reading those shelves -----------------------
+
+  /**
+   * Repost a Drop or Vibe, optionally over a line of thoughts.
+   *
+   * A second POST with the same words is idempotent; a different line updates
+   * the existing repost (and an empty one clears it). The server answers the
+   * reader's state, the fresh count and the row.
+   */
+  repost: async (
+    base: string,
+    id: ID,
+    thoughts: string = "",
+  ): Promise<RepostStatus> => {
+    const response = await api.post<RepostStatus>(
+      `/${base}/${encodeURIComponent(id)}/repost/`,
+      { thoughts },
+    );
+    return response.data;
+  },
+
+  /** Take this reader's repost back; answers `{reposted:false, reposts}`. */
+  undoRepost: async (base: string, id: ID): Promise<RepostStatus> => {
+    const response = await api.delete<RepostStatus>(
+      `/${base}/${encodeURIComponent(id)}/repost/`,
+    );
+    return response.data;
+  },
+
+  /** Whether this reader has reposted the post, its count and their thoughts. */
+  repostStatus: async (base: string, id: ID): Promise<RepostStatus> => {
+    const response = await api.get<RepostStatus>(
+      `/${base}/${encodeURIComponent(id)}/repost/`,
+    );
+    return response.data;
+  },
+
+  /** One profile's repost shelf, cursor-paginated newest first. */
+  userReposts: async (username: string, next?: string): Promise<RepostPage> => {
+    const response = await api.get<RepostPage>(
+      next ?? `/reposts/users/${encodeURIComponent(username)}/`,
+    );
+    return response.data;
+  },
+
+  /** Everything this reader has passed on, newest first. */
+  myReposts: async (next?: string): Promise<RepostPage> => {
+    const response = await api.get<RepostPage>(next ?? "/reposts/mine/");
     return response.data;
   },
 

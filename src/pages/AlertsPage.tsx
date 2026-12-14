@@ -18,7 +18,9 @@ import {
   PhoneMissed,
   PlayCircle,
   PlusCircle,
+  Quote,
   Radio,
+  Repeat2,
   Sparkles,
   StickyNote,
   Store,
@@ -72,7 +74,11 @@ function KindGlyph({ alert, className }: { alert: Alert; className?: string }) {
           ? StickyNote
           : alert.kind === "share"
             ? Forward
-            : alert.kind === "face"
+            : alert.kind === "repost"
+              ? Repeat2
+              : alert.kind === "quote"
+                ? Quote
+                : alert.kind === "face"
               ? Sparkles
               : alert.kind === "mention"
                 ? AtSign

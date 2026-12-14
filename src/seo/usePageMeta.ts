@@ -93,6 +93,12 @@ export function applyPageMeta(meta: PageMeta): void {
       wanted.add(upsertMeta("property", "og:image:alt", meta.imageAlt));
       wanted.add(upsertMeta("name", "twitter:image:alt", meta.imageAlt));
     }
+    if (meta.imageWidth && meta.imageHeight) {
+      wanted.add(upsertMeta("property", "og:image:width", String(meta.imageWidth)));
+      wanted.add(upsertMeta("property", "og:image:height", String(meta.imageHeight)));
+      wanted.add(upsertMeta("name", "twitter:image:width", String(meta.imageWidth)));
+      wanted.add(upsertMeta("name", "twitter:image:height", String(meta.imageHeight)));
+    }
   }
   if (meta.publishedTime) {
     wanted.add(upsertMeta("property", "article:published_time", meta.publishedTime));

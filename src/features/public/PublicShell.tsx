@@ -34,7 +34,28 @@ export function PublicShell({ children, next }: { children: ReactNode; next: str
       </header>
       <main className="mx-auto w-full max-w-[920px] px-4 py-6 pb-16 sm:px-6">{children}</main>
       <footer className="mx-auto w-full max-w-[920px] px-4 pb-8 text-center text-[11px] leading-5 text-dim sm:px-6">
-        Xelvic — phone is the primary key. Accounts are created in the Xelvic mobile app.
+        <p>Xelvic — phone is the primary key. Accounts are created in the Xelvic mobile app.</p>
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[12px] font-bold">
+          <a
+            href="https://play.google.com/store/apps/details?id=com.xelvic.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-ink underline decoration-line underline-offset-4 hover:decoration-accent"
+          >
+            Get it on Google Play
+          </a>
+          <a
+            href="https://apps.apple.com/in/app/xelvic/id6823874635"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-ink underline decoration-line underline-offset-4 hover:decoration-accent"
+          >
+            Download on the App Store
+          </a>
+          <Link to={signInHref(next)} className="text-accent hover:underline">
+            Sign in
+          </Link>
+        </div>
       </footer>
     </div>
   );

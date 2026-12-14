@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { previewImageUrl } from "@/config/share";
 import type { Drop, Profile } from "@/types/api";
 import {
   canonicalUrl,
@@ -115,6 +116,19 @@ describe("page metadata", () => {
     expect(meta.jsonLd?.some((node) => node["@type"] === "VideoObject")).toBe(true);
   });
 
+  it("points the post's metadata at the canonical public path and 1200×630 preview", () => {
+    const meta = metaForDrop(drop(), "/drops/d1");
+    expect(meta.path).toBe("/d/d1");
+    expect(meta.image).toBe(previewImageUrl("drop", "d1", "light"));
+    expect(meta.imageWidth).toBe(1200);
+    expect(meta.imageHeight).toBe(630);
+
+    const vibe = metaForDrop(drop({ kind: "vibe" }), "/vibes/d1", "vibe");
+    expect(vibe.path).toBe("/v/d1");
+    expect(vibe.image).toBe(previewImageUrl("vibe", "d1", "light"));
+    expect(SITE_ORIGIN).toBe("https://xelvic.com");
+  });
+
   it("does not index a post whose author is private", () => {
     const author = drop().author;
     const meta = metaForDrop(
@@ -186,5 +200,22 @@ describe("text helpers", () => {
   it("uses the first non-empty line as a post headline", () => {
     expect(postHeadline("\n\n  first line \nsecond", "fallback")).toBe("first line");
     expect(postHeadline("   ", "fallback")).toBe("fallback");
+  });
+
+  it("truncates Unicode text without splitting a code point or grapheme", () => {
+    const hindi = "नमस्ते दुनिया, आज का दिन अच्छा है";
+    const cut = truncate(hindi, 12);
+    expect(cut.endsWith("…")).toBe(true);
+    expect(cut).not.toContain("�");
+    expect(Array.from(cut).join("")).toBe(cut);
+
+    const urdu = "السلام علیکم اور خوش آمدید";
+    const urduCut = truncate(urdu, 10);
+    expect(urduCut.endsWith("…")).toBe(true);
+    expect(urduCut.length).toBeGreaterThan(1);
+
+    // A joined emoji is one grapheme and is never sliced in half.
+    const family = "👨‍👩‍👧‍👦";
+    expect(truncate(family + family, 1)).toBe(`${family}…`);
   });
 });

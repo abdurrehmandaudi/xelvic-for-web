@@ -30,6 +30,8 @@ import { SheetRow } from "@/features/profile/parts";
 import { DropCard } from "@/features/drops/DropCard";
 import { DropComposer, type ComposerMode } from "@/features/drops/DropComposer";
 import { EditDrop } from "@/features/drops/EditDrop";
+import { RepostCard } from "@/features/drops/RepostCard";
+import { collectFeedEntries } from "@/features/drops/repost";
 import { SensitiveVeil } from "@/features/drops/SensitiveVeil";
 import { SuggestShelf } from "@/features/drops/SuggestShelf";
 import { VibeViewer } from "@/features/drops/VibeViewer";
@@ -42,7 +44,7 @@ import {
   shelfOrder,
   walkOf,
 } from "@/features/drops/mix";
-import { dropIsClip } from "@/features/drops/model";
+import { dropIsClip, feedEntryKey, isRepostEntry } from "@/features/drops/model";
 import {
   dismissKind,
   loadSuggestState,
@@ -57,7 +59,7 @@ import { count, timeAgoShort } from "@/utils/format";
 import { useAuth } from "@/hooks/useAuth";
 import { useTheme } from "@/hooks/useTheme";
 import { useWideScreen } from "@/hooks/useWideScreen";
-import type { Drop, Page } from "@/types/api";
+import type { Drop, FeedEntry, Page } from "@/types/api";
 
 function Aside() {
   const { design } = useTheme();
@@ -346,6 +348,40 @@ function CreateRow({
   );
 }
 
+/** One row of the feed: an ordinary card or a repost wrapping its original. */
+function FeedRow({
+  item,
+  onOpen,
+  onRemoved,
+}: {
+  item: FeedEntry;
+  onOpen: (drop: Drop) => void;
+  onRemoved: (id: string) => void;
+}) {
+  if (isRepostEntry(item)) {
+    const original = item.original;
+    return (
+      <RepostCard
+        entry={item}
+        onOpen={
+          dropIsClip(original) ? () => onOpen(original) : undefined
+        }
+        onRemoved={onRemoved}
+      />
+    );
+  }
+  return (
+    <DropCard
+      drop={item}
+      // A clip in the feed has somewhere to be opened, and it is the same
+      // place whether it is a Vibe the weave wove in or a plain video
+      // somebody posted: the walk. A picture is left alone, as on the phone.
+      onOpen={dropIsClip(item) ? () => onOpen(item) : undefined}
+      onRemoved={onRemoved}
+    />
+  );
+}
+
 export function DropsPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
@@ -368,7 +404,7 @@ export function DropsPage() {
   const feed = useInfiniteQuery(dropsFeedQuery);
 
   const vibes = useInfiniteQuery(dropsVibesQuery);
-  const vibeRows = useMemo(() => {
+  const vibeRows = useMemo<Drop[]>(() => {
     // A hand dealt twice is one clip, not two tiles with the same key. The
     // server deals one shelf the first time and the walk asks for hands after
     // that, so a clip can arrive in two of them — the app's `_fillMore` drops
@@ -376,9 +412,13 @@ export function DropsPage() {
     const seen = new Set<string>();
     return (vibes.data?.pages ?? [])
       .flatMap((page) => page.results)
-      .filter((vibe) => {
-        if (seen.has(vibe.id)) return false;
-        seen.add(vibe.id);
+      .filter((row): row is Drop => {
+        // Repost entries ride in the same results list behind `reposts=1`;
+        // the walk is a shelf of clips, so an entry's original is left to
+        // the Drops feed / profile Reposts tab where a repost header can draw.
+        if (isRepostEntry(row)) return false;
+        if (seen.has(row.id)) return false;
+        seen.add(row.id);
         return true;
       });
   }, [vibes.data]);
@@ -474,16 +514,10 @@ export function DropsPage() {
     }, { replace: true });
   }
 
-  const drops = useMemo(() => {
-    const seen = new Set<string>();
-    return (feed.data?.pages ?? [])
-      .flatMap((page) => page.results)
-      .filter((drop) => {
-        if (seen.has(drop.id)) return false;
-        seen.add(drop.id);
-        return true;
-      });
-  }, [feed.data]);
+  const drops = useMemo<FeedEntry[]>(
+    () => collectFeedEntries(feed.data?.pages ?? []),
+    [feed.data],
+  );
 
   // An empty first page is two answers and the server says which: a corpus
   // with nothing in it, or a corpus this reader has finished. The app draws
@@ -564,7 +598,7 @@ export function DropsPage() {
       if (closedShelves.has(key)) continue;
       byAfter.set(spot.after, [...(byAfter.get(spot.after) ?? []), spot]);
     }
-    const out: Array<{ drop: Drop } | { spot: SuggestSpot }> = [];
+    const out: Array<{ drop: FeedEntry } | { spot: SuggestSpot }> = [];
     woven.forEach((drop, index) => {
       out.push({ drop });
       for (const spot of byAfter.get(index + 1) ?? []) out.push({ spot });
@@ -635,22 +669,26 @@ export function DropsPage() {
    */
   function forget(id: string) {
     const sweep = (
-      old: InfiniteData<Page<Drop>, string | undefined> | undefined,
+      old: InfiniteData<Page<FeedEntry>, string | undefined> | undefined,
     ) =>
       old
         ? {
             ...old,
             pages: old.pages.map((page) => ({
               ...page,
-              results: page.results.filter((row) => String(row.id) !== id),
+              results: page.results.filter((row) =>
+                isRepostEntry(row)
+                  ? String(row.original.id) !== id
+                  : String(row.id) !== id,
+              ),
             })),
           }
         : old;
-    queryClient.setQueryData<InfiniteData<Page<Drop>, string | undefined>>(
+    queryClient.setQueryData<InfiniteData<Page<FeedEntry>, string | undefined>>(
       dropsFeedQuery.queryKey,
       sweep,
     );
-    queryClient.setQueryData<InfiniteData<Page<Drop>, string | undefined>>(
+    queryClient.setQueryData<InfiniteData<Page<FeedEntry>, string | undefined>>(
       dropsVibesQuery.queryKey,
       sweep,
     );
@@ -820,28 +858,13 @@ export function DropsPage() {
                       onEmpty={() => dropShelf(row.spot)}
                     />
                   ) : (
-                    <div key={row.drop.id} className="feed-item">
-                    <DropCard
-                      drop={row.drop}
-                    // Each card is its own box: a card below the fold is not laid
-                    // out or painted until the scroll nears it, which is what
-                    // keeps a fifty-drop feed's first paint as cheap as a five.
-                    // A clip in the feed has somewhere to be opened, and it is
-                    // the same place whether it is a Vibe the weave wove in or a
-                    // plain video somebody posted: the walk. The app's own rule —
-                    // `DropVideo.onOpen` is `isVibe ? openVibe : _openFrame`, and
-                    // `_openFrame` is `openClip`, which is `openVibe`. The owner's
-                    // report of 2026-11-06 is that this was missing here: *"app me
-                    // drops ke for you post me video post par click karne par ek
-                    // dusare page me wo video open hota hai waise isme nahi ho
-                    // raha hai"*.
-                    //
-                    // A picture is still left alone, which is the app's answer
-                    // too: nothing on the phone happens on a tap on a still.
-                    onOpen={dropIsClip(row.drop) ? () => openVibe(row.drop) : undefined}
-                    onRemoved={forget}
-                  />
-                  </div>
+                    <div key={feedEntryKey(row.drop)} className="feed-item">
+                      <FeedRow
+                        item={row.drop}
+                        onOpen={openVibe}
+                        onRemoved={forget}
+                      />
+                    </div>
                   ),
                 )}
                 {filling ? (
@@ -963,7 +986,7 @@ export function DropsPage() {
         // either kind and a clip is not in the feed's own pages.
         drop={
           editId
-            ? drops.find((row) => String(row.id) === editId) ??
+            ? drops.find((row): row is Drop => !isRepostEntry(row) && String(row.id) === editId) ??
               shelf.find((row) => String(row.id) === editId) ??
               null
             : null

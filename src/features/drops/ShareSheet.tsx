@@ -1,6 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, Check, ChevronRight, Link2, Search, X } from "lucide-react";
+import {
+  ArrowUp,
+  Check,
+  ChevronRight,
+  Copy,
+  Link2,
+  Search,
+  X,
+} from "lucide-react";
+import { FaFacebookF, FaTelegram, FaWhatsapp } from "react-icons/fa6";
 import { FiShare2 } from "react-icons/fi";
 import { cn } from "@/utils/cn";
 import { Avatar } from "@/components/ui/Avatar";
@@ -13,21 +22,27 @@ import { DELETED_ACCOUNT } from "@/utils/format";
 import { useToast } from "@/hooks/useToast";
 import type { Drop, ThreadCard } from "@/types/api";
 import { threadGone } from "@/features/convo/model";
+import {
+  copyText,
+  nativeShareSupported,
+  shareChannels,
+  shareKindOf,
+  shareLinkFrom,
+  type ShareChannelKey,
+} from "@/config/share";
 import { dropBase } from "./model";
+import { ShareImage } from "./ShareImage";
 
 /**
- * The share sheet, ported from `showShare` in `screens/drop_sheets.dart` and the
- * `ShareCard` it builds (`screens/sheets.dart`).
+ * The share sheet, ported from `showShare` in `screens/drop_sheets.dart` and
+ * the `ShareCard` it builds (`screens/sheets.dart`), now with the web's own
+ * smart-sharing rows.
  *
- * The shape is the app's, card for card: a search box, a pinned send button that
- * only exists while somebody is ticked, a strip of faces that tick in and out,
- * and the ways out of the app under one head. It used to be a list of three rows
- * with one tap-and-go convo list underneath, which is a different sheet from the
- * one the phone draws — and a tap-and-go list cannot send a post to three people
- * at once, which is the thing the strip is for.
- *
- * What a share *is* decides what is written down, and the backend is explicit
- * about it — `DropShare.Where` and `services.share`:
+ * The shape of the convo half is the app's, card for card: a search box, a
+ * pinned send button that only exists while somebody is ticked, and a strip of
+ * faces that tick in and out. What a share *is* decides what is written down,
+ * and the backend is explicit about it — `DropShare.Where` and
+ * `services.share`:
  *
  * - A convo is the only road that reaches somebody, and it is one request per
  *   convo: `{thread}` sends the card *and* records the hand-off together, so a
@@ -36,10 +51,11 @@ import { dropBase } from "./model";
  *   carries one drop to many — so one refusal must not sink the rest: the tally
  *   counts what landed and the sheet is closed only when something did.
  * - Handing it to another app is `where: "sheet"`, and it is only sent once the
- *   browser's own share sheet reports that the hand-off happened.
- * - Copying a link writes **nothing**. `where: "link"` is the legacy value and
- *   is deliberately not in `SENT`, because a copy is not a share: nobody was
- *   sent anything.
+ *   hand-off actually happened: `navigator.share` resolves, or a destination's
+ *   share composer is opened. A dismissed native sheet writes nothing.
+ * - Copying a link, downloading the preview PNG, or changing the preview theme
+ *   writes **nothing**. `where: "link"` is the legacy value and is deliberately
+ *   not in `SENT`, because a copy is not a share: nobody was sent anything.
  *
  * "Put it on your Moments" is on the app's list and is not drawn here. The phone
  * opens its moments editor on the drop's own file; the web's composer takes
@@ -47,11 +63,9 @@ import { dropBase } from "./model";
  * would open an empty composer. It is listed as missing in the README instead of
  * being drawn as a button that does nothing.
  *
- * "Copy a link" is here and is not on the app's sheet any more: the app removed
- * it on 2026-10-27 because the phone's own sheet has a copy action
- * (*"copy link hata do, uski jagah ... whatsapp insta ye sab dikhe"*). A browser
- * often has no sheet to open at all — desktop Chrome and Safari do not — and the
- * link is then the only way the post leaves the page, so the row stays.
+ * Every link this sheet copies or opens is the canonical public address —
+ * `https://xelvic.com/d/<id>` or `/v/<id>` — never the API path the request
+ * itself travelled over.
  */
 /** What a convo is called: its own title, or the person on the other side. */
 function titleOf(thread: ThreadCard) {
@@ -72,6 +86,24 @@ function hay(thread: ThreadCard) {
   return [titleOf(thread), other?.name, other?.username].filter(Boolean).join(" ").toLowerCase();
 }
 
+function openExternal(href: string): boolean {
+  if (typeof document === "undefined") return false;
+  const anchor = document.createElement("a");
+  anchor.href = href;
+  anchor.target = "_blank";
+  anchor.rel = "noopener noreferrer";
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  return true;
+}
+
+const CHANNELS: Record<ShareChannelKey, { label: string; icon: ReactNode }> = {
+  whatsapp: { label: "WhatsApp", icon: <FaWhatsapp className="size-[20px]" /> },
+  telegram: { label: "Telegram", icon: <FaTelegram className="size-[20px]" /> },
+  facebook: { label: "Facebook", icon: <FaFacebookF className="size-[18px]" /> },
+};
+
 export function ShareSheet({
   drop,
   open,
@@ -85,7 +117,7 @@ export function ShareSheet({
    * How many shares were actually written, so the caller's count moves by what
    * happened rather than by one. A share into three convos is three rows on the
    * server, and the card under the sheet counts the same thing the poster's
-   * number does. Never called for a copy: nothing was written.
+   * number does. Never called for a copy or a download: nothing was written.
    */
   onShared?: (sent: number) => void;
 }) {
@@ -98,6 +130,7 @@ export function ShareSheet({
   // A Vibe and a drop share through two routes — `/drops/{id}/share/` and
   // `/drops/vibes/{id}/share/` — and the request is otherwise identical.
   const base = dropBase(drop);
+  const kind = shareKindOf(drop);
 
   // Asked for when the sheet opens and not when the page mounts: `_Share._load`
   // is the app's same decision. The ticks are cleared with it, so a share that
@@ -114,6 +147,7 @@ export function ShareSheet({
     setQuery("");
     setChosen(new Set());
     setSending(false);
+    setBusy(null);
   }, [open]);
 
   const people = useMemo(() => threads.data?.threads ?? [], [threads.data]);
@@ -143,15 +177,42 @@ export function ShareSheet({
   }
 
   /**
-   * The link, which two of the rows here need and neither of them owns.
+   * The link, which every row needs and none of them owns.
    *
    * Asked for with no `where` at all so the server writes nothing: this is the
-   * read that gets the address, and it is deliberately not a share. Which road
-   * was taken is said afterwards, and only for the roads that reach somebody.
+   * read that gets the address, and it is deliberately not a share. The answer
+   * is run through `shareLinkFrom` so an API path or a legacy spelling can
+   * never leave the sheet as the shared address.
    */
   async function link(): Promise<string> {
     const answer = await dropsService.share(base, drop.id);
-    return answer.link ?? "";
+    return shareLinkFrom(
+      answer.link ?? drop.share_url ?? drop.link,
+      kind,
+      String(drop.id),
+    );
+  }
+
+  /** One real out-of-app hand-off: record it and move the reader's count. */
+  async function recordShare() {
+    await dropsService.share(base, drop.id, { where: "sheet" });
+    onShared?.(1);
+  }
+
+  async function copyUrl(url: string) {
+    const copied = await copyText(url);
+    if (copied) {
+      toast({
+        title: "Link copied.",
+        description: "The canonical public link is on your clipboard.",
+        tone: "success",
+      });
+    } else {
+      // A browser that refuses the clipboard is not a failure of the link:
+      // the address is real and there is nowhere else to put it, so it is
+      // shown rather than swallowed.
+      toast({ title: "The link is ready", description: url, tone: "info" });
+    }
   }
 
   async function copyLink() {
@@ -159,15 +220,7 @@ export function ShareSheet({
     setBusy("link");
     try {
       const url = await link();
-      try {
-        await navigator.clipboard.writeText(url);
-        toast({ title: "Link copied", description: "It opens where the drop lives.", tone: "success" });
-      } catch {
-        // A browser that refuses the clipboard is not a failure of the share:
-        // the address is real and there is nowhere else to put it, so it is
-        // shown rather than swallowed.
-        toast({ title: "The link is ready", description: url, tone: "info" });
-      }
+      await copyUrl(url);
       onClose();
     } catch (error) {
       toast({ title: "Could not share that", description: errorMessage(error), tone: "error" });
@@ -177,28 +230,78 @@ export function ShareSheet({
   }
 
   /**
-   * Hand it to another app, and say so only once it has actually gone.
-   *
-   * `navigator.share` is the browser's own sheet and it resolves when the person
-   * picked a destination — which is exactly the moment the phone app reports
-   * `where: "sheet"`. It is never recorded before that, and a dismissed sheet
-   * (which rejects) writes nothing, so a share count cannot be moved by somebody
-   * opening a sheet and closing it again.
+   * Send the canonical link through the browser's own share sheet, and say so
+   * only once it has actually gone. A dismissed sheet (`AbortError`) writes
+   * nothing; a browser that refuses the call falls back to copying the link,
+   * which also writes nothing.
    */
-  async function shareOut() {
-    if (busy || !("share" in navigator)) return;
-    setBusy("sheet");
+  async function shareNative() {
+    if (busy) return;
+    if (!nativeShareSupported()) {
+      await copyLink();
+      return;
+    }
+    setBusy("share-link");
     try {
       const url = await link();
-      await navigator.share({ url, title: drop.author.name || drop.author.username });
-      await dropsService.share(base, drop.id, { where: "sheet" });
-      onShared?.(1);
+      try {
+        await navigator.share({
+          url,
+          title: drop.author.name || drop.author.username || "Xelvic",
+        });
+      } catch (error) {
+        if ((error as DOMException)?.name === "AbortError") return;
+        // A browser that offers the member but refuses the call falls back to
+        // copying the canonical link, which records nothing.
+        await copyUrl(url);
+        onClose();
+        return;
+      }
+      try {
+        await recordShare();
+      } catch {
+        // The sheet already handed the link on; a missed count is not a failed
+        // share.
+      }
       toast({ title: "Sent.", tone: "success" });
       onClose();
     } catch (error) {
-      // A dismissed sheet is not an error to report: the person decided not to,
-      // and nothing was written. Anything else is said.
-      if ((error as DOMException)?.name === "AbortError") return;
+      toast({
+        title: "Could not share that",
+        description: errorMessage(error),
+        tone: "error",
+      });
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  /**
+   * Open one destination's own share composer. The hand-off is recorded only
+   * after the composer opened; a refused/blocked open records nothing.
+   */
+  async function shareTo(channel: ShareChannelKey) {
+    if (busy) return;
+    setBusy(channel);
+    try {
+      const url = await link();
+      const authorName = drop.author.name || drop.author.username;
+      const destination = shareChannels({
+        url,
+        title: authorName ? `${authorName} on Xelvic` : "Xelvic",
+      }).find((row) => row.key === channel);
+      if (!destination) throw new Error("That destination is not available.");
+      if (!openExternal(destination.href)) {
+        throw new Error("The browser could not open that app.");
+      }
+      try {
+        await recordShare();
+      } catch {
+        // The destination opened, so the share really left; a missed count is
+        // not worth telling somebody their share failed.
+      }
+      onClose();
+    } catch (error) {
       toast({ title: "Could not share that", description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(null);
@@ -248,6 +351,7 @@ export function ShareSheet({
   }
 
   const sendLabel = chosen.size === 1 ? "Send to 1 person" : `Send to ${chosen.size} people`;
+  const canShareNatively = nativeShareSupported();
 
   return (
     <Modal
@@ -257,10 +361,9 @@ export function ShareSheet({
       description="Where it goes decides whether anybody is told."
       size="md"
     >
-      <div className="pb-1">
-        {/* The box narrows the convos already in hand. The app's card is handed
-            no people search on this road — `_Share` passes only the threads
-            page — so nothing is asked of a server here either. */}
+      <div className="pb-3">
+        {/* Keep the convo strip first — sending to people you know is the
+            primary act, and the outside-app options sit below it. */}
         <div className="px-4 pb-2.5 pt-1">
           <div className="flex items-center gap-2 rounded-full border border-line bg-[color-mix(in_srgb,var(--ink)_3%,var(--card))] px-3.5 transition focus-within:border-[color-mix(in_srgb,var(--accent)_38%,var(--line))] focus-within:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_9%,transparent)]">
             <Search className="size-[18px] shrink-0 text-dim" aria-hidden />
@@ -276,7 +379,7 @@ export function ShareSheet({
                 type="button"
                 onClick={() => setQuery("")}
                 aria-label="Clear the search"
-                className="inline-flex flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] size-7"
+                className="inline-flex size-7 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
               >
                 <X className="size-4" />
               </button>
@@ -374,30 +477,71 @@ export function ShareSheet({
           </div>
         ) : null}
 
-        <p className="px-4 pb-0.5 pt-2.5 text-[12px] font-bold tracking-[0.4px] text-dim">
+        <div className="pt-3">
+          <ShareImage drop={drop} recordShare={recordShare} onDone={onClose} />
+        </div>
+
+        <p className="px-4 pb-1.5 pt-1 text-[12px] font-bold tracking-[0.4px] text-dim">
           Outside app
         </p>
-        {/* Only drawn where the browser has a sheet to open: a row that could not
-            hand anything anywhere would be a row that does nothing. The test is
-            on the member rather than on `navigator.share` being present, because
-            the type says it always is — desktop browsers that have the member
-            still refuse the call, and that refusal is handled above. */}
-        {typeof navigator !== "undefined" && "share" in navigator ? (
-          <Row
-            icon={<FiShare2 className="size-[18px]" />}
-            label="Another app"
-            line="Through this browser's own share sheet"
-            onClick={() => void shareOut()}
-            busy={busy === "sheet"}
-          />
-        ) : null}
+
         <Row
           icon={<Link2 className="size-[18px]" />}
-          label="Copy a link"
+          label="Share link"
+          line={
+            canShareNatively
+              ? "Open this device's share sheet"
+              : "Copy the public link"
+          }
+          onClick={() => void shareNative()}
+          busy={busy === "share-link" || (!canShareNatively && busy === "link")}
+        />
+        <Row
+          icon={<Copy className="size-[18px]" />}
+          label="Copy link"
           line="Nobody is told, and it is not counted"
           onClick={() => void copyLink()}
           busy={busy === "link"}
         />
+
+        <div className="grid grid-cols-3 gap-2 px-4 pb-2 pt-1">
+          {(Object.keys(CHANNELS) as ShareChannelKey[]).map((key) => {
+            const channel = CHANNELS[key];
+            const channelBusy = busy === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => void shareTo(key)}
+                disabled={busy !== null}
+                aria-label={`Share to ${channel.label}`}
+                className="group flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-[14px] border border-line bg-card px-2 py-2.5 text-center transition hover:border-[color-mix(in_srgb,var(--accent)_32%,var(--line))] hover:bg-[color-mix(in_srgb,var(--accent)_5%,transparent)] disabled:cursor-not-allowed disabled:opacity-55"
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-accent transition group-hover:border-[color-mix(in_srgb,var(--accent)_38%,var(--line))]">
+                  {channelBusy ? <Spinner className="size-4" /> : channel.icon}
+                </span>
+                <span className="text-[12px] font-extrabold">{channel.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Only drawn where the browser has a sheet to open: a row that could not
+            hand anything anywhere would be a row that does nothing. */}
+        {canShareNatively ? (
+          <Row
+            icon={<FiShare2 className="size-[18px]" />}
+            label="More apps"
+            line="Through this browser's own share sheet"
+            onClick={() => void shareNative()}
+            busy={busy === "share-link"}
+          />
+        ) : null}
+
+        <p className="px-4 pt-2 text-[10.5px] leading-4 text-dim">
+          Links open on xelvic.com. Sending to a convo or another app counts as a share;
+          copying a link or saving the image does not.
+        </p>
       </div>
     </Modal>
   );
@@ -411,7 +555,7 @@ function Row({
   onClick,
   busy,
 }: {
-  icon: React.ReactNode;
+  icon: ReactNode;
   label: string;
   line: string;
   onClick: () => void;
@@ -425,7 +569,7 @@ function Row({
       className="group flex w-full items-center gap-3 rounded-[14px] px-3.5 py-2.5 text-left transition hover:bg-[color-mix(in_srgb,var(--accent)_7%,transparent)] disabled:opacity-50"
     >
       <span className="flex size-10 shrink-0 items-center justify-center rounded-[13px] border border-[color-mix(in_srgb,var(--accent)_18%,var(--line))] bg-[var(--accent-soft)] text-accent transition group-hover:border-[color-mix(in_srgb,var(--accent)_38%,var(--line))]">
-        {icon}
+        {busy ? <Spinner className="size-4" /> : icon}
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[13.5px] font-extrabold">{label}</span>

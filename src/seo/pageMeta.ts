@@ -1,5 +1,11 @@
 import type { Drop, Profile } from "@/types/api";
 import {
+  PREVIEW_HEIGHT,
+  PREVIEW_WIDTH,
+  previewImageUrl,
+  shareKindOf,
+} from "@/config/share";
+import {
   absoluteImage,
   canonicalUrl,
   DEFAULT_DESCRIPTION,
@@ -43,6 +49,8 @@ export interface PageMeta {
   path?: string;
   image?: string | null;
   imageAlt?: string;
+  imageWidth?: number;
+  imageHeight?: number;
   type?: "website" | "profile" | "article" | "video.other";
   robots?: string;
   locale?: string;
@@ -124,14 +132,24 @@ export function metaForDrop(
   path: string,
   kind: "drop" | "vibe" = "drop",
 ): PageMeta {
-  const url = canonicalUrl(path);
+  // The canonical public path is always the one-letter `/d/<id>` or `/v/<id>`,
+  // even when a legacy house-style path was handed in; the server-rendered
+  // share pages emit the same address.
+  const shareKind = kind === "vibe" ? "vibe" : shareKindOf(drop);
+  const canonicalPath = PUBLIC_ROUTES[shareKind](String(drop.id));
+  const url = canonicalUrl(canonicalPath || path);
   const authorUrl = canonicalUrl(PUBLIC_ROUTES.profile(drop.author.username));
   const authorName = drop.author.name || drop.author.username;
   const isVideo = kind === "vibe" || drop.kind === "video";
-  const image =
+  // The 1200×630 social card is what the server renders for an unfurl; the
+  // attribute image stays as an honest fallback if the preview route is absent.
+  const fallbackImage =
     absoluteImage(drop.asset?.thumbnail_url ?? drop.asset?.content_url) ??
     absoluteImage(drop.author.avatar) ??
     DEFAULT_IMAGE;
+  const image = drop.id
+    ? previewImageUrl(shareKind, String(drop.id), "light")
+    : fallbackImage;
   const title = postHeadline(
     drop.body,
     isVideo ? `A vibe by ${authorName}` : `A drop by ${authorName}`,
@@ -143,11 +161,13 @@ export function metaForDrop(
   return {
     title: `${title} · ${SITE_NAME}`,
     description,
-    path,
+    path: canonicalPath || path,
     image,
     imageAlt: drop.asset?.original_name
       ? `${drop.asset.original_name} — shared by ${authorName}`
       : `${authorName} on ${SITE_NAME}`,
+    imageWidth: drop.id ? PREVIEW_WIDTH : undefined,
+    imageHeight: drop.id ? PREVIEW_HEIGHT : undefined,
     type: isVideo ? "video.other" : "article",
     robots: authorPrivate ? NOINDEX : INDEX,
     locale: DEFAULT_LOCALE,

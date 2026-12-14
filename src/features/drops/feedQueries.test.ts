@@ -29,8 +29,8 @@ const mock = vi.hoisted(() => ({
 }));
 
 vi.mock("@/services/drops.service", () => ({
-  DROPS_FEED_FIRST: "/drops/?seen=strict",
-  VIBES_FEED_FIRST: "/drops/vibes/?limit=8",
+  DROPS_FEED_FIRST: "/drops/?seen=strict&reposts=1",
+  VIBES_FEED_FIRST: "/drops/vibes/?limit=8&reposts=1",
   dropsService: {
     feed: async (next?: string) => {
       mock.asked.push(next ?? "(no cursor)");
@@ -99,8 +99,8 @@ describe("the feed's own query options", () => {
     // impossible, because the behaviour read `options.getNextPageParam` before
     // it reached this line.
     expect(mock.asked).toEqual([
-      "/drops/?seen=strict",
-      "/drops/?seen=strict",
+      "/drops/?seen=strict&reposts=1",
+      "/drops/?seen=strict&reposts=1",
       "/drops/?seen=strict&cursor=abc",
     ]);
   });

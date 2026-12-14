@@ -1,5 +1,26 @@
 import { dropsService } from "@/services/drops.service";
-import type { Asset, Drop, Poll } from "@/types/api";
+import type { Asset, Drop, FeedEntry, Poll, RepostEntry } from "@/types/api";
+
+/**
+ * Whether a feed row is a repost entry rather than an ordinary card.
+ *
+ * The server merges repost entries into the same `results` list behind the
+ * `reposts=1` opt-in; the additive marker is `type: "repost"` beside the
+ * embedded `original` card. Read through one guard so no screen guesses from
+ * a missing `id`.
+ */
+export function isRepostEntry(value: unknown): value is RepostEntry {
+  if (!value || typeof value !== "object") return false;
+  const row = value as Partial<RepostEntry>;
+  return row.type === "repost" && Boolean(row.original) && Boolean(row.repost_id);
+}
+
+/** A stable key for either kind of feed row. */
+export function feedEntryKey(entry: FeedEntry): string {
+  return isRepostEntry(entry)
+    ? `repost:${String(entry.repost_id)}`
+    : `drop:${String(entry.id)}`;
+}
 
 /**
  * What a drop *is*, asked in one place.

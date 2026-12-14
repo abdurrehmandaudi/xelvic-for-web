@@ -29,7 +29,7 @@ import { FLOAT, VibeSlide } from "@/features/drops/VibeSlide";
 import { reportVibesShown } from "@/features/drops/reco";
 import { ReportSheet } from "@/features/report/ReportSheet";
 import { dropsService } from "@/services/drops.service";
-import { dropBase } from "@/features/drops/model";
+import { dropBase, isRepostEntry } from "@/features/drops/model";
 import { useToast } from "@/hooks/useToast";
 import { errorMessage } from "@/utils/errors";
 import type { Drop } from "@/types/api";
@@ -109,9 +109,12 @@ export function VibesPanel({ onClose }: { onClose: () => void }) {
     const seen = new Set<string>();
     return (data?.pages ?? [])
       .flatMap((page) => page.results)
-      .filter((vibe) => {
-        if (seen.has(vibe.id)) return false;
-        seen.add(vibe.id);
+      .filter((row): row is Drop => {
+        // Repost entries ride in the same results list behind `reposts=1`;
+        // this walk is a shelf of clips and draws originals by id.
+        if (isRepostEntry(row)) return false;
+        if (seen.has(row.id)) return false;
+        seen.add(row.id);
         return true;
       });
   }, [data]);

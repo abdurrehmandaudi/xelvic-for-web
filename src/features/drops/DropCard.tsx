@@ -31,6 +31,7 @@ import { DropMenu } from "./DropMenu";
 import { frameBox } from "./frame";
 import { KeepButton } from "./KeepButton";
 import { PollBlock } from "./PollBlock";
+import { RepostControl } from "./RepostControl";
 import { SensitiveVeil } from "./SensitiveVeil";
 import { ShareSheet } from "./ShareSheet";
 import { StatsSheet } from "./StatsSheet";
@@ -82,6 +83,7 @@ export function DropCard({
   detailed,
   asPost,
   read = true,
+  embedded = false,
   onOpen,
 }: {
   drop: Drop;
@@ -127,6 +129,12 @@ export function DropCard({
    * reader did not earn by opening anything.
    */
   read?: boolean;
+  /**
+   * Drawn inside a repost wrapper that already owns the card's border and
+   * radius. The card's own box and shadow come off so one row is not two
+   * frames, while its header, media, player, actions and sheets stay whole.
+   */
+  embedded?: boolean;
 }) {
   const [drop, setDrop] = useState(incoming);
   const [liked, setLiked] = useState(Boolean(incoming.liked));
@@ -281,6 +289,7 @@ export function DropCard({
         onClick={() => setCommentsOpen(true)}
         glyph={<FaRegCommentDots className="size-[19px]" />}
       />
+      <RepostControl drop={drop} />
       <Act
         label="Share"
         count={shares}
@@ -301,8 +310,13 @@ export function DropCard({
     <article
       ref={seen}
       className={cn(
-        "rounded-control border border-line bg-card overflow-hidden transition duration-200",
-        detailed ? "rounded-[20px]" : "rounded-[16px] hover:shadow-[0_12px_32px_rgb(19_19_26_/_0.06)]",
+        "bg-card overflow-hidden transition duration-200",
+        embedded
+          ? ""
+          : cn(
+              "rounded-control border border-line",
+              detailed ? "rounded-[20px]" : "rounded-[16px] hover:shadow-[0_12px_32px_rgb(19_19_26_/_0.06)]",
+            ),
       )}
     >
       <header className="flex items-center gap-2.5 px-3.5 pb-2 pt-2.5">

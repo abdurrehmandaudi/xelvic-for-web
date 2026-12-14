@@ -16,22 +16,15 @@ export const SITE_NAME = "Xelvic";
 /**
  * Where public links point.
  *
- * `VITE_WEB_URL` is the deployed origin (`https://xelvic.com`); the browser
- * origin is the fallback so a preview build still emits absolute URLs rather
- * than relative ones a crawler cannot resolve. The client is served at the
- * site root, so [canonicalUrl] only joins the origin to the router's path.
+ * The canonical public origin is `https://xelvic.com`, matching what the
+ * server-rendered share pages and the API's `web_link` table emit. A preview
+ * build may point elsewhere with `VITE_WEB_URL`; a browser's own origin is not
+ * used, because a shared link read on localhost or a preview host must still
+ * carry the canonical address a crawler or recipient can open. The client is
+ * served at the site root, so [canonicalUrl] only joins the origin to the
+ * router's path.
  */
-export const SITE_ORIGIN = (() => {
-  // In a browser the address being served is the truth: a `.env.local` written
-  // for local API work must not put `localhost` into a deployed page's
-  // canonical address.
-  if (typeof window !== "undefined" && window.location.origin) {
-    return window.location.origin.replace(/\/+$/, "");
-  }
-  const configured = import.meta.env.VITE_WEB_URL;
-  if (configured) return configured.replace(/\/+$/, "");
-  return "https://xelvic.com";
-})();
+export const SITE_ORIGIN = "https://xelvic.com";
 
 export const DEFAULT_TITLE = "Xelvic — share what you are looking at";
 export const DEFAULT_DESCRIPTION =
@@ -72,12 +65,33 @@ export function absoluteImage(url: string | null | undefined): string | null {
   return mediaUrl(url);
 }
 
+/**
+ * Cut a string to [max] user-perceived characters.
+ *
+ * Unicode text — emoji, Devanagari matras, Urdu joining marks — must not be
+ * sliced through the middle of a code point or a cluster; a broken half-surrogate
+ * or detached matra in a title is visible garbage. Segment by grapheme where the
+ * platform offers `Intl.Segmenter`, and by code point otherwise.
+ */
+function graphemes(text: string): string[] {
+  try {
+    if (typeof Intl !== "undefined" && "Segmenter" in Intl) {
+      const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+      return Array.from(segmenter.segment(text), (part) => part.segment);
+    }
+  } catch {
+    // Fall through to code points.
+  }
+  return Array.from(text);
+}
+
 export function truncate(text: string, max: number): string {
   const clean = text.replace(/\s+/g, " ").trim();
-  if (clean.length <= max) return clean;
-  const cut = clean.slice(0, max);
+  const parts = graphemes(clean);
+  if (parts.length <= max) return clean;
+  const cut = parts.slice(0, max).join("");
   const space = cut.lastIndexOf(" ");
-  return `${(space > max * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
+  return `${(space > cut.length * 0.6 ? cut.slice(0, space) : cut).trimEnd()}…`;
 }
 
 /** A post's headline: its first line, or a sentence about its author. */

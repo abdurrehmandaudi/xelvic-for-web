@@ -30,6 +30,7 @@ import type { VibeEnd } from "@/hooks/useVibeEnd";
 import type { Drop } from "@/types/api";
 import { CommentsModal } from "./CommentsModal";
 import { KeepButton } from "./KeepButton";
+import { RepostControl } from "./RepostControl";
 import { ShareSheet } from "./ShareSheet";
 import { dropBase, reportDropLook } from "./model";
 import { reportVibeLook } from "./reco";
@@ -513,6 +514,7 @@ export function VibeSlide({
             />
           }
         />
+        <RepostControl drop={vibe} variant="rail" />
         <Rail
           label={t("Share")}
           count={count(shares)}

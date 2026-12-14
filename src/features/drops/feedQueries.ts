@@ -38,7 +38,7 @@ import {
   dropsService,
   VIBES_FEED_FIRST,
 } from "@/services/drops.service";
-import type { Drop, Page } from "@/types/api";
+import type { FeedEntry, Page } from "@/types/api";
 
 /**
  * How long a page of the feed is the answer.
@@ -58,7 +58,7 @@ export const dropsFeedQuery = {
   queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
     dropsService.feed(pageParam),
   initialPageParam: DROPS_FEED_FIRST as string | undefined,
-  getNextPageParam: (last: Page<Drop>) => apiPathFrom(last.next),
+  getNextPageParam: (last: Page<FeedEntry>) => apiPathFrom(last.next),
   staleTime: DROPS_FEED_STALE_MS,
 };
 
@@ -74,6 +74,6 @@ export const dropsVibesQuery = {
   queryFn: ({ pageParam }: { pageParam: string | undefined }) =>
     dropsService.vibesFeed(pageParam),
   initialPageParam: VIBES_FEED_FIRST as string | undefined,
-  getNextPageParam: (last: Page<Drop>) => apiPathFrom(last.next),
+  getNextPageParam: (last: Page<FeedEntry>) => apiPathFrom(last.next),
   staleTime: DROPS_FEED_STALE_MS,
 };
