@@ -2122,6 +2122,10 @@ export function ClipEditor({
     stop();
     ownedUrls.current.forEach(url => URL.revokeObjectURL(url));
     ownedUrls.current.clear();
+    // A new project abandons any draft-backed handles from the previous
+    // project as well; otherwise they remain retained until unmount.
+    draftReleases.current.forEach(release => release());
+    draftReleases.current = [];
     coverSourceRef.current = null;
     setPieces([]);
     setOverlays([]);
@@ -2732,6 +2736,25 @@ export function ClipEditor({
       next.splice(target, 0, item);
       return next;
     });
+  }
+
+  function removeOverlay(id: string) {
+    if (selectionTouchesLockedTrack([id])) {
+      setError("Unlock the overlay track before removing this overlay.");
+      return;
+    }
+    const current = overlaysRef.current.find(item => item.id === id);
+    if (current?.url) {
+      ownedUrls.current.delete(current.url);
+      URL.revokeObjectURL(current.url);
+      overlayImages.current.delete(current.url);
+    }
+    releaseOverlayVideo(id);
+    setOverlays(items => items.filter(item => item.id !== id));
+    setNormalizedSelected(items => items.filter(item => item !== id));
+    setTransitions(items => items.filter(item => item.outgoingId !== id && item.incomingId !== id));
+    setClipTrackOverrides(items => { const next = { ...items }; delete next[id]; return next; });
+    setClipGroups(items => { const next = { ...items }; delete next[id]; return next; });
   }
   function alignOverlay(id: string, horizontal: "left" | "center" | "right", vertical: "top" | "center" | "bottom") {
     setOverlays(current => current.map(item => {
@@ -3439,7 +3462,7 @@ export function ClipEditor({
                     {(["rectangle", "circle", "line", "arrow", "rounded", "diamond", "star", "burst"] as const).map(shape => <button key={shape} type="button" className="rounded border border-line px-2 py-1 text-dim hover:text-ink" onClick={() => addShape(shape)}>Add {shape}</button>)}
                   </div>
                   {overlays.map(overlay => <div key={overlay.id} className="space-y-1 rounded border border-line p-2 text-xs">
-                    <div className="flex items-center justify-between gap-2"><span className="truncate">{overlay.file.name}</span><span className="flex items-center gap-1"><button type="button" className="text-dim hover:text-ink" aria-label={`Move ${overlay.file.name} forward`} onClick={() => moveOverlay(overlay.id, 1)}>↑</button><button type="button" className="text-dim hover:text-ink" aria-label={`Move ${overlay.file.name} backward`} onClick={() => moveOverlay(overlay.id, -1)}>↓</button><label className="cursor-pointer text-accent underline">Replace<input type="file" accept="image/*,video/*" className="sr-only" onChange={event => { void replaceOverlay(overlay.id, event.target.files?.[0] ?? null); event.target.value = ""; }} /></label><button type="button" aria-label={`Remove overlay ${overlay.file.name}`} onClick={() => setOverlays(items => items.filter(item => item.id !== overlay.id))}>Remove</button></span></div>
+                    <div className="flex items-center justify-between gap-2"><span className="truncate">{overlay.file.name}</span><span className="flex items-center gap-1"><button type="button" className="text-dim hover:text-ink" aria-label={`Move ${overlay.file.name} forward`} onClick={() => moveOverlay(overlay.id, 1)}>↑</button><button type="button" className="text-dim hover:text-ink" aria-label={`Move ${overlay.file.name} backward`} onClick={() => moveOverlay(overlay.id, -1)}>↓</button><label className="cursor-pointer text-accent underline">Replace<input type="file" accept="image/*,video/*" className="sr-only" onChange={event => { void replaceOverlay(overlay.id, event.target.files?.[0] ?? null); event.target.value = ""; }} /></label><button type="button" aria-label={`Remove overlay ${overlay.file.name}`} onClick={() => removeOverlay(overlay.id)}>Remove</button></span></div>
                     {overlay.kind === "video" && <><label className="flex gap-2"><input type="checkbox" checked={overlay.audio ?? false} onChange={event => { const audio = event.target.checked; setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, audio } : item)); }} />Use overlay audio</label><p className="text-[10px] text-dim">The last decoded frame holds until the overlay ends; audio stops when its source ends.</p></>}
                     {overlay.kind === "shape" && <label className="flex items-center justify-between gap-2"><span>Graphic color</span><input type="color" value={overlay.shapeColor ?? "#ec4899"} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, shapeColor: event.target.value } : item))} className="h-7 w-10 rounded border border-line bg-card" aria-label="Graphic color" /></label>}
                     {(["start", "end", "x", "y", "width", "height", "anchorX", "anchorY", "opacity", "rotation"] as const).map(field => <label key={field} className="flex items-center justify-between gap-2"><span>{field === "start" || field === "end" ? `${field} (seconds)` : field === "rotation" ? "rotation (degrees)" : `${field} (fraction)`}</span><input type="number" className="w-20 rounded border border-line bg-card p-1" min={field === "rotation" ? -360 : field === "end" ? 0.1 : field === "width" || field === "height" ? 0.01 : 0} max={field === "rotation" ? 360 : field === "start" || field === "end" ? total : 1} step={field === "rotation" ? 1 : field === "start" || field === "end" ? 0.1 : 0.01} value={field === "opacity" ? overlayGeometryAtTime(overlay, atRef.current).opacity : field === "rotation" ? overlayGeometryAtTime(overlay, atRef.current).rotation : field === "anchorX" ? (overlay.anchorX ?? 0.5) : field === "anchorY" ? (overlay.anchorY ?? 0.5) : (field === "x" || field === "y" || field === "width" || field === "height") ? overlayGeometryAtTime(overlay, atRef.current)[field] : overlay[field]} onChange={event => updateOverlayInspectorField(overlay.id, field, Number(event.target.value))} /></label>)}
