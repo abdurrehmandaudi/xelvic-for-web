@@ -227,7 +227,7 @@ function SwitchRow({
         type="button"
         role="switch"
         aria-checked={on}
-        aria-label={label}
+        aria-label={label} title={label}
         disabled={disabled}
         onClick={() => onChange(!on)}
         className={cn(
@@ -475,7 +475,7 @@ export function GroupPanel({
           disabled={!canRun || busy !== null}
           onClick={() => setSheet("photo")}
           className="relative flex size-11 shrink-0 items-center justify-center disabled:pointer-events-none"
-          aria-label="Group photo"
+          aria-label="Group photo" title="Group photo"
         >
           <Avatar name={title} src={thread.avatar} size={40} />
           {canRun ? (
@@ -498,7 +498,7 @@ export function GroupPanel({
             disabled={busy !== null}
             onClick={() => setPrompt({ kind: "renameGroup" })}
             className="flex size-10 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink active:scale-95 disabled:opacity-50"
-            aria-label="Rename"
+            aria-label="Rename" title="Rename"
           >
             <Pencil className="size-4" />
           </button>
@@ -507,7 +507,7 @@ export function GroupPanel({
           type="button"
           onClick={onClose}
           className="flex size-10 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink active:scale-95"
-          aria-label="Close group settings"
+          aria-label="Close group settings" title="Close group settings"
         >
           <X className="size-5" />
         </button>
@@ -578,7 +578,7 @@ export function GroupPanel({
             />
              <div className="mx-3 my-3 border-t border-line" />
           </>
-          
+
         ) : null}
 
         <GroupHeading text="Channels" note={count(channels.length)} />
@@ -681,7 +681,7 @@ export function GroupPanel({
                 <button
                   type="button"
                   onClick={() => setTyped("")}
-                  aria-label="Clear the search"
+                  aria-label="Clear the search" title="Clear the search"
                 >
                   <X className="size-4 text-dim" />
                 </button>
@@ -739,7 +739,7 @@ export function GroupPanel({
                     setSheet("member");
                   }}
                   className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] shrink-0"
-                  aria-label="Member controls"
+                  aria-label="Member controls" title="Member controls"
                 >
                   <MoreHorizontal className="size-4 text-dim" />
                 </button>

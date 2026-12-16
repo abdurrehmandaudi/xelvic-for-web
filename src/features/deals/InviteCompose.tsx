@@ -217,7 +217,7 @@ export function InviteCompose({
                   disabled={sending}
                   value={deadline}
                   onChange={(event) => setDeadline(event.target.value)}
-                  aria-label="Deadline"
+                  aria-label="Deadline" title="Deadline"
                 />
               </div>
               {deadline ? (
@@ -226,7 +226,7 @@ export function InviteCompose({
                   className="rounded-full p-1 text-dim transition hover:text-ink"
                   disabled={sending}
                   onClick={() => setDeadline("")}
-                  aria-label="Clear the deadline"
+                  aria-label="Clear the deadline" title="Clear the deadline"
                 >
                   <X className="size-[18px]" />
                 </button>

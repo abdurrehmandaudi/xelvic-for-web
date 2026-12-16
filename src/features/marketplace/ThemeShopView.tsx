@@ -208,7 +208,7 @@ function ThemeCard({
     <button
       type="button"
       onClick={onOpen}
-      aria-label={open ? design.name : `${design.name}, ${count(price)} sparks`}
+      aria-label={open ? design.name : `${design.name}, ${count(price)} sparks`} title={open ? design.name : `${design.name}, ${count(price)} sparks`}
       className="relative block aspect-[0.72] w-full overflow-hidden rounded-[18px] bg-[color-mix(in_srgb,var(--ink)_10%,var(--card))] text-left"
     >
       <ThemeCover design={design} dark={dark} className="absolute inset-0 size-full object-cover" />
@@ -292,7 +292,7 @@ function MixCard({
               type="button"
               onClick={() => onChoose(tone)}
               aria-pressed={on}
-              aria-label={tone.name}
+              aria-label={tone.name} title={tone.name}
               className="flex flex-col items-center py-2"
             >
               {/* A ring that sits *around* the colour with a gap of the card, so
@@ -537,7 +537,7 @@ function ThemePreviewPage({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label="Close" title="Close"
             className="flex size-9 shrink-0 items-center justify-center rounded-full text-ink transition hover:bg-[rgb(var(--ink-rgb)/0.06)]"
           >
             <span className="text-[22px] leading-none" aria-hidden>

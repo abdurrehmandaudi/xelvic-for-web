@@ -18,6 +18,7 @@ export const marketKeys = {
   drip: ["drip"] as const,
   wallet: ["sparks-wallet"] as const,
   figurePick: ["catalogue-figure-pick"] as const,
+  gifts: ["gifts"] as const,
 };
 
 /** Everything the three shelves change when one of them moves. */
@@ -26,5 +27,6 @@ export async function refreshShelves(client: QueryClient) {
     client.invalidateQueries({ queryKey: marketKeys.catalogue }),
     client.invalidateQueries({ queryKey: marketKeys.drip }),
     client.invalidateQueries({ queryKey: marketKeys.wallet }),
+    client.invalidateQueries({ queryKey: marketKeys.gifts }),
   ]);
 }

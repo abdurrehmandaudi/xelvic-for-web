@@ -14,6 +14,7 @@ interface ModalProps {
   size?: "sm" | "md" | "lg" | "xl" | "full";
   className?: string;
   hideClose?: boolean;
+  lead?: ReactNode;
 }
 
 const sizes = {
@@ -34,6 +35,7 @@ export function Modal({
   size = "md",
   className,
   hideClose,
+  lead,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -46,9 +48,14 @@ export function Modal({
     // page still itself — see `utils/scrollLock.ts`.
     const releaseScroll = lockScroll();
     const panel = panelRef.current;
-    const focusable = panel?.querySelector<HTMLElement>(
-      'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    const fillable = panel?.querySelector<HTMLElement>(
+      'input:not([disabled]):not([type="hidden"]), textarea:not([disabled]), select:not([disabled])',
     );
+    const focusable =
+      fillable ??
+      panel?.querySelector<HTMLElement>(
+        'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])',
+      );
     window.setTimeout(() => focusable?.focus(), 20);
 
     const onKey = (event: KeyboardEvent) => {
@@ -90,7 +97,7 @@ export function Modal({
         type="button"
         className="absolute inset-0 bg-[rgb(8_8_12_/_0.58)] backdrop-blur-[3px]"
         onClick={onClose}
-        aria-label="Close"
+        aria-label="Close" title="Close"
         tabIndex={-1}
       />
       <div
@@ -107,15 +114,16 @@ export function Modal({
         )}
       >
         {title ? (
-          <header className="flex items-start gap-4 border-b border-line px-5 py-1.5">
+          <header className="flex items-start gap-4 border-b border-line px-4 py-2">
+            {lead ? <span className="shrink-0 self-center">{lead}</span> : null}
             <div className="min-w-0 flex-1">
-              <h2 id={titleId} className="text-lg font-extrabold tracking-tight">
+              <h2 id={titleId} className="text-[17px] font-semibold tracking-[-0.01em]">
                 {title}
               </h2>
-              {description ? <p className="text-xs leading-5 text-dim">{description}</p> : null}
+              {description ? <p className="text-[12px] leading-5 text-dim">{description}</p> : null}
             </div>
             {hideClose ? null : (
-              <button type="button" onClick={onClose} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -mr-2 -mt-1" aria-label="Close">
+              <button type="button" onClick={onClose} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -mr-2 -mt-1" aria-label="Close" title="Close">
                 <X className="size-5" />
               </button>
             )}

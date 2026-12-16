@@ -51,7 +51,7 @@ export function CirclePage() {
 
   if (circle.isLoading && !day) {
     return (
-      <div className="flex justify-center py-24" aria-label="Loading">
+      <div className="flex justify-center py-24" aria-label="Loading" >
         <LoaderCircle className="size-6 animate-spin text-accent" aria-hidden />
       </div>
     );
@@ -84,7 +84,7 @@ export function CirclePage() {
         actions={
           <>
             {day.run > 0 ? <Flame run={day.run} /> : null}
-            <button type="button" className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" onClick={refresh} aria-label="Refresh">
+            <button type="button" className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" onClick={refresh} aria-label="Refresh" title="Refresh">
               <RefreshCw className="size-[18px]" />
             </button>
           </>

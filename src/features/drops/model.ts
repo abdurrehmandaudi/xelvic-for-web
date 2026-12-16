@@ -1,4 +1,5 @@
 import { dropsService } from "@/services/drops.service";
+import { ApiError, errorMessage } from "@/utils/errors";
 import type { Asset, Drop, FeedEntry, Poll, RepostEntry } from "@/types/api";
 
 /**
@@ -160,6 +161,33 @@ export function dropBase(drop: Drop): string {
 /** The one address of this row: what a card opens, and what a menu acts on. */
 export function dropPath(drop: Drop): string {
   return `/${dropBase(drop)}/${drop.id}`;
+}
+
+export function canRepost(drop: Drop): boolean {
+  if (drop.mine || drop.sensitive || drop.author.is_private) return false;
+  return drop.openable !== false;
+}
+
+export function repostTrouble(error: unknown): string {
+  if (error instanceof ApiError) {
+    switch (error.code) {
+      case "own_post":
+        return "You can't repost your own post.";
+      case "private_post":
+        return "Private posts can't be reposted.";
+      case "sensitive_post":
+        return "Marked posts can't be reposted.";
+      case "too_long":
+        return "That is longer than 500 characters.";
+      case "not_found":
+        return "This post can't be reposted right now.";
+      case "throttled":
+      case "rate_limited":
+        return "Too many reposts. Try again later.";
+    }
+    if (error.status === 429) return "Too many reposts. Try again later.";
+  }
+  return errorMessage(error);
 }
 
 /** How many answered, counted the way the app counts it: options, never votes. */

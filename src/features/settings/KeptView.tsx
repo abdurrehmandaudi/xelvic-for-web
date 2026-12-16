@@ -124,7 +124,7 @@ export function KeptView({ ownerId }: { ownerId: string }) {
               value={typed}
               onChange={(event) => setTyped(event.target.value)}
               placeholder={t("Name or @handle...")}
-              aria-label={t("Name or @handle...")}
+              aria-label={t("Name or @handle...")} title={t("Name or @handle...")}
               type="search"
               enterKeyHint="search"
             />
@@ -132,7 +132,7 @@ export function KeptView({ ownerId }: { ownerId: string }) {
               <button
                 type="button"
                 onClick={() => setTyped("")}
-                aria-label={t("Clear")}
+                aria-label={t("Clear")} title={t("Clear")}
                 className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-dim transition hover:text-ink"
               >
                 <X className="size-[18px]" />

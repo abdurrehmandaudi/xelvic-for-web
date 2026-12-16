@@ -1,45 +1,29 @@
 /**
- * Whether the feed's clips make a noise, for the whole app and across visits.
+ * Whether the clips somebody opened make a noise, for the whole app.
  *
  * Ported from `Sound` in `app/lib/sound.dart`, and kept as the same kind of
- * answer: one setting rather than one per clip. A feed is scrolled, not
- * chosen — a speaker that belonged to the card under the thumb would mean
- * turning the sound on for every card, or turning it on once and then watching
- * the next one silently and reaching for the button to find out whether it
- * worked. What is being chosen is how this browser plays clips.
+ * answer: one setting rather than one per clip, so a speaker turned on for one
+ * clip is still on for the next one and nobody has to press it again to find
+ * out whether it worked. What it holds is the players that were asked for —
+ * the watch page and the mini player. The previews inside a feed keep their own
+ * silence, because a browser will not start an unmuted clip nobody has touched.
  *
- * **Silent by default**, because that is what a feed of strangers has to be,
- * and it is also the honest answer to how a page arrives: an autoplaying clip
- * with sound is a page that talks before anybody has read a word of it. The
- * choice is written down, so it is still the answer the next time the site is
- * opened. `localStorage` and not `sessionStorage`: a decision about the device
- * is not a decision about a tab.
+ * **Loud**, for this visit and no further: a clip somebody opened is a clip
+ * they asked to hear, so the answer starts at sound and a press on the speaker
+ * is about the clip in front rather than about every clip after it. Silence
+ * written down from an earlier visit would be the one setting that could leave
+ * a video playing muted with nobody in the room having asked for it.
  *
  * A tiny external store rather than a context, for the same reason
- * `utils/playback` is a registry: the two readers are a card and the button on
+ * `utils/playback` is a registry: the two readers are a player and the button on
  * it, and neither is an ancestor of the other. The React binding is
  * `hooks/useClipSound.ts`.
  */
 
-import { STORAGE_KEYS } from "@/constants/storage";
-
-const KEY = STORAGE_KEYS.soundMuted;
-
-let muted = true;
-let loaded = false;
+let muted = false;
 const listeners = new Set<() => void>();
 
-/** The current answer, loading it from the browser once. */
 export function readClipMuted(): boolean {
-  if (loaded) return muted;
-  loaded = true;
-  try {
-    const remembered = window.localStorage.getItem(KEY);
-    if (remembered === "0") muted = false;
-    else if (remembered === "1") muted = true;
-  } catch {
-    // Nothing remembered, and the default is still the honest one.
-  }
   return muted;
 }
 
@@ -51,12 +35,7 @@ export function subscribeClipSound(listener: () => void) {
 }
 
 export function setClipMuted(next: boolean): void {
-  if (readClipMuted() === next) return;
+  if (muted === next) return;
   muted = next;
-  try {
-    window.localStorage.setItem(KEY, next ? "1" : "0");
-  } catch {
-    // Set for this visit even if the browser would not write it down.
-  }
   for (const listener of listeners) listener();
 }

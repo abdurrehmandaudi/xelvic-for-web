@@ -162,7 +162,7 @@ function SheetHead({
         type="button"
         onClick={onClose}
         className="flex size-10 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink active:scale-95"
-        aria-label="Close convo options"
+        aria-label="Close convo options" title="Close convo options"
       >
         <X className="size-5" />
       </button>
@@ -1079,7 +1079,7 @@ function SubHead({
         type="button"
         onClick={onBack}
         className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-accent/10 hover:text-ink active:scale-[0.94] -ml-2 shrink-0"
-        aria-label="Back"
+        aria-label="Back" title="Back"
       >
         <ChevronLeft className="size-5" />
       </button>

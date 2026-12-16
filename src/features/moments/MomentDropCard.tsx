@@ -209,7 +209,7 @@ function SoundRow({
       <button
         type="button"
         onClick={toggle}
-        aria-label={playing ? "Pause the sound" : "Play the sound"}
+        aria-label={playing ? "Pause the sound" : "Play the sound"} title={playing ? "Pause the sound" : "Play the sound"}
         className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-accent"
       >
         {playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}

@@ -1,11 +1,11 @@
-import { ApiError } from "@/utils/errors";
+import { ApiError, isMissingRoute } from "@/utils/errors";
 import {
-  DIRECT_UPLOAD_THRESHOLD,
-  directUploadAsset,
-  isDirectUploadUnavailable,
-  type DirectUploadShape,
-} from "@/utils/directUpload";
-import { uploadService } from "@/services/upload.service";
+  CLIP_COMPRESS_BYTES,
+  browserCanDecode,
+  readClipHeader,
+  shrinkClip,
+} from "@/utils/shrinkClip";
+import { uploadService, type DirectPart } from "@/services/upload.service";
 import type { Asset } from "@/types/api";
 
 const LIMITS: Record<string, number> = {
@@ -13,7 +13,7 @@ const LIMITS: Record<string, number> = {
   voice: 25 * 1024 * 1024,
   audio: 200 * 1024 * 1024,
   video: 600 * 1024 * 1024,
-  doc: 500 * 1024 * 1024,
+  doc: 25 * 1024 * 1024,
 };
 
 export function kindOf(file: File): Asset["kind"] {
@@ -80,14 +80,24 @@ async function mediaFacts(file: File, type: "video" | "audio"): Promise<{ width?
   return new Promise((resolve) => {
     const element = document.createElement(type);
     const url = URL.createObjectURL(file);
-    const done = (facts: { width?: number; height?: number; duration_ms?: number }) => {
+    let settled = false;
+    const timer = window.setTimeout(() => done({}), 4000);
+    const cleanup = () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      element.onloadedmetadata = null;
+      element.onerror = null;
+      element.removeAttribute("src");
+      element.load();
       URL.revokeObjectURL(url);
+    };
+    const done = (facts: { width?: number; height?: number; duration_ms?: number }) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
       resolve(facts);
     };
-    const timer = window.setTimeout(() => done({}), 4000);
     element.preload = "metadata";
     element.onloadedmetadata = () => {
-      window.clearTimeout(timer);
       const media = element as HTMLVideoElement;
       done({
         width: type === "video" ? media.videoWidth || undefined : undefined,
@@ -96,7 +106,6 @@ async function mediaFacts(file: File, type: "video" | "audio"): Promise<{ width?
       });
     };
     element.onerror = () => {
-      window.clearTimeout(timer);
       done({});
     };
     element.src = url;
@@ -132,82 +141,556 @@ export interface UploadOptions {
   waveform?: number[];
   /** Called with 0–100 while the file body is moving to the server. */
   onProgress?: (percent: number) => void;
+  /**
+   * The id this file goes up under. Minted once per file by the caller and
+   * replayed by every retry, so the server can tell "the same file again" from
+   * "the same file twice" — a retried post resumes instead of re-sending.
+   */
+  uploadId?: string;
+  /**
+   * Called while a clip too big for the front door is written again on this
+   * device — 0–100, and null when that stage is over.
+   */
+  onShrink?: (percent: number | null) => void;
+  /**
+   * The same, for the second attempt: the server refused the file it was
+   * handed, so the clip is being written again as a plain MP4 before it is
+   * sent once more.
+   */
+  onRewrite?: (percent: number | null) => void;
+  /**
+   * Called once the bytes are all out and the server is still reading them —
+   * the wait after the bar reached its end, which used to look like a stall.
+   */
+  onChecking?: () => void;
+}
+
+const DIRECT_UPLOAD_BYTES = 48 * 1024 * 1024;
+const API_BODY_CEILING = 95 * 1024 * 1024;
+const PART_TRIES = 3;
+const TRANSFER_TRIES = 2;
+
+function putPart(
+  url: string,
+  bytes: Blob,
+  onSent: (sent: number) => void,
+  signal?: AbortSignal,
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const request = new XMLHttpRequest();
+    const stop = () => {
+      try {
+        request.abort();
+      } catch {
+        /* already gone */
+      }
+    };
+    const fail = (error: ApiError) => {
+      if (settled) return;
+      settled = true;
+      signal?.removeEventListener("abort", stop);
+      reject(error);
+    };
+    request.open("PUT", url, true);
+    request.timeout = 300_000;
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onSent(event.loaded);
+    };
+    request.onload = () => {
+      if (settled) return;
+      // S3-compatible multipart PUTs may acknowledge a successful part with
+      // 200, 201, or 204 depending on the gateway. Treat the whole 2xx class
+      // as success; the ETag check below still requires an actual storage
+      // confirmation before the part can be completed.
+      if (request.status < 200 || request.status >= 300) {
+        fail(
+          new ApiError("A part of the file was refused.", {
+            status: request.status,
+            code: "upload_part_refused",
+          }),
+        );
+        return;
+      }
+      const etag = (
+        request.getResponseHeader("ETag") ??
+        request.getResponseHeader("etag") ??
+        ""
+      )
+        .replace(/"/g, "")
+        .trim();
+      if (!etag) {
+        fail(
+          new ApiError("The storage did not confirm a part.", {
+            code: "upload_part_unconfirmed",
+          }),
+        );
+        return;
+      }
+      settled = true;
+      signal?.removeEventListener("abort", stop);
+      resolve(etag);
+    };
+    request.onerror = () =>
+      fail(
+        new ApiError("The connection dropped while a part was going up.", {
+          code: "upload_part_transport",
+        }),
+      );
+    request.ontimeout = () =>
+      fail(
+        new ApiError("A part of the file stalled.", {
+          code: "upload_part_stalled",
+        }),
+      );
+    if (signal) {
+      if (signal.aborted) {
+        fail(new ApiError("The upload was stopped.", { code: "upload_stopped" }));
+        return;
+      }
+      signal.addEventListener("abort", stop, { once: true });
+    }
+    request.send(bytes);
+  });
+}
+
+function wait(ms: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new ApiError("The upload was stopped.", { code: "upload_stopped" }));
+      return;
+    }
+    const timer = globalThis.setTimeout(done, ms);
+    const stop = () => {
+      globalThis.clearTimeout(timer);
+      signal?.removeEventListener("abort", stop);
+      reject(new ApiError("The upload was stopped.", { code: "upload_stopped" }));
+    };
+    function done() {
+      signal?.removeEventListener("abort", stop);
+      resolve();
+    }
+    signal?.addEventListener("abort", stop, { once: true });
+    // Close the small race between the initial aborted check and listener
+    // registration: an abort that arrived in that window must not leave the
+    // retry timer alive.
+    if (signal?.aborted) stop();
+  });
+}
+
+/**
+ * A reset has no HTTP response, so it arrives as status zero.  The server
+ * de-duplicates by `upload_id`, which makes retrying that one transient failure
+ * safe: a reply that was lost after the bytes landed returns the same asset
+ * instead of creating a second upload.  This mirrors the mobile uploader.
+ */
+export function canRetryTransfer(error: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) return false;
+  const apiError = error as ApiError;
+  const status = apiError.status ?? 0;
+  // These are deliberate client or storage refusals, not dropped connections.
+  // `ApiError` uses zero as its default status, so status alone cannot tell the
+  // two apart.
+  if (["upload_bucket_blocked", "upload_not_started", "upload_stopped", "too_large"].includes(apiError.code ?? "")) {
+    return false;
+  }
+  return status === 0 || status === 408 || status === 425 || status === 429 || (status >= 500 && status <= 599);
+}
+
+async function uploadThroughApi(
+  form: FormData,
+  options: Pick<UploadOptions, "signal" | "onProgress" | "onChecking">,
+): Promise<Asset> {
+  let attempts = 0;
+  for (let tries = TRANSFER_TRIES; ; tries -= 1) {
+    attempts += 1;
+    try {
+      return await uploadService.asset(form, {
+        signal: options.signal,
+        onProgress: options.onProgress,
+        onSent: () => {
+          if (attempts === 1) options.onChecking?.();
+        },
+      });
+    } catch (error) {
+      if (tries <= 1 || !canRetryTransfer(error, options.signal)) throw error;
+      // Let a just-restarted dev proxy or upstream finish accepting connections.
+      await wait(750, options.signal);
+    }
+  }
+}
+
+async function directUpload(
+  file: File,
+  uploadId: string,
+  kind: string,
+  fields: Record<string, string>,
+  options: UploadOptions,
+): Promise<Asset> {
+  const begun = await uploadService.begin(
+    {
+      upload_id: uploadId,
+      kind,
+      size: file.size,
+      mime: file.type || "application/octet-stream",
+      name: file.name,
+    },
+    { signal: options.signal },
+  );
+  if (begun.asset) return begun.asset;
+
+  const urls: DirectPart[] = Array.isArray(begun.upload?.urls)
+    ? begun.upload!.urls!
+    : [];
+  const partSize = Number(begun.upload?.part_size) || 0;
+  if (!urls.length || partSize <= 0) {
+    throw new ApiError("The upload could not be started.", {
+      code: "upload_not_started",
+    });
+  }
+  // A bucket URL by itself says nothing about browser CORS. If the API does
+  // not advertise browser PUTs, use its same-origin raw-part proxy instead of
+  // probing R2 or abandoning the multipart session and posting the whole file
+  // through the request-body ceiling.
+  const browserUploads = begun.upload?.browser_uploads === true;
+
+  const carried = new Map<number, string>();
+  for (const one of begun.upload?.landed ?? []) {
+    const number = Number(one?.number);
+    const etag = String(one?.etag ?? "");
+    if (number > 0 && etag) carried.set(number, etag);
+  }
+  const assembled = begun.upload?.assembled === true;
+  if (assembled) carried.clear();
+
+  const sentOf = new Map<number, number>();
+  for (const number of carried.keys()) {
+    sentOf.set(
+      number,
+      Math.min(file.size, number * partSize) - (number - 1) * partSize,
+    );
+  }
+  const report = () => {
+    let sent = 0;
+    for (const value of sentOf.values()) sent += value;
+    options.onProgress?.(
+      Math.min(99, Math.round((sent / Math.max(1, file.size)) * 100)),
+    );
+  };
+  report();
+
+  const queue: DirectPart[] = assembled
+    ? []
+    : urls
+        .filter(
+          (part) =>
+            Number(part?.number) > 0 &&
+            Boolean(part?.url) &&
+            !carried.has(Number(part.number)),
+        )
+        .map((part) => ({ number: Number(part.number), url: part.url }));
+
+  const partAbort = new AbortController();
+  const forwardAbort = () => partAbort.abort();
+  options.signal?.addEventListener("abort", forwardAbort, { once: true });
+  const partSignal = partAbort.signal;
+
+  const worker = async () => {
+    while (queue.length) {
+      const part = queue.shift();
+      if (!part) return;
+      const first = (part.number - 1) * partSize;
+      const last = Math.min(file.size, part.number * partSize);
+      let highest = 0;
+      for (let tries = PART_TRIES; ; tries -= 1) {
+        try {
+          const bytes = new Blob([file.slice(first, last)], { type: "" });
+          const etag = browserUploads
+            ? await putPart(
+                part.url,
+                bytes,
+                (sent) => {
+                  if (sent > highest) {
+                    highest = sent;
+                    sentOf.set(part.number, highest);
+                    report();
+                  }
+                },
+                partSignal,
+              )
+            : (await uploadService.part(uploadId, part.number, bytes, {
+                signal: partSignal,
+                onProgress: (sent) => {
+                  if (sent > highest) {
+                    highest = sent;
+                    sentOf.set(part.number, highest);
+                    report();
+                  }
+                },
+              })).etag;
+          carried.set(part.number, etag);
+          sentOf.set(part.number, last - first);
+          report();
+          break;
+        } catch (error) {
+          const worth = canRetryTransfer(error, options.signal);
+          if (tries <= 1 || !worth || partSignal.aborted) throw error;
+        }
+      }
+    }
+  };
+  // If one concurrent part worker fails, abort the sibling immediately. This
+  // prevents a failed multipart attempt from continuing to send bytes in the
+  // background while the caller starts cleanup/retry.
+  try {
+    const settled = await Promise.allSettled([
+      worker().catch(error => { partAbort.abort(); throw error; }),
+      worker().catch(error => { partAbort.abort(); throw error; }),
+    ]);
+    const failed = settled.find((result): result is PromiseRejectedResult => result.status === "rejected");
+    if (failed) throw failed.reason;
+  } finally {
+    options.signal?.removeEventListener("abort", forwardAbort);
+  }
+
+  const parts = [...carried.entries()]
+    .sort((left, right) => left[0] - right[0])
+    .map(([number, etag]) => ({ number, etag }));
+
+  for (let tries = 2; ; tries -= 1) {
+    try {
+      const asset = await uploadService.complete(uploadId, parts, fields, {
+        signal: options.signal,
+      });
+      options.onProgress?.(100);
+      return asset;
+    } catch (error) {
+      const worth = canRetryTransfer(error, options.signal);
+      if (tries <= 1 || !worth) throw error;
+      await wait(2000, options.signal);
+    }
+  }
 }
 
 export async function uploadAsset(file: File, options: UploadOptions = {}): Promise<Asset> {
   const kind = options.voice ? "voice" : (options.kind ?? kindOf(file));
   const limit = LIMITS[kind] ?? LIMITS.doc;
+  const uploadId = options.uploadId ?? crypto.randomUUID();
   if (file.size > limit) {
     throw new ApiError(`That file is larger than the ${Math.round(limit / 1024 / 1024)} MB limit for ${kind}.`, {
       code: "too_large",
     });
   }
 
-  /*
-   * The description of the file, gathered before either road is chosen.
-   *
-   * Both roads send the same shape — the one-request route in the form body,
-   * the part road at `complete` — so it is read once here. Reading it off the
-   * file is the same work it always was; only where it is put changed.
-   */
-  const shape: DirectUploadShape = {};
+  const build = async (chosen: File) => {
+  const fields: Record<string, string> = { upload_id: uploadId, kind };
+  const form = new FormData();
+  form.append("file", chosen);
+  form.append("upload_id", uploadId);
+  form.append("kind", kind);
 
   if (kind === "image") {
     const facts = options.skipMetadata
       ? {}
-      : await imageFacts(file, options.skipThumb);
-    if (facts.width) shape.width = facts.width;
-    if (facts.height) shape.height = facts.height;
-    if (facts.thumb) shape.thumb = facts.thumb;
+      : await imageFacts(chosen, options.skipThumb);
+    if (facts.width) {
+      form.append("width", String(facts.width));
+      fields.width = String(facts.width);
+    }
+    if (facts.height) {
+      form.append("height", String(facts.height));
+      fields.height = String(facts.height);
+    }
+    if (facts.thumb) form.append("thumb", facts.thumb);
   } else if (!options.skipMetadata && (kind === "video" || kind === "audio" || kind === "voice")) {
-    // A voice note that arrived with its own readings needs nothing decoded: it
-    // was measured as it was recorded, which is the only moment the length is
-    // known at all.
-    const known = kind === "voice" && options.durationMs !== undefined;
-    if (!known) {
-      const facts = await mediaFacts(file, kind === "video" ? "video" : "audio");
-      if (facts.width) shape.width = facts.width;
-      if (facts.height) shape.height = facts.height;
-      if (facts.duration_ms) shape.duration_ms = facts.duration_ms;
+    // A length the caller already read costs nothing to send; a file whose
+    // length was measured while it played needs no second decode before the
+    // bytes go up, which is the difference between an upload that starts at
+    // once and one that waits on a metadata probe.
+    if (options.durationMs !== undefined) {
+      form.append("duration_ms", String(Math.round(options.durationMs)));
+      fields.duration_ms = String(Math.round(options.durationMs));
     } else {
-      shape.duration_ms = Math.round(options.durationMs as number);
+      const known = kind === "voice";
+      if (!known) {
+        const facts = await mediaFacts(chosen, kind === "video" ? "video" : "audio");
+        if (facts.width) {
+          form.append("width", String(facts.width));
+          fields.width = String(facts.width);
+        }
+        if (facts.height) {
+          form.append("height", String(facts.height));
+          fields.height = String(facts.height);
+        }
+        if (facts.duration_ms) {
+          form.append("duration_ms", String(facts.duration_ms));
+          fields.duration_ms = String(facts.duration_ms);
+        }
+      }
     }
-    if (options.waveform?.length) shape.waveform = options.waveform;
+    if (options.waveform?.length) {
+      form.append("waveform", JSON.stringify(options.waveform));
+      fields.waveform = JSON.stringify(options.waveform);
+    }
   }
 
-  /*
-   * A file over 50 MB cannot go through the proxy in one body (measured
-   * 2026-11-27: a 120 MB POST came back a Cloudflare 413 before Django saw it),
-   * so above that line it goes up in parts. A server with no bucket, or one
-   * from before the part route existed, says so at `begin` and this falls back
-   * to the road it has always used — which is also the only road a file at or
-   * below the line ever takes.
-   */
-  if (file.size > DIRECT_UPLOAD_THRESHOLD) {
+  return { form, fields };
+  };
+
+  let chosen = file;
+  let built = await build(chosen);
+
+  // **Past the edge's ceiling the bytes go to the bucket, not the door.** A
+  // deployment in front of the API refuses a body over a hundred mebibytes
+  // before any code that could answer it sees the request — which is what a
+  // failed clip looked like: a connection reset and nothing in any log. The
+  // app makes the same switch at the same size.
+  if (chosen.size >= DIRECT_UPLOAD_BYTES) {
+    let directError: unknown;
+    for (let tries = TRANSFER_TRIES; tries > 0; tries -= 1) {
+      try {
+        return await directUpload(chosen, uploadId, kind, built.fields, options);
+      } catch (error) {
+        directError = error;
+        if (tries > 1 && canRetryTransfer(error, options.signal)) {
+          await wait(750, options.signal);
+          continue;
+        }
+        break;
+      }
+    }
+
+    const refused = (directError as ApiError).code === "upload_bucket_blocked";
+    if (
+      refused ||
+      isMissingRoute(directError) ||
+      canRetryTransfer(directError, options.signal)
+    ) {
+      // Finish the server-side multipart cleanup before retrying through the
+      // API.  Starting both requests at once can leave the stale multipart
+      // session alive long enough for the API retry to be rejected as a
+      // duplicate, which surfaced as the generic 500 after a CORS reset.
+      await uploadService.forget(uploadId, { signal: options.signal }).catch(() => undefined);
+      if (options.signal?.aborted) {
+        throw new ApiError("The upload was stopped.", { code: "upload_stopped" });
+      }
+    } else {
+      throw directError;
+    }
+
+    // **A clip this browser cannot hand to the bucket is written again here.**
+    // The app's own answer to the same wall: past [clipCompressAboveBytes] a
+    // clip is re-encoded on the device before it goes anywhere, which is why the
+    // app posts a two-hundred-megabyte recording and a plain request of the same
+    // file does not survive. The body that comes out is a social app's, and it
+    // fits through the front door.
+    if (kind === "video" && chosen.size > CLIP_COMPRESS_BYTES) {
+      options.onShrink?.(0);
+      let smaller: File | null;
+      try {
+        smaller = await shrinkClip(chosen, {
+          signal: options.signal,
+          onProgress: (percent) => options.onShrink?.(percent),
+        });
+      } finally {
+        // Decoder/encoder failure must not leave the composer stuck in the
+        // compression stage with its controls disabled.
+        options.onShrink?.(null);
+      }
+      if (smaller && smaller.size < chosen.size) {
+        chosen = smaller;
+        built = await build(chosen);
+      }
+    }
+
+    if (chosen.size > API_BODY_CEILING) {
+      throw new ApiError(
+        "This clip is too large to send from a browser. Send it from the Xelvic app.",
+        { code: "upload_too_large_for_web" },
+      );
+    }
+  }
+
+  try {
+    return await uploadThroughApi(built.form, {
+      signal: options.signal,
+      onProgress: options.onProgress,
+      onChecking: options.onChecking,
+    });
+  } catch (error) {
+    // **A post the server could not swallow is written again and tried once
+    // more.** A five-hundred here is the API failing on the body it was handed
+    // — a clip whose container or codec its inspector cannot read, or one too
+    // long for the request. Either way it is the one thing this side can
+    // change: the same seconds of video, decoded and written back as the plain
+    // H.264 MP4 the app itself sends. The rewritten file is allowed to be a
+    // little larger than the original; what matters is that the server can read
+    // it, not that it is smaller.
+    const status = (error as ApiError).status ?? 0;
+    // A storage outage is independent of the media bytes. Re-encoding cannot
+    // repair R2/network availability and would turn a retryable 503 into an
+    // expensive, misleading client-side rewrite.
+    if (kind !== "video" || status < 500 || (error as ApiError).code === "storage_unavailable") throw error;
+    if (chosen.size <= 4 * 1024 * 1024) throw error;
+
+    // A generic 5xx from the request-body route can be an edge/body-parser
+    // failure rather than a media failure. Give the multipart route one
+    // chance before spending time rewriting an otherwise valid clip. The
+    // direct helper uses the same-origin part proxy when bucket CORS is not
+    // advertised, and a failed attempt is cleaned before the legacy rewrite
+    // fallback continues.
     try {
-      return await directUploadAsset(file, kind, shape, {
-        signal: options.signal,
-        onProgress: options.onProgress,
-      });
-    } catch (error) {
-      if (!isDirectUploadUnavailable(error)) throw error;
+      return await directUpload(chosen, uploadId, kind, built.fields, options);
+    } catch {
+      await uploadService.forget(uploadId, { signal: options.signal }).catch(() => undefined);
+      if (options.signal?.aborted) {
+        throw new ApiError("The upload was stopped.", { code: "upload_stopped" });
+      }
     }
+
+    const header = await readClipHeader(chosen);
+    const decodable = browserCanDecode(header);
+    options.onRewrite?.(0);
+    let written: File | null;
+    try {
+      written = await shrinkClip(chosen, {
+        signal: options.signal,
+        onProgress: (percent) => options.onRewrite?.(percent),
+      });
+    } finally {
+      options.onRewrite?.(null);
+    }
+    if (written && written.size <= chosen.size * 2) {
+      const again = await build(written);
+      try {
+        return await uploadThroughApi(again.form, {
+          signal: options.signal,
+          onProgress: options.onProgress,
+        });
+      } catch (second) {
+        throw new ApiError(
+          `${(second as ApiError).message} The clip went up as ${written.name} — ${(
+            written.size /
+            1024 /
+            1024
+          ).toFixed(1)} MB of ${written.type || "video"}.`,
+          { status: (second as ApiError).status, code: (second as ApiError).code },
+        );
+      }
+    }
+    throw new ApiError(
+      `${(error as ApiError).message} The clip is ${(
+        chosen.size /
+        1024 /
+        1024
+      ).toFixed(1)} MB of ${header?.mime || chosen.type || "video"}` +
+        (header?.codec ? ` in ${header.codec.toUpperCase()}` : "") +
+        (decodable === false
+          ? ", which this browser cannot decode — so it cannot write it again either. Send it from the Xelvic app."
+          : ", and it could not be written again here."),
+      { status, code: (error as ApiError).code },
+    );
   }
-
-  const form = new FormData();
-  form.append("file", file);
-  form.append("upload_id", crypto.randomUUID());
-  form.append("kind", kind);
-  if (shape.width) form.append("width", String(shape.width));
-  if (shape.height) form.append("height", String(shape.height));
-  if (shape.duration_ms !== undefined) form.append("duration_ms", String(shape.duration_ms));
-  if (shape.waveform?.length) form.append("waveform", JSON.stringify(shape.waveform));
-  if (shape.thumb) form.append("thumb", shape.thumb);
-
-  return uploadService.asset(form, {
-    signal: options.signal,
-    onProgress: options.onProgress,
-  });
 }
 
 export async function uploadFiles(files: File[], options: UploadOptions = {}): Promise<Asset[]> {

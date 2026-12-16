@@ -1,15 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChartColumn, EllipsisVertical, Video, X } from "lucide-react";
 import { cn } from "@/utils/cn";
 
 import type { Drop } from "@/types/api";
 import { DropMenu } from "./DropMenu";
 import { EditDrop } from "./EditDrop";
 import { StatsSheet } from "./StatsSheet";
-import { FLOAT, VibeSlide } from "./VibeSlide";
+import { VibeSlide } from "./VibeSlide";
 import { reportVibesShown } from "./reco";
 import { useVibeEnd } from "@/hooks/useVibeEnd";
 import { lockScroll } from "@/utils/scrollLock";
@@ -52,6 +50,7 @@ export function VibeViewer({
   onClose,
   onRecord,
   onNeedMore,
+  keepOrder = false,
 }: {
   vibes: Drop[];
   index: number;
@@ -61,10 +60,23 @@ export function VibeViewer({
   onRecord?: () => void;
   /** A thumb nearing the end of the hand it was dealt — `Drops.vibeBatch`. */
   onNeedMore?: () => void;
+  /**
+   * Walk the list in its own serial order and merely *land* on `index`, rather
+   * than turning the list so that clip is page zero.
+   *
+   * A feed shelf is the first case: somebody taps one clip out of a rail and
+   * what they asked for is that clip, then the ones after it, then the ones
+   * that were before — which is what [walk] turns for. A profile's grid is the
+   * other: the tiles run newest first, and a walk that turned them would make
+   * a swipe down from the tapped tile impossible and would start the oldest
+   * tile over at the newest one. The phone keeps the same two answers
+   * (`VibesScreen.keepOrder`), reported on 2026-11-20.
+   */
+  keepOrder?: boolean;
 }) {
   const scroller = useRef<HTMLDivElement | null>(null);
-  const [at, setAt] = useState(index);
-  const [muted, setMuted] = useState(true);
+  const [at, setAt] = useState(keepOrder ? index : 0);
+  const [muted, setMuted] = useState(false);
   // The menu and the two sheets it can open, hoisted out of the slides: they
   // are about the clip in front, and a sheet drawn inside a snapped slide would
   // scroll away with it.
@@ -83,23 +95,83 @@ export function VibeViewer({
   // says what the screen does once, for somebody who has not seen one of these
   // before, and then gets out of the way — `_hint`/`_hintGone`.
   const [hint, setHint] = useState(true);
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const current = vibes[at];
+
+  /**
+   * The shelf as it stood when the walk opened, and the clip it was turned to.
+   *
+   * Frozen rather than read again every render for the phone's reason
+   * (`_ring` in `vibes.dart`): the shelf grows while the walk is being read —
+   * the next hand lands at the shelf's *end*, which after a turn is the middle
+   * of the walk — and a clip appended there would replace the clip somebody was
+   * watching. What was handed over at the start is the turn; everything the
+   * list has gained since goes after it.
+   */
+  const ring = useRef<{ ids: string[]; first: string | null } | null>(null);
+  if (ring.current === null) {
+    ring.current = {
+      ids: vibes.map((one) => String(one.id)),
+      first: vibes[index] ? String(vibes[index].id) : null,
+    };
+  }
+
+  /**
+   * The pages in front of the thumb: the tapped clip first on a shelf, the
+   * list's own order when the caller asked to keep it.
+   */
+  const walk = useMemo(() => {
+    const held = ring.current;
+    if (keepOrder || !held?.first) return vibes;
+    const byId = new Map(vibes.map((one) => [String(one.id), one]));
+    const inside: Drop[] = [];
+    for (const id of held.ids) {
+      const row = byId.get(id);
+      if (!row || inside.some((one) => String(one.id) === id)) continue;
+      inside.push(row);
+    }
+    const after = vibes.filter(
+      (one) => !inside.some((kept) => String(kept.id) === String(one.id)),
+    );
+    const start = inside.findIndex((one) => String(one.id) === held.first);
+    if (start <= 0) return [...inside, ...after];
+    return [...inside.slice(start), ...inside.slice(0, start), ...after];
+  }, [vibes, keepOrder]);
+
+  // A shelf that carries one clip twice, or a clip that was in the turn and
+  // again in what came after, gives React two children with one key. Only the
+  // repeat is suffixed, so a clip keeps its element as the list grows.
+  const keys = useMemo(() => {
+    const seen = new Map<string, number>();
+    return walk.map((one) => {
+      const id = String(one.id);
+      const at = (seen.get(id) ?? 0) + 1;
+      seen.set(id, at);
+      return at === 1 ? id : `${id}#${at}`;
+    });
+  }, [walk]);
+
+  const current = walk[at];
 
   // The page the walk is on, kept in step with the scroll rather than with the
   // prop alone: the prop says where it was *opened*, the scroll says where it
-  // has been turned to since.
+  // has been turned to since. Only a caller that kept the list's own order has
+  // an index the walk can be moved to — a turned shelf is page zero by
+  // definition, and following the prop there would jump to the middle of it.
   useEffect(() => {
+    if (!keepOrder) return;
     setAt(index);
     pageAt.current = index;
-  }, [index]);
+  }, [index, keepOrder]);
 
-  // Open on the slide that was tapped, not on the first one.
+  // A turned shelf opens on its first page; a walk that kept the order opens on
+  // the page it was handed.
   useEffect(() => {
     const node = scroller.current;
     if (!node) return;
-    node.scrollTo({ top: index * node.clientHeight, behavior: "auto" });
+    node.scrollTo({
+      top: (keepOrder ? index : 0) * node.clientHeight,
+      behavior: "auto",
+    });
     // Only on the way in: a later change of `index` is the scroll's own doing
     // arriving back round, and scrolling to it again would fight the thumb.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -127,35 +199,56 @@ export function VibeViewer({
   // Four pages ahead of the thumb is where the next hand is asked for; the app
   // keeps a batch ahead and the walk is not supposed to run out.
   useEffect(() => {
-    if (at + 5 >= vibes.length) onNeedMore?.();
-  }, [at, vibes.length, onNeedMore]);
+    if (at + 5 >= walk.length) onNeedMore?.();
+  }, [at, walk.length, onNeedMore]);
 
   const settle = useRef<number | null>(null);
   // The page the walk was last seen on, so a rest that landed on the page it
   // was already on is not a turn: the scroll announces every stop, including
   // the one the list was opened on.
-  const pageAt = useRef(index);
+  const pageAt = useRef(keepOrder ? index : 0);
+
+  /**
+   * Where the page the walk has come to sits in the list the caller handed
+   * over.
+   *
+   * A turned walk's pages are not the caller's pages, and a caller that tracks
+   * "which clip is in front" — the Videos tab keeps a shelf index so it can
+   * close on the right one — has to be told the shelf's own number and not the
+   * walked one.
+   */
+  const shelfIndex = useCallback(
+    (page: number) => {
+      if (keepOrder) return page;
+      const row = walk[page];
+      if (!row) return 0;
+      const at = vibes.findIndex((one) => String(one.id) === String(row.id));
+      return at < 0 ? 0 : at;
+    },
+    [keepOrder, walk, vibes],
+  );
+
   const turned = useCallback(() => {
     const node = scroller.current;
     if (!node) return;
-    const page = Math.max(0, Math.min(vibes.length - 1, Math.round(node.scrollTop / node.clientHeight)));
+    const page = Math.max(0, Math.min(walk.length - 1, Math.round(node.scrollTop / node.clientHeight)));
     setAt(page);
     if (pageAt.current === page) return;
     pageAt.current = page;
-    onIndex(page);
+    onIndex(shelfIndex(page));
     // A turn is somebody who already knows how the walk answers, and a panel
     // belongs to the clip it was opened on.
     setHint(false);
     setPlayerFor(null);
-  }, [vibes.length, onIndex]);
+  }, [walk.length, onIndex, shelfIndex]);
 
   /** Turn to the clip after this one, and answer whether there was one. */
   const nextPage = useCallback(() => {
     const node = scroller.current;
-    if (!node || at + 1 >= vibes.length) return false;
+    if (!node || at + 1 >= walk.length) return false;
     node.scrollTo({ top: (at + 1) * node.clientHeight, behavior: "smooth" });
     return true;
-  }, [at, vibes.length]);
+  }, [at, walk.length]);
 
   useEffect(() => {
     // Counted, and this is one of the two effects that made counting necessary:
@@ -164,6 +257,7 @@ export function VibeViewer({
     const releaseScroll = lockScroll();
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        if (document.querySelectorAll('[role="dialog"]').length > 1) return;
         event.preventDefault();
         // A player put down first: the panel is the thing on top of the walk,
         // and closing the whole screen from under it would be one answer to
@@ -196,6 +290,14 @@ export function VibeViewer({
     };
   }, [at, onClose, playerFor]);
 
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.room = "dark";
+    return () => {
+      delete root.dataset.room;
+    };
+  }, []);
+
   return createPortal(
     // `h-[100dvh]` rather than `inset-0`: a fixed box with all four edges pinned
     // resolves against the *layout* viewport, which on a phone is the tall one —
@@ -204,51 +306,19 @@ export function VibeViewer({
     // page's scroll is locked while the walk is up, so nothing could bring them
     // back. The children are `h-full`, so they follow this height.
     <div
-      className="fixed inset-x-0 top-0 z-[95] h-[100dvh] bg-black text-white"
+      className="fixed inset-x-0 top-0 z-[79] h-[100dvh] bg-[var(--solid)] text-white"
       role="dialog"
       aria-modal="true"
       aria-label="Vibes"
     >
-      {/* A phone-shaped stage rather than controls pinned to the edges of a
-          desktop window. The clip is a portrait screen and the bar, rail and
-          caption belong to it; on a wide display they were spread across two
-          empty black wings with the video stranded in the middle. On a phone
-          this is simply the screen. */}
-      <div className="relative mx-auto h-full w-full max-w-[480px] overflow-hidden">
-      {/* The bar floats over every page rather than sitting in the column: the
-          clips are the screen and the controls are drawn on the one in front. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center gap-1 px-2 pb-2.5 pt-[calc(env(safe-area-inset-top,0px)_+_6px)]">
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Close"
-          className={cn("pointer-events-auto flex size-12 items-center justify-center rounded-full text-white transition hover:bg-white/10", FLOAT)}
-        >
-          <X className="size-6" strokeWidth={2.2} aria-hidden />
-        </button>
-        <span className="flex-1" />
-        {/* One menu for everything that is *about* the clip in front of you,
-            rather than something done *to* it — the same sheet a card in the
-            feed opens, because a Vibe *is* a drop as far as that menu is
-            concerned and the server agrees: `Vibe` carries the drop's own
-            `comments_off` and `likes_off` for exactly this reason. */}
-        <TopButton
-          label="More"
-          onClick={() => setMenuOpen(true)}
-          disabled={!current}
-        >
-          <EllipsisVertical className="size-6" aria-hidden />
-        </TopButton>
-        <TopButton label="Your studio" onClick={() => navigate("/drops/vibes/studio")}>
-          <ChartColumn className="size-6" aria-hidden />
-        </TopButton>
-        {onRecord ? (
-          <TopButton label="New Vibe" onClick={onRecord}>
-            <Video className="size-6" aria-hidden />
-          </TopButton>
-        ) : null}
-      </div>
-
+      {/* A page rather than controls pinned to the edges of a desktop window.
+          The clip is drawn as a card with its own corners and everything about
+          it — the discs on its top corners, the rail down its edge, the words at
+          its foot — is drawn on the card itself, so a wide window sees one
+          object in the middle of the page instead of a rail and a caption
+          stranded at the edges of two empty wings. On a phone the card is the
+          screen and there is nothing to arrange. */}
+      <div className="relative mx-auto h-full w-full max-w-[1240px] overflow-hidden">
       <div
         ref={scroller}
         onScroll={() => {
@@ -266,11 +336,15 @@ export function VibeViewer({
           playerFor ? "overflow-hidden" : "overflow-y-auto",
         )}
       >
-        {vibes.map((vibe, page) => (
+        {walk.map((vibe, page) => (
           <VibeSlide
-            key={String(vibe.id)}
+            key={keys[page]}
             vibe={vibe}
             active={page === at}
+            // The play-through line belongs at the foot of a clip that is being
+            // watched, not at the top of the screen it is watched on — the same
+            // answer the convo's Vibes panel gives. See `VibeSlide`.
+            progressBottom
             // Only the clip in front and its two neighbours are asked for.
             // The first version mounted a player for every clip in the hand —
             // thirty downloads and thirty decoders for a walk that starts on
@@ -283,7 +357,10 @@ export function VibeViewer({
             ends={ends}
             onEnds={setEnds}
             onNext={nextPage}
-            showHint={hint && page === at && page < vibes.length - 1}
+            showHint={hint && page === at && page < walk.length - 1}
+            onClose={onClose}
+            onMenu={() => setMenuOpen(true)}
+            onRecord={onRecord}
           />
         ))}
       </div>
@@ -297,6 +374,7 @@ export function VibeViewer({
           <DropMenu
             drop={current}
             open={menuOpen}
+            placement="right"
             onClose={() => setMenuOpen(false)}
             onStats={() => setStatsOpen(true)}
             onEdit={() => setEditOpen(true)}
@@ -316,31 +394,3 @@ export function VibeViewer({
   );
 }
 
-/** One icon in the bar over the clip. */
-function TopButton({
-  label,
-  onClick,
-  disabled,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-label={label}
-      title={label}
-      className={cn(
-        "pointer-events-auto flex size-12 items-center justify-center rounded-full text-white transition hover:bg-white/10 disabled:pointer-events-none disabled:opacity-40",
-        FLOAT,
-      )}
-    >
-      {children}
-    </button>
-  );
-}

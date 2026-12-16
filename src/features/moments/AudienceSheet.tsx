@@ -233,7 +233,7 @@ export function AudienceSheet({
                     type="button"
                     onClick={() => toggle(person)}
                     className="min-h-[34px] whitespace-nowrap rounded-full border border-line bg-card px-[0.8rem] text-[0.78rem] font-bold text-dim data-[active=true]:border-accent data-[active=true]:bg-accent data-[active=true]:text-on-accent inline-flex items-center gap-1"
-                    aria-label={`Remove ${person.name || person.username}`}
+                    aria-label={`Remove ${person.name || person.username}`} title={`Remove ${person.name || person.username}`}
                   >
                     {person.name || person.username}
                     <span aria-hidden>×</span>
@@ -353,7 +353,7 @@ export function AudienceMenu({
           compact ? "gap-1 px-2 py-1.5 text-[11.5px]" : "gap-1.5 px-2.5 py-1.5 text-[13px]",
           open && "bg-[color-mix(in_srgb,currentColor_10%,transparent)]",
         )}
-        aria-label={`Who this is for: ${audienceLabel(value)}`}
+        aria-label={`Who this is for: ${audienceLabel(value)}`} title={`Who this is for: ${audienceLabel(value)}`}
         aria-expanded={open}
         aria-haspopup="menu"
       >
@@ -471,7 +471,7 @@ export function AudienceMenu({
                       type="button"
                       onClick={() => toggle(person)}
                       className="min-h-[34px] whitespace-nowrap rounded-full border border-line bg-card px-[0.8rem] text-[0.78rem] font-bold text-dim data-[active=true]:border-accent data-[active=true]:bg-accent data-[active=true]:text-on-accent inline-flex items-center gap-1"
-                      aria-label={`Remove ${person.name || person.username}`}
+                      aria-label={`Remove ${person.name || person.username}`} title={`Remove ${person.name || person.username}`}
                     >
                       {person.name || person.username}
                       <span aria-hidden>×</span>

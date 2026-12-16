@@ -1867,6 +1867,7 @@ export function CameraCapture({
         signal: controller.signal,
       });
       let soundId: string | undefined;
+      let soundSource: { kind: string; id: string } | null = null;
       if (doc?.audio) {
         if (doc.audio.assetId) {
           soundId = doc.audio.assetId;
@@ -1878,6 +1879,10 @@ export function CameraCapture({
               signal: controller.signal,
             });
             soundId = String(sound.id);
+            soundSource = {
+              kind: doc.audio.source === "drop" ? "drop" : "track",
+              id: String(doc.audio.id),
+            };
           }
         }
       }
@@ -1889,6 +1894,10 @@ export function CameraCapture({
       };
       if (soundId) {
         item.sound = soundId;
+        if (soundSource) {
+          item.sound_source_kind = soundSource.kind;
+          item.sound_source_id = soundSource.id;
+        }
         item.sound_start_ms = doc?.audioStartMs ?? 0;
       }
       if (shot.kind === "video") item.muted = Boolean(doc?.audio) || muted;
@@ -2165,7 +2174,7 @@ export function CameraCapture({
             top: `${overlayPositions.time.y * 100}%`,
             transform: "translate(-50%, -50%)",
           }}
-          aria-label="Drag time"
+          aria-label="Drag time" title="Drag time"
         >
           {timeSticker}
         </button>
@@ -2184,7 +2193,7 @@ export function CameraCapture({
             top: `${overlayPositions.place.y * 100}%`,
             transform: "translate(-50%, -50%)",
           }}
-          aria-label="Drag place"
+          aria-label="Drag place" title="Drag place"
         >
           <MapPin className="size-4 shrink-0 text-accent" />
           <span className="truncate">{place}</span>
@@ -2215,7 +2224,7 @@ export function CameraCapture({
             color: textColor,
             fontFamily: activeFont.css,
           }}
-          aria-label="Drag text"
+          aria-label="Drag text" title="Drag text"
         >
           {text}
         </button>
@@ -2237,7 +2246,7 @@ export function CameraCapture({
             top: `${overlayPositions.prompt.y * 100}%`,
             transform: "translate(-50%, -50%)",
           }}
-          aria-label="Drag prompt"
+          aria-label="Drag prompt" title="Drag prompt"
         >
           <span className="absolute left-1/2 top-4 -translate-x-1/2 text-[17px] text-white">
             ♥
@@ -2313,7 +2322,7 @@ export function CameraCapture({
               type="button"
               onClick={close}
               className="pointer-events-auto flex size-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition hover:bg-black/60"
-              aria-label="Close camera"
+              aria-label="Close camera" title="Close camera"
             >
               <X className="size-5" />
             </button>
@@ -2612,6 +2621,12 @@ export function CameraCapture({
                       : recording
                         ? "Stop recording"
                         : "Start recording"
+                  } title={
+                    mode === "photo"
+                      ? "Take a picture"
+                      : recording
+                        ? "Stop recording"
+                        : "Start recording"
                   }
                 >
                   {recording ? (
@@ -2707,7 +2722,7 @@ export function CameraCapture({
               type="button"
               onClick={discard}
               className="absolute left-4 top-[max(12px,env(safe-area-inset-top))] z-40 flex size-12 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur"
-              aria-label="Retake"
+              aria-label="Retake" title="Retake"
             >
               <ArrowLeft className="size-6" />
             </button>
@@ -2747,7 +2762,7 @@ export function CameraCapture({
                 onClick={() => void openSendSheet()}
                 disabled={uploading || rendering}
                 className="flex flex-col items-center gap-1.5 text-[10px] font-extrabold text-white disabled:opacity-40"
-                aria-label="Send spark"
+                aria-label="Send spark" title="Send spark"
               >
                 <span className="flex size-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg">
                   <ArrowUp className="size-7" />
@@ -2816,7 +2831,7 @@ export function CameraCapture({
                   setToolSheet(null);
                 }}
                 className="pointer-events-auto absolute right-4 top-[max(12px,env(safe-area-inset-top))] flex size-11 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur"
-                aria-label="Remove prompt"
+                aria-label="Remove prompt" title="Remove prompt"
               >
                 <Trash2 className="size-6" />
               </button>
@@ -2835,7 +2850,7 @@ export function CameraCapture({
                     type="button"
                     onClick={() => setToolSheet(null)}
                     className="flex size-9 items-center justify-center rounded-full text-dim hover:bg-surface-2"
-                    aria-label="Close"
+                    aria-label="Close" title="Close"
                   >
                     <X className="size-6" />
                   </button>
@@ -2959,7 +2974,7 @@ export function CameraCapture({
                       type="button"
                       onClick={() => setToolSheet(null)}
                       className="ml-auto flex size-9 items-center justify-center rounded-full text-dim hover:bg-surface-2"
-                      aria-label="Close"
+                      aria-label="Close" title="Close"
                     >
                       <X className="size-5" />
                     </button>
@@ -2973,7 +2988,7 @@ export function CameraCapture({
                         type="button"
                         onClick={() => setToolSheet(null)}
                         className="ml-auto flex size-9 items-center justify-center rounded-full text-dim hover:bg-surface-2"
-                        aria-label="Close text"
+                        aria-label="Close text" title="Close text"
                       >
                         <X className="size-5" />
                       </button>
@@ -3029,7 +3044,7 @@ export function CameraCapture({
                           key={color}
                           type="button"
                           onClick={() => setTextColor(color)}
-                          aria-label={`Use ${color}`}
+                          aria-label={`Use ${color}`} title={`Use ${color}`}
                           className={cn(
                             "size-9 shrink-0 rounded-full border-2",
                             textColor === color
@@ -3108,7 +3123,7 @@ export function CameraCapture({
                   type="button"
                   onClick={() => setSendOpen(false)}
                   className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-dim transition hover:text-ink active:scale-95"
-                  aria-label="Close"
+                  aria-label="Close" title="Close"
                 >
                   <X className="size-5" />
                 </button>
@@ -3119,7 +3134,7 @@ export function CameraCapture({
                   value={threadSearch}
                   onChange={(event) => setThreadSearch(event.target.value)}
                   placeholder="Search people"
-                  aria-label="Search people"
+                  aria-label="Search people" title="Search people"
                   className="min-w-0 flex-1 bg-transparent text-[13px] font-semibold text-ink outline-none placeholder:text-dim"
                   autoFocus
                 />
@@ -3128,7 +3143,7 @@ export function CameraCapture({
                     type="button"
                     onClick={() => setThreadSearch("")}
                     className="flex size-7 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-surface-3 hover:text-ink active:scale-95"
-                    aria-label="Clear search"
+                    aria-label="Clear search" title="Clear search"
                   >
                     <X className="size-4" />
                   </button>

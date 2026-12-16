@@ -174,6 +174,8 @@ export interface DripReading {
   worn: string;
   /** Whether the figure stands beside the bio on the profile. */
   show_character: boolean;
+  /** Which figure wins when a theme brings one — `theme` or `chosen`. */
+  figure_source?: string;
 }
 
 /**
@@ -194,4 +196,19 @@ export interface PurchaseAnswer {
   price: number;
   charged: boolean;
   balance: number;
+}
+
+export interface GiftRow {
+  id: string;
+  kind: string;
+  key: string;
+  name: string;
+  state: string;
+  at: string | null;
+}
+
+export interface GiftReveal {
+  gift: GiftRow;
+  item: Record<string, unknown>;
+  already: boolean;
 }

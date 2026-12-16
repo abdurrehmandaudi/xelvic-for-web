@@ -331,7 +331,7 @@ export function PartChooser({
     if (player.current?.id !== track.id) player.play(track, [track]);
     else if (!player.playing) player.toggle();
     player.seek(startMs / 1000);
-    onApply({ startMs, endMs });
+    onApply({ startMs: Math.round(startMs), endMs: Math.round(endMs) });
   }
 
   if (!open) return null;
@@ -360,7 +360,7 @@ export function PartChooser({
               type="button"
               onClick={close}
               className="flex size-9 items-center justify-center rounded-full bg-surface-2 text-dim hover:bg-surface-3"
-              aria-label="Close choose a part"
+              aria-label="Close choose a part" title="Close choose a part"
             >
               <X className="size-5" />
             </button>
@@ -386,7 +386,7 @@ export function PartChooser({
                 else start(track);
               }}
               className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-chip text-accent"
-              aria-label={playing ? "Pause audio" : "Play audio"}
+              aria-label={playing ? "Pause audio" : "Play audio"} title={playing ? "Pause audio" : "Play audio"}
             >
               {playing ? (
                 <Pause className="size-5 fill-current" />
@@ -452,7 +452,7 @@ export function PartChooser({
                           left: `${startPct}%`,
                           right: `${100 - endPct}%`,
                         }}
-                        aria-label="Move selected audio part"
+                        aria-label="Move selected audio part" title="Move selected audio part"
                       />
                     </div>
                     <div className="pointer-events-none absolute inset-x-4 bottom-[14px] h-[2px] rounded-full bg-[color-mix(in_srgb,var(--accent)_20%,transparent)]">
@@ -528,7 +528,7 @@ export function PartChooser({
               aria-haspopup="menu"
               aria-expanded={windowOpen}
               className="flex h-10 shrink-0 items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--accent)_30%,var(--line))] bg-card px-4 text-[13px] font-black text-accent"
-              aria-label="Audio part length"
+              aria-label="Audio part length" title="Audio part length"
             >
               {windowMs / 1000} s
               <ChevronDown className="size-4" />

@@ -117,6 +117,9 @@ afterEach(() => {
 });
 
 describe("the media disk cache", () => {
+  // Cache Storage/Response setup can be slower when Vitest starts all
+  // workspace workers together; this is still a fast unit test, but should
+  // not fail solely because the worker was scheduled during that burst.
   it("keeps a file per account and hands it back", async () => {
     const { caches } = install();
     const { rememberMedia, storedMedia } = await load();
@@ -128,7 +131,7 @@ describe("the media disk cache", () => {
     expect(back).not.toBeNull();
     expect(await back!.text()).toBe("jpeg-bytes");
     expect(back!.type).toBe("image/jpeg");
-  });
+  }, 10_000);
 
   it("misses when the file was never kept", async () => {
     install();

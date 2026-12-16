@@ -80,7 +80,7 @@ export function MomentPlaceLine({ place, className }: { place: string; className
         "pointer-events-auto flex max-w-full items-center gap-2 overflow-hidden rounded-full border border-line bg-card py-1 pe-3 ps-1 text-left transition active:scale-[0.98]",
         className,
       )}
-      aria-label={`${place}, open in maps`}
+      aria-label={`${place}, open in maps`} title={`${place}, open in maps`}
     >
       {point ? (
         <span className="relative block size-8 shrink-0 overflow-hidden rounded-full">

@@ -347,7 +347,7 @@ export function PublicPostView({
           </a>{" "}
           or the{" "}
           <a
-            href="https://apps.apple.com/in/app/xelvic/id6823874635"
+            href="https://apps.apple.com/in/xelvic/id6823874635"
             target="_blank"
             rel="noopener noreferrer"
             className="font-bold text-ink underline decoration-line underline-offset-2 hover:decoration-accent"

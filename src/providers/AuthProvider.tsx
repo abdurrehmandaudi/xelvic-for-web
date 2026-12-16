@@ -115,7 +115,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       queryClient.clear();
     };
     session.onExpire(expire);
-    return () => session.onExpire(null);
+    let asked = 0;
+    const sync = () => {
+      if (document.visibilityState !== "visible" || !session.access()) return;
+      const now = Date.now();
+      if (now - asked < 15_000) return;
+      asked = now;
+      void authService
+        .me()
+        .then((me) => {
+          if (!mounted.current) return;
+          setUser(me);
+          writeMe(me);
+        })
+        .catch(() => {});
+    };
+    const timer = window.setInterval(sync, 45_000);
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener("focus", sync);
+    return () => {
+      session.onExpire(null);
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("focus", sync);
+    };
   }, [queryClient, retry]);
 
   const acceptTokens = useCallback(

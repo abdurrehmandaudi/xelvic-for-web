@@ -222,7 +222,7 @@ export function SparkMoment({
           })
         ).id,
       );
-    return { id, startMs: chosen.startMs, endMs: chosen.endMs };
+    return { id, startMs: chosen.startMs, endMs: chosen.endMs, track: chosen.track };
   }
 
   async function share() {
@@ -241,8 +241,14 @@ export function SparkMoment({
             ...(music
               ? {
                   sound: music.id,
-                  sound_start_ms: music.startMs,
-                  sound_end_ms: music.endMs,
+                  ...(music.track.assetId
+                    ? {}
+                    : {
+                        sound_source_kind: music.track.source === "drop" ? "drop" : "track",
+                        sound_source_id: String(music.track.id),
+                      }),
+                  sound_start_ms: Math.round(music.startMs),
+                  sound_end_ms: Math.round(music.endMs),
                 }
               : {}),
           },
@@ -285,7 +291,7 @@ export function SparkMoment({
             disabled={sending}
             className="flex size-9 shrink-0 items-center justify-center rounded-full transition bg-[color-mix(in_srgb,currentColor_10%,transparent)] hover:bg-[color-mix(in_srgb,currentColor_25%,transparent)] disabled:opacity-40"
             style={{ color: modalInk }}
-            aria-label="Back to Spark"
+            aria-label="Back to Spark" title="Back to Spark"
           >
             <ArrowLeft className="size-5" />
           </button>
@@ -312,7 +318,7 @@ export function SparkMoment({
             disabled={sending}
             className="flex size-10 shrink-0 items-center justify-center rounded-full transition hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)] disabled:opacity-40"
             style={{ color: modalInk }}
-            aria-label="Back"
+            aria-label="Back" title="Back"
           >
             <ArrowLeft className="size-5" />
           </button>

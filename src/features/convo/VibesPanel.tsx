@@ -235,6 +235,7 @@ export function VibesPanel({ onClose }: { onClose: () => void }) {
               onNext={nextPage}
               showHint={hint && page === at && page < vibes.length - 1}
               progressBottom
+              panel
             />
           ))}
         </div>
@@ -244,7 +245,7 @@ export function VibesPanel({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close Vibes"
+          aria-label="Close Vibes" title="Close Vibes"
           className={cn(
             "pointer-events-auto flex size-9 items-center justify-center rounded-full text-white transition hover:bg-white/10 active:scale-95",
             FLOAT,
@@ -277,7 +278,7 @@ export function VibesPanel({ onClose }: { onClose: () => void }) {
           <>
             <button
               type="button"
-              aria-label="Close the menu"
+              aria-label="Close the menu" title="Close the menu"
               onClick={() => setMenuOpen(false)}
               className="pointer-events-auto fixed inset-0 z-40 cursor-default"
             />

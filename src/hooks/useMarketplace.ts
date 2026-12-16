@@ -17,7 +17,7 @@
 //     are open — so the whole marketplace is a single number that cannot
 //     disagree with itself.
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/useAuth";
 import { authService } from "@/services/auth.service";
 import { marketplaceService } from "@/services/marketplace.service";
@@ -80,6 +80,50 @@ export function useMarketWallet(enabled = true) {
     queryFn: () => sparksService.wallet(),
     enabled: enabled && signedIn,
     staleTime: 15_000,
+  });
+}
+
+/**
+ * The waiting gift cards, both shelves in one reading.
+ *
+ * The app reads them per shelf (`Gifts.load(kind)`); this reads both at once
+ * because the only screen the web has for them is the Rewards aisle, which is
+ * about the gifts rather than about a shelf. Newest first, across the two — a
+ * card given yesterday does not outrank this morning's because it happens to be
+ * for a theme. A row with no readable moment sorts last.
+ */
+export function useGifts() {
+  const enabled = useSignedIn();
+  return useQuery({
+    queryKey: marketKeys.gifts,
+    queryFn: async () => {
+      const [themes, figures] = await Promise.all([
+        marketplaceService.gifts("theme"),
+        marketplaceService.gifts("character"),
+      ]);
+      return [...themes, ...figures].sort((a, b) => {
+        const at = Date.parse(a.at ?? "");
+        const bt = Date.parse(b.at ?? "");
+        if (Number.isNaN(at) || Number.isNaN(bt)) {
+          return (Number.isNaN(at) ? 1 : 0) - (Number.isNaN(bt) ? 1 : 0);
+        }
+        return bt - at;
+      });
+    },
+    enabled,
+    staleTime: 15_000,
+    retry: false,
+  });
+}
+
+/** Opening one card. The server flips the row and answers the resolved item. */
+export function useScratchGift() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => marketplaceService.scratchGift(id),
+    onSuccess: async () => {
+      await refreshShelves(client);
+    },
   });
 }
 

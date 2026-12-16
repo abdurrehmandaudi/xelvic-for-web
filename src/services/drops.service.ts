@@ -14,6 +14,9 @@ import type {
   UserCard,
 } from "@/types/api";
 
+/** The shape the repost composer and card read (the API's RepostStatus). */
+export type RepostState = RepostStatus;
+
 /**
  * Drops and Vibes.
  *
@@ -29,6 +32,8 @@ import type {
  * this folder: a service decides *where* a request goes and *what shape* goes
  * with it, and never invents a value the server did not send.
  */
+
+/** The shape the repost composer and card read (the API's RepostStatus). */
 
 /**
  * What a person's shelf answer carries besides the page.
@@ -105,6 +110,7 @@ export interface NoteDraft {
   asset?: ID;
   sticker?: ID;
 }
+
 
 /** What a share may say: where it went, and — in a convo — to which thread. */
 export interface DropShareBody {
@@ -426,9 +432,13 @@ export const dropsService = {
     return response.data;
   },
 
-  /** Agrees with one respond. Its likes are not on the card, so the caller re-reads. */
-  likeComment: async (base: string, id: ID, on: boolean): Promise<unknown> => {
-    const response = await api.post<unknown>(
+  /** Agrees with one respond, or takes that back. The answer is the row as it now stands. */
+  likeComment: async (
+    base: string,
+    id: ID,
+    on: boolean,
+  ): Promise<{ likes: number; liked: boolean }> => {
+    const response = await api.post<{ likes: number; liked: boolean }>(
       `${commentTable(base)}/${encodeURIComponent(id)}/like/`,
       { on },
     );

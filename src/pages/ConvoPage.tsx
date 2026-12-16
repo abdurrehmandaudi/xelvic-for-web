@@ -349,6 +349,10 @@ function CallHistory() {
                             log.kind === "video"
                               ? "Video call back"
                               : "Call back"
+                          } title={
+                            log.kind === "video"
+                              ? "Video call back"
+                              : "Call back"
                           }
                         >
                           {log.kind === "video" ? (
@@ -623,7 +627,7 @@ export function NewConvoPanel({ onClose }: { onClose: () => void }) {
           type="button"
           onClick={onClose}
           className="flex size-10 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink active:scale-95"
-          aria-label="Close new convo"
+          aria-label="Close new convo" title="Close new convo"
         >
           <X className="size-5" />
         </button>
@@ -1206,6 +1210,7 @@ export function ConvoPage({
     [
       "message.new",
       "thread.update",
+      "thread.read",
       "request.count",
       "request.new",
       "call.ended",
@@ -1244,6 +1249,7 @@ export function ConvoPage({
                   typeof data.unread_other_count === "number"
                     ? data.unread_other_count
                     : row.unread_other_count,
+                status: preview?.mine ? "Sent" : row.status,
                 last_message_at: at ?? row.last_message_at,
                 // The frame leaves `preview` out when this bubble is not the
                 // line the row describes (a cleared row, for instance); in
@@ -1262,6 +1268,14 @@ export function ConvoPage({
         if (!found) {
           // A thread this list does not know yet (a first message, a new
           // group, a request leaving the gate): let the server answer.
+          void queryClient.invalidateQueries({ queryKey: ["threads"] });
+        }
+      } else if (frame.event === "thread.read") {
+        // Somebody else's watermark moved, so my last line's word may have:
+        // Sent became Delivered, or Delivered became Opened. The word is the
+        // server's (it compares ordinals the list does not carry), so the row
+        // is asked for again rather than guessed at.
+        if (String(data.user_id ?? "") !== String(user?.id ?? "")) {
           void queryClient.invalidateQueries({ queryKey: ["threads"] });
         }
       } else if (frame.event === "message.new") {
@@ -1689,7 +1703,7 @@ export function ConvoPage({
                         : "color-mix(in srgb, var(--ink) 22%, transparent)",
                   }}
                   aria-label={socketStatus === "live" ? "Live" : "Offline"}
-                  title={socketStatus === "live" ? "Live" : "Offline"}
+
                 />
               </div>
 
@@ -1754,14 +1768,14 @@ export function ConvoPage({
                   tabIndex={searchOpen ? 0 : -1}
                   placeholder="Search your conversations"
                   className="min-w-0 flex-1 bg-transparent text-[12px] font-semibold outline-none placeholder:text-dim"
-                  aria-label="Search conversations"
+                  aria-label="Search conversations" title="Search conversations"
                 />
                 {listSearch ? (
                   <button
                     type="button"
                     onClick={() => setListSearch("")}
                     className="text-dim transition hover:text-ink"
-                    aria-label="Clear conversation search"
+                    aria-label="Clear conversation search" title="Clear conversation search"
                   >
                     <X className="size-3.5" />
                   </button>

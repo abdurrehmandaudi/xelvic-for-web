@@ -204,6 +204,28 @@ function encode(id: string, entry: SavedQuery): string | null {
   }
 }
 
+/**
+ * One answer as it goes into storage, with a paged one cut to its first page.
+ *
+ * A feed is read downwards, so the only pages a reload can draw before the
+ * network answers are the ones on the first screen — and those are the first
+ * page. Keeping twenty of them cost two things: an entry that outgrew
+ * [MAX_ENTRY_BYTES] after a few screens and was then thrown away whole, which
+ * turned every later open of the feed back into a skeleton, and a `stringify`
+ * of the whole run on the main thread on every page appended.
+ */
+function kept(data: unknown): unknown {
+  if (!data || typeof data !== "object") return data;
+  const bag = data as { pages?: unknown; pageParams?: unknown };
+  if (!Array.isArray(bag.pages) || !Array.isArray(bag.pageParams)) return data;
+  if (bag.pages.length <= 1) return data;
+  return {
+    ...bag,
+    pages: bag.pages.slice(0, 1),
+    pageParams: bag.pageParams.slice(0, 1),
+  };
+}
+
 /** Write every kept answer, newest first, until the byte budget is spent. */
 function flush(client: QueryClient): void {
   const key = storageKey();
@@ -220,7 +242,7 @@ function flush(client: QueryClient): void {
     if (!parts || !isKept(parts)) continue;
     candidates.push({
       key: query.queryKey,
-      data: query.state.data,
+      data: kept(query.state.data),
       updatedAt: query.state.dataUpdatedAt,
     });
   }

@@ -135,7 +135,7 @@ export function MomentPlaceSheet({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search a hotel, a street, a city..."
-            aria-label="Search for a place"
+            aria-label="Search for a place" title="Search for a place"
             className="h-11 min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-dim"
           />
           {query ? (
@@ -143,7 +143,7 @@ export function MomentPlaceSheet({
               type="button"
               onClick={() => setQuery("")}
               className="flex size-7 items-center justify-center rounded-full text-dim transition hover:text-ink"
-              aria-label="Clear the search"
+              aria-label="Clear the search" title="Clear the search"
             >
               <X className="size-4" />
             </button>

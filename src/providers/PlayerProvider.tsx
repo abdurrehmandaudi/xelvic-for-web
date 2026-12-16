@@ -8,6 +8,7 @@ import {
 } from "react";
 import { PlayerContext } from "@/context/player";
 import { useMediaUrl } from "@/hooks/useMediaUrl";
+import { initDownloads, offlineStream, subscribeDownloads } from "@/features/audio/downloads";
 import { claimEar, releaseEar } from "@/utils/playback";
 import type { Track } from "@/types/api";
 
@@ -20,6 +21,15 @@ export interface PlayerContextValue {
   time: number;
   duration: number;
   volume: number;
+  shuffle: boolean;
+  repeat: boolean;
+  speed: number;
+  autoNext: boolean;
+  toggleShuffle: () => void;
+  toggleRepeat: () => void;
+  cycleSpeed: () => void;
+  toggleAutoNext: () => void;
+  replay: () => void;
   failed: boolean;
   barHidden: boolean;
   setBarHidden: (hidden: boolean) => void;
@@ -34,7 +44,25 @@ export interface PlayerContextValue {
 
 function streamOf(track: Track | null) {
   if (!track) return null;
-  return track.stream || track.stream_url || `/audio/tracks/${track.id}/stream/`;
+  return (
+    offlineStream(track) ||
+    track.stream ||
+    track.stream_url ||
+    `/audio/tracks/${track.id}/stream/`
+  );
+}
+
+function identity(length: number) {
+  return Array.from({ length }, (_, index) => index);
+}
+
+function shuffled(length: number, lead: number) {
+  const rest = identity(length).filter((index) => index !== lead);
+  for (let cursor = rest.length - 1; cursor > 0; cursor -= 1) {
+    const pick = Math.floor(Math.random() * (cursor + 1));
+    [rest[cursor], rest[pick]] = [rest[pick], rest[cursor]];
+  }
+  return [lead, ...rest];
 }
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
@@ -47,8 +75,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [volume, setVolumeState] = useState(0.9);
+  const [shuffle, setShuffle] = useState(false);
+  const [repeat, setRepeat] = useState(false);
+  const [speed, setSpeed] = useState(1);
+  const [autoNext, setAutoNext] = useState(true);
+  const [order, setOrder] = useState<number[]>([]);
   const [barHidden, setBarHidden] = useState(false);
   const wantPlay = useRef(false);
+  const rateNow = useRef(1);
+  const ended = useRef<() => void>(() => undefined);
   const media = useMediaUrl(streamOf(current));
 
   useEffect(() => {
@@ -64,10 +99,14 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
     audio.src = media.src;
     audio.load();
-    setLoading(true);
+    audio.playbackRate = rateNow.current;
+    setLoading(wantPlay.current);
     setTime(0);
     if (wantPlay.current) {
-      audio.play().catch(() => setPlaying(false));
+      audio.play().catch(() => {
+        setPlaying(false);
+        setLoading(false);
+      });
     }
   }, [media.src]);
 
@@ -94,25 +133,24 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const onPause = () => {
       releaseEar(audio);
       setPlaying(false);
+      setLoading(false);
     };
-    const onWaiting = () => setLoading(true);
+    const onWaiting = () => {
+      if (!audio.paused) setLoading(true);
+    };
     const onPlaying = () => setLoading(false);
+    const onCanPlay = () => setLoading(false);
+    const onError = () => {
+      wantPlay.current = false;
+      setPlaying(false);
+      setLoading(false);
+    };
     const onEnded = () => {
       // An element that ran out is not paused by the browser, so it gives the
       // ear back here rather than waiting for a `pause` that never comes.
       releaseEar(audio);
       setPlaying(false);
-      setIndex((currentIndex) => {
-        if (currentIndex < 0) return currentIndex;
-        const nextIndex = currentIndex + 1;
-        if (nextIndex >= queue.length) {
-          wantPlay.current = false;
-          return currentIndex;
-        }
-        setCurrent(queue[nextIndex]);
-        wantPlay.current = true;
-        return nextIndex;
-      });
+      ended.current();
     };
     audio.addEventListener("timeupdate", onTime);
     audio.addEventListener("loadedmetadata", onDuration);
@@ -121,6 +159,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audio.addEventListener("pause", onPause);
     audio.addEventListener("waiting", onWaiting);
     audio.addEventListener("playing", onPlaying);
+    audio.addEventListener("canplay", onCanPlay);
+    audio.addEventListener("error", onError);
     audio.addEventListener("ended", onEnded);
     return () => {
       audio.removeEventListener("timeupdate", onTime);
@@ -130,13 +170,65 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       audio.removeEventListener("pause", onPause);
       audio.removeEventListener("waiting", onWaiting);
       audio.removeEventListener("playing", onPlaying);
+      audio.removeEventListener("canplay", onCanPlay);
+      audio.removeEventListener("error", onError);
       audio.removeEventListener("ended", onEnded);
     };
-  }, [queue]);
+  }, []);
+
+  useEffect(() => {
+    ended.current = () => {
+      const audio = audioRef.current;
+      if (!audio) return;
+      if (repeat) {
+        audio.currentTime = 0;
+        wantPlay.current = true;
+        audio.play().catch(() => {
+          setPlaying(false);
+          setLoading(false);
+        });
+        return;
+      }
+      if (!autoNext) {
+        wantPlay.current = false;
+        return;
+      }
+      const list = order.length === queue.length ? order : identity(queue.length);
+      const at = Math.max(0, list.indexOf(index));
+      if (at + 1 < list.length) {
+        const nextIndex = list[at + 1];
+        setIndex(nextIndex);
+        setCurrent(queue[nextIndex]);
+        wantPlay.current = true;
+      } else {
+        wantPlay.current = false;
+      }
+    };
+  }, [repeat, autoNext, order, index, queue]);
 
   useEffect(() => {
     if (audioRef.current) audioRef.current.volume = volume;
   }, [volume]);
+
+  useEffect(() => {
+    rateNow.current = speed;
+    if (audioRef.current) audioRef.current.playbackRate = speed;
+  }, [speed]);
+
+  const [, setDownloadsTick] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    const sync = () => {
+      if (alive) setDownloadsTick((tick) => tick + 1);
+    };
+    void initDownloads().then(sync);
+    const off = subscribeDownloads(sync);
+    return () => {
+      alive = false;
+      off();
+    };
+  }, []);
 
   const play = useCallback((track: Track, nextQueue?: Track[]) => {
     if (current?.id === track.id) {
@@ -144,7 +236,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (!audio) return;
       if (audio.paused) {
         wantPlay.current = true;
-        audio.play().catch(() => setPlaying(false));
+        audio.play().catch(() => {
+          setPlaying(false);
+          setLoading(false);
+        });
       } else {
         wantPlay.current = false;
         audio.pause();
@@ -154,18 +249,22 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const list = nextQueue && nextQueue.length ? nextQueue : [track];
     const position = Math.max(0, list.findIndex((item) => item.id === track.id));
     setQueue(list);
+    setOrder(shuffle ? shuffled(list.length, position) : identity(list.length));
     setIndex(position);
     setCurrent(track);
     wantPlay.current = true;
     setPlaying(true);
-  }, [current]);
+  }, [current, shuffle]);
 
   const toggle = useCallback(() => {
     const audio = audioRef.current;
     if (!audio || !current) return;
     if (audio.paused) {
       wantPlay.current = true;
-      audio.play().catch(() => setPlaying(false));
+      audio.play().catch(() => {
+        setPlaying(false);
+        setLoading(false);
+      });
     } else {
       wantPlay.current = false;
       audio.pause();
@@ -175,14 +274,52 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const move = useCallback(
     (delta: number) => {
       if (!queue.length) return;
-      const nextIndex = (index + delta + queue.length) % queue.length;
+      const list = order.length === queue.length ? order : identity(queue.length);
+      const at = Math.max(0, list.indexOf(index));
+      const nextIndex = list[(at + delta + list.length) % list.length] ?? index;
       setIndex(nextIndex);
       setCurrent(queue[nextIndex]);
       wantPlay.current = true;
       setPlaying(true);
     },
-    [index, queue],
+    [index, queue, order],
   );
+
+  const toggleShuffle = useCallback(() => {
+    const next = !shuffle;
+    setShuffle(next);
+    setOrder(
+      queue.length
+        ? next
+          ? shuffled(queue.length, Math.max(0, index))
+          : identity(queue.length)
+        : [],
+    );
+  }, [shuffle, queue.length, index]);
+
+  const toggleRepeat = useCallback(() => setRepeat((on) => !on), []);
+
+  const cycleSpeed = useCallback(() => {
+    const rates = [1, 1.25, 1.5, 2];
+    setSpeed((current) => {
+      const at = rates.indexOf(current);
+      return rates[(at + 1) % rates.length] ?? 1;
+    });
+  }, []);
+
+  const toggleAutoNext = useCallback(() => setAutoNext((on) => !on), []);
+
+  const replay = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.currentTime = 0;
+    setTime(0);
+    wantPlay.current = true;
+    audio.play().catch(() => {
+      setPlaying(false);
+      setLoading(false);
+    });
+  }, []);
 
   const seek = useCallback((seconds: number) => {
     const audio = audioRef.current;
@@ -205,6 +342,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     wantPlay.current = false;
     setCurrent(null);
     setQueue([]);
+    setOrder([]);
     setIndex(-1);
     setPlaying(false);
     setLoading(false);
@@ -282,6 +420,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       time,
       duration,
       volume,
+      shuffle,
+      repeat,
+      speed,
+      autoNext,
+      toggleShuffle,
+      toggleRepeat,
+      cycleSpeed,
+      toggleAutoNext,
+      replay,
       failed: media.failed,
       barHidden,
       setBarHidden,
@@ -293,7 +440,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       setVolume,
       close,
     }),
-    [current, queue, index, playing, loading, time, duration, volume, media.failed, barHidden, play, toggle, move, seek, setVolume, close],
+    [current, queue, index, playing, loading, time, duration, volume, shuffle, repeat, speed, autoNext, toggleShuffle, toggleRepeat, cycleSpeed, toggleAutoNext, replay, media.failed, barHidden, play, toggle, move, seek, setVolume, close],
   );
 
   return (

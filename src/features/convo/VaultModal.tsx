@@ -67,7 +67,7 @@ function CodePad({
         <p className="mx-auto mt-1.5 max-w-[270px] text-[11px] leading-5 text-dim">{line}</p>
       </div>
 
-      <div className="mt-7 flex justify-center gap-3.5" aria-label={`${code.length} of ${length} digits`}>
+      <div className="mt-7 flex justify-center gap-3.5" aria-label={`${code.length} of ${length} digits`} >
         {Array.from({ length }).map((_, index) => (
           <span
             key={index}
@@ -113,7 +113,7 @@ function CodePad({
           disabled={busy || !code.length}
           onClick={() => setCode((current) => current.slice(0, -1))}
           className="flex h-14 items-center justify-center rounded-[18px] text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink disabled:opacity-30"
-          aria-label="Delete digit"
+          aria-label="Delete digit" title="Delete digit"
         >
           <X className="size-5" />
         </button>
@@ -434,7 +434,7 @@ export function VaultModal({
           >
             <Settings2 className="size-[18px]" />
           </button>
-          <button type="button" onClick={onClose} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -mr-1" aria-label="Close">
+          <button type="button" onClick={onClose} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -mr-1" aria-label="Close" title="Close">
             <X className="size-[18px]" />
           </button>
         </header>

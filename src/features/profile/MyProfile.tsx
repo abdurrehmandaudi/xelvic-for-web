@@ -54,7 +54,6 @@ import {
   ProfileAbout,
   ProfileCover,
   ProfileStats,
-  profileArt,
   type ProfileDetail,
   QUIET_PILL,
   SheetRow,
@@ -107,7 +106,7 @@ const SparksWallet = lazy(() =>
  */
 
 export function MyProfile() {  const { user, updateUser } = useAuth();
-  const { design, profileBackdrop } = useTheme();
+  const { design, styled, profileBackdrop } = useTheme();
   const { t } = usePreferences();
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -168,7 +167,11 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
   }, [panel]);
 
   const me = user as Me | null;
-  const figure = usePosedFigure(me?.character ?? null, null);
+  const figure = usePosedFigure(
+    null,
+    null,
+    me?.theme ?? design.key,
+  );
   const wide = useWideScreen("(min-width: 1024px)");
 
   /**
@@ -195,9 +198,6 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
 
   const trade = me?.is_company ? String(me?.category ?? "").trim() : "";
   const links = useMemo(() => me?.links ?? [], [me?.links]);
-
-  /** The figure the bio is said by, and the art the band wears when I have no cover. */
-  const build = useMemo(() => design, [design]);
 
   async function flipPrivacy(going: boolean) {
     setPrivacyGoing(null);
@@ -240,13 +240,12 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
   const address = me.is_company ? String(me.address ?? "").trim() : "";
   const email = me.is_company ? String(me.contact_email ?? "").trim() : "";
   if (address) {
-    details.push({ icon: MapPin, text: address, tone: "var(--tone-teal)" });
+    details.push({ icon: MapPin, text: address });
   }
   if (email) {
     details.push({
       icon: Mail,
       text: email,
-      tone: "var(--tone-blue)",
       onClick: () => {
         window.location.href = `mailto:${email}`;
       },
@@ -259,7 +258,6 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
     details.push({
       icon: Globe,
       text: websiteAddress(url),
-      tone: "var(--tone-violet)",
       onClick: () => setGoing({ url, word }),
     });
   }
@@ -316,7 +314,8 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
   return (
     <div
       className={cn(
-        "relative isolate min-h-dvh bg-card pb-24 transition-[padding] duration-300 ease-out motion-reduce:transition-none sm:pb-[calc(26px+env(safe-area-inset-bottom,0px))]",
+        "relative isolate min-h-dvh pb-24 transition-[padding] duration-300 ease-out motion-reduce:transition-none sm:pb-[calc(26px+env(safe-area-inset-bottom,0px))]",
+        profileBackdrop ? "bg-transparent" : "bg-page",
         panel && "md:pr-[350px]",
       )}
     >
@@ -325,10 +324,10 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
           the five the shell holds. Drawn first so the card and everything in the
           list sit on it rather than under it — and only on this page, which is
           the half of the pair the app gives one to. */}
-      <Backdrop backdrop={profileBackdrop} position="absolute" />
+      <Backdrop backdrop={profileBackdrop} />
 
-      <article className="overflow-hidden bg-card">
-        <ProfileCover url={me.cover} art={build.coverArt}>
+      <article className={cn("overflow-hidden", profileBackdrop ? "bg-transparent" : "bg-page")}>
+        <ProfileCover url={me.cover} art={styled.coverArt}>
           <button
             type="button"
             aria-label={t("Back")}
@@ -397,14 +396,23 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
                       disabled={privacyBusy}
                       onClick={() => setPrivacyGoing(!privateAccount)}
                       aria-expanded={privacyGoing !== null}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-[8px] border border-[color-mix(in_srgb,var(--accent)_22%,var(--line))] bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))] px-2.5 py-1 text-[12px] font-semibold capitalize text-accent transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--accent)_13%,var(--card))] disabled:opacity-55"
+                      className={cn(
+                        "inline-flex shrink-0 items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-[12px] font-semibold capitalize transition-colors duration-150 disabled:opacity-55",
+                        privateAccount
+                          ? "border-[color-mix(in_srgb,var(--accent)_45%,transparent)] bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] text-accent hover:bg-[color-mix(in_srgb,var(--accent)_18%,transparent)]"
+                          : "border-line bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] text-dim hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)]",
+                      )}
                     >
                       {privateAccount ? (
                         <Lock className="size-3.5" aria-hidden />
                       ) : (
                         <Globe className="size-3.5" aria-hidden />
                       )}
-                      {privacyBusy ? t("Saving...") : privateAccount ? t("Private") : t("Public")}
+                      {privacyBusy
+                        ? t("Saving...")
+                        : privateAccount
+                          ? t("Private")
+                          : t("Public")}
                       <ChevronDown className="size-3.5" aria-hidden />
                     </button>
                   </div>
@@ -462,9 +470,7 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
 
             <ProfileAbout
               bio={bio}
-              character={me.character ?? null}
               empty={t("No era yet")}
-              art={profileArt(String(me.id ?? handle))}
               details={details}
             />
           </div>
@@ -473,8 +479,8 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
             <aside className="relative order-first flex min-h-[220px] items-center justify-center overflow-hidden border-b border-line px-6 py-8 lg:order-none lg:min-h-0 lg:border-b-0 lg:border-l">
               <span className="pointer-events-none absolute bottom-8 h-4 w-2/5 rounded-full bg-[color-mix(in_srgb,var(--ink)_12%,transparent)] blur-lg" />
               <PosedFigure
-                character={me.character ?? null}
                 show={null}
+                theme={me.theme ?? design.key}
                 className="relative w-full max-w-[190px] drop-shadow-[0_8px_12px_color-mix(in_srgb,var(--ink)_18%,transparent)]"
               />
             </aside>
@@ -512,7 +518,7 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
                 type="button"
                 className="absolute inset-0 bg-transparent"
                 onClick={() => setMenu(false)}
-                aria-label={t("Close")}
+                aria-label={t("Close")} title={t("Close")}
                 tabIndex={-1}
               />
               <div
@@ -608,7 +614,7 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
                 <button
                   type="button"
                   onClick={() => setPanel(null)}
-                  aria-label={t("Close")}
+                  aria-label={t("Close")} title={t("Close")}
                   className="flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink active:scale-95"
                 >
                   <X className="size-5" />

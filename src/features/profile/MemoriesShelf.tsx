@@ -22,50 +22,28 @@ import { uploadAsset } from "@/utils/upload";
 import { useAuth } from "@/hooks/useAuth";
 import { usePreferences } from "@/hooks/usePreferences";
 import { useToast } from "@/hooks/useToast";
-import { momentsService, type MemoryWithUpload } from "@/services/moments.service";
+import {
+  momentsService,
+  type MemoryWithUpload,
+} from "@/services/moments.service";
 import { ago } from "@/utils/format";
 import type { Memory, MomentItem, UserCard } from "@/types/api";
 
-/**
- * Memories — a person's kept shelves, as their own strip on a profile.
- *
- * Ported from `MemoryShelf` in `app/lib/screens/memories.dart`. The owner asked
- * on 2026-09-28 for Memories to stay where they had always been — *"memories ko
- * alag rakho pehle ki tarah"* — their own strip up the page rather than folded
- * into the row of tabs under it, so this draws above `ProfileShelf`.
- *
- * The card is the rail's own frame: 86 by 129 at a 14-point corner, the chosen
- * picture or the first one there is, and the Memory's name under it. A shelf
- * with nothing on it still draws on my own page, because the card at the end of
- * it is where a Memory is made and the shelf keeps that card — an empty shelf
- * plus a way to fill it is a different and better thing than no shelf.
- *
- * What a card opens is the *same* viewer a moment opens in, told which of the
- * two it is holding — see `MomentViewer` and `isMemory`. A Memory is drawn as a
- * walk of the things it kept, answered and shared at routes of its own, and a
- * Memory of a playlist is not a walk at all: it opens where that playlist lives.
- *
- * A long press on my own card is the other half of it — `manageMemory` on the
- * phone — and it is a long press rather than a corner button because the card
- * *is* somebody's photograph, and a button over one would be an icon sitting on
- * it. Nothing on the card says it can be held: that is the same bargain the app
- * makes with a hold everywhere else.
- */
-
-/** The card's own frame, from the rail. See `memoryCardWidth` and its two. */
 const CARD_W = 86;
 const CARD_H = 129;
-
-/** How long a press is held before it counts as "change this shelf" — `kHoldToPause`. */
 const HOLD_MS = 480;
 
-/** Where the card's picture comes from: a picture off a phone first, then the chosen item, then the first one there is. */
 function coverStill(memory: Memory): string | null {
-  const uploaded = memory.cover_upload?.thumbnail_url || memory.cover_upload?.content_url;
+  const uploaded =
+    memory.cover_upload?.thumbnail_url || memory.cover_upload?.content_url;
   if (uploaded) return uploaded;
   const items = memory.items ?? [];
-  const chosen = memory.cover ? items.find((item) => String(item.id) === String(memory.cover)) : null;
-  const withStill = items.find((item) => item.asset?.thumbnail_url || item.asset?.content_url);
+  const chosen = memory.cover
+    ? items.find((item) => String(item.id) === String(memory.cover))
+    : null;
+  const withStill = items.find(
+    (item) => item.asset?.thumbnail_url || item.asset?.content_url,
+  );
   const pick = chosen ?? withStill ?? items[0] ?? null;
   if (!pick) return null;
   return pick.asset?.thumbnail_url || pick.asset?.content_url || null;
@@ -135,7 +113,9 @@ export function MemoriesShelf({
   );
 
   const memories = shelf.data?.memories ?? [];
-  const who: UserCard | null = mine ? user ?? author ?? null : author ?? null;
+  const who: UserCard | null = mine
+    ? (user ?? author ?? null)
+    : (author ?? null);
 
   /** Nothing to draw and no way to add: the shelf is not there at all. */
   if (!shelf.isLoading && memories.length === 0 && !onAdd) return null;
@@ -159,7 +139,10 @@ export function MemoriesShelf({
     // uncovered version to fall back to and a viewer that did not know the flags
     // would draw the strip bare — so the tap stops here and says why.
     if (memory.sensitive && !memory.openable) {
-      toast({ title: t("This is sensitive content you cannot open."), tone: "error" });
+      toast({
+        title: t("This is sensitive content you cannot open."),
+        tone: "error",
+      });
       return;
     }
     if (!(memory.items ?? []).length) {
@@ -209,12 +192,21 @@ export function MemoriesShelf({
     const memory = renaming;
     const title = name.trim();
     if (!memory || !title) return;
-    if (await change(() => momentsService.editMemory(memory.id, { title }), t("Done"))) {
+    if (
+      await change(
+        () => momentsService.editMemory(memory.id, { title }),
+        t("Done"),
+      )
+    ) {
       setRenaming(null);
     }
   }
 
-  async function setCover(memory: Memory, patch: { cover?: string; cover_upload?: string }, file?: File) {
+  async function setCover(
+    memory: Memory,
+    patch: { cover?: string; cover_upload?: string },
+    file?: File,
+  ) {
     if (busy) return;
     setBusy(true);
     try {
@@ -224,7 +216,11 @@ export function MemoriesShelf({
       }
       await momentsService.editMemory(
         memory.id,
-        upload ? { cover_upload: upload } : patch.cover ? { cover: patch.cover } : {},
+        upload
+          ? { cover_upload: upload }
+          : patch.cover
+            ? { cover: patch.cover }
+            : {},
       );
       refresh();
       setCovering(null);
@@ -249,7 +245,8 @@ export function MemoriesShelf({
 
   function memoryButton(memory: MemoryWithUpload, layout: "rail" | "all") {
     const still = coverStill(memory);
-    const covered = Boolean(memory.sensitive) && !lifted && pressed !== String(memory.id);
+    const covered =
+      Boolean(memory.sensitive) && !lifted && pressed !== String(memory.id);
     const wide = showcase && layout === "rail";
     return (
       <button
@@ -260,10 +257,6 @@ export function MemoriesShelf({
             consumed.current = false;
             return;
           }
-          // A marked cover is a flat panel until somebody presses it, and the
-          // picture is not built while the panel is on �?" the cover is the
-          // bytes being kept back. My own card says why rather than reading as
-          // one that failed to draw.
           if (memory.sensitive && !lifted) {
             setPressed(String(memory.id));
             return;
@@ -283,34 +276,42 @@ export function MemoriesShelf({
           mine
             ? `${memory.title || t("A Memory")} �?" hold to change it`
             : memory.title || t("A Memory")
+        } title={
+          mine
+            ? `${memory.title || t("A Memory")} �?" hold to change it`
+            : memory.title || t("A Memory")
         }
         className={cn(
           "shrink-0 text-center",
           layout === "all"
             ? "w-full"
             : wide
-              ? "mr-3 w-[132px] sm:w-[166px]"
-              : "mr-3 w-[86px]",
+              ? "mr-2 w-[132px]"
+              : "mr-2 w-[86px]",
         )}
       >
         <span
           className={cn(
-            "relative block overflow-hidden bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]",
+            "relative block overflow-hidden border bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]",
             layout === "all"
-              ? "h-[132px] w-full rounded-[12px]"
+              ? "h-[132px] w-full rounded-[10px]"
               : wide
-                ? "h-[92px] w-full rounded-[12px] sm:h-[108px]"
+                ? "aspect-[2.5/3.7] w-full rounded-[10px]"
                 : "rounded-[12px]",
           )}
           style={
-            layout === "all" || wide ? undefined : { width: CARD_W, height: CARD_H }
+            layout === "all" || wide
+              ? undefined
+              : { width: CARD_W, height: CARD_H }
           }
         >
           {covered ? (
             <span className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-2">
               <Lock className="size-[22px] text-dim" aria-hidden />
               <span className="text-[9.5px] font-semibold leading-tight text-dim">
-                {mine ? t("Yours. Everybody else sees it covered.") : t("Sensitive content")}
+                {mine
+                  ? t("Yours. Everybody else sees it covered.")
+                  : t("Sensitive content")}
               </span>
             </span>
           ) : still ? (
@@ -322,19 +323,11 @@ export function MemoriesShelf({
             />
           ) : null}
         </span>
-        {layout === "all" || !wide ? (
-          <>
-            <span className="mt-2 block truncate text-[12px] font-medium">
-              {memory.title || t("A Memory")}
-            </span>
-            {memory.moment_at ? (
-              <span className="mt-1 block truncate text-[12px] text-dim">
-                {ago(memory.moment_at)}
-              </span>
-            ) : null}
-          </>
-        ) : memory.moment_at ? (
-          <span className="mt-2 block truncate text-[12px] text-dim">
+        <span className="mt-2 block truncate text-[12px] font-medium">
+          {memory.title || t("A Memory")}
+        </span>
+        {memory.moment_at ? (
+          <span className="mt-1 block truncate text-[12px] text-dim">
             {ago(memory.moment_at)}
           </span>
         ) : null}
@@ -346,22 +339,27 @@ export function MemoriesShelf({
     <section className={cn(className)}>
       {showcase ? (
         <div className="flex items-center justify-between gap-3 pb-3">
-          <h2 className="min-w-0 truncate text-[15px] font-semibold">{t("Memories")}</h2>
+          <div className="flex min-w-0 items-center gap-2">
+            <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]">
+              <ImagePlus className="size-[17px] text-accent" aria-hidden />
+            </div>
+            <h2 className="min-w-0 truncate text-[16px] font-bold tracking-tight">
+              {t("Memories")}
+            </h2>
+          </div>
           {memories.length > 0 ? (
             <button
               type="button"
               onClick={() => setAllOpen(true)}
-              className="inline-flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-accent transition-colors duration-150 hover:opacity-80"
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-[color-mix(in_srgb,var(--ink)_4%,var(--card))] px-2.5 py-1 text-[12px] font-semibold text-[color-mix(in_srgb,var(--ink)_78%,transparent)] transition-colors duration-150 hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--line))] hover:text-ink"
             >
               {t("See all")}
-              <ArrowRight className="size-4" aria-hidden />
+              <ArrowRight className="size-3.5" aria-hidden />
             </button>
           ) : null}
         </div>
       ) : (
-        <h2 className="px-4 pb-2 text-[13px] font-semibold">
-          {t("Memories")}
-        </h2>
+        <h2 className="px-4 pb-2 text-[13px] font-semibold">{t("Memories")}</h2>
       )}
       <div
         className={cn(
@@ -375,19 +373,29 @@ export function MemoriesShelf({
           <button
             type="button"
             onClick={onAdd}
-            className={cn("mr-3 shrink-0 text-center", showcase ? "w-[132px] sm:w-[166px]" : "w-[86px]")}
+            className={cn(
+              "mr-3 shrink-0 text-center",
+              showcase ? "w-[132px] sm:w-[166px]" : "w-[86px]",
+            )}
           >
             <span
               className={cn(
                 "flex items-center justify-center bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]",
-                showcase ? "h-[92px] w-full rounded-[12px] sm:h-[108px]" : "rounded-[14px]",
+                showcase
+                  ? "aspect-[3/4] w-full rounded-[12px]"
+                  : "rounded-[14px]",
               )}
               style={showcase ? undefined : { width: CARD_W, height: CARD_H }}
             >
-              <Plus className={cn("size-7", showcase && "text-accent")} aria-hidden />
+              <Plus
+                className={cn("size-7", showcase && "text-accent")}
+                aria-hidden
+              />
             </span>
             {showcase ? null : (
-              <span className="mt-2 block truncate text-[12px] font-medium">{t("New")}</span>
+              <span className="mt-2 block truncate text-[12px] font-medium">
+                {t("New")}
+              </span>
             )}
           </button>
         ) : null}
@@ -404,7 +412,6 @@ export function MemoriesShelf({
           {memories.map((memory) => memoryButton(memory, "all"))}
         </div>
       </Modal>
-
 
       {/* The walk itself, which is the same viewer a moment opens in. */}
       {current ? (
@@ -470,7 +477,9 @@ export function MemoriesShelf({
           <SheetRow
             icon={<Trash2 className="size-[18px]" />}
             label={t("Remove")}
-            line={t("Take it off your profile. The moments stay where they are.")}
+            line={t(
+              "Take it off your profile. The moments stay where they are.",
+            )}
             onClick={() => {
               setRemoving(managing);
               setManaging(null);
@@ -521,7 +530,7 @@ export function MemoriesShelf({
             autoFocus
             placeholder={t("A name for it")}
             className="w-full min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
-            aria-label={t("Rename")}
+            aria-label={t("Rename")} title={t("Rename")}
           />
         </div>
       </Modal>
@@ -552,7 +561,11 @@ export function MemoriesShelf({
                       on ? "border-accent" : "border-transparent",
                     )}
                   >
-                    <AuthedImage src={pickStill(item) ?? ""} alt="" className="size-full" />
+                    <AuthedImage
+                      src={pickStill(item) ?? ""}
+                      alt=""
+                      className="size-full"
+                    />
                   </button>
                 );
               })}
@@ -590,7 +603,9 @@ export function MemoriesShelf({
         onClose={busy ? () => undefined : () => setRemoving(null)}
         onConfirm={() => void remove()}
         title={t("Remove this Memory?")}
-        body={t("It comes off your profile. The moments it holds stay exactly where they are.")}
+        body={t(
+          "It comes off your profile. The moments it holds stay exactly where they are.",
+        )}
         confirmLabel={t("Remove")}
         destructive
         loading={busy}
@@ -601,4 +616,8 @@ export function MemoriesShelf({
 }
 
 /** Exported for the shelf's own tests, which measure a card against the rail. */
-export const memoryCard = { width: CARD_W, height: CARD_H, radius: 14 } as const;
+export const memoryCard = {
+  width: CARD_W,
+  height: CARD_H,
+  radius: 14,
+} as const;

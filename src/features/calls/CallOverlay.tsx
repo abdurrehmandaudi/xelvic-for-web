@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Bell,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Crop,
@@ -14,12 +15,14 @@ import {
   Minimize2,
   MonitorOff,
   MonitorUp,
+  MoreVertical,
   Phone,
   PhoneOff,
   PictureInPicture2,
   Settings2,
   Square,
   SwitchCamera,
+  Volume2,
   Video,
   VideoOff,
   X,
@@ -33,65 +36,37 @@ import type { CallQuality } from "./quality";
 import { qualityLine } from "./quality";
 import { askCallNotices, callNoticesAllowed, callNoticesSupported } from "./notice";
 import { errorMessage } from "@/utils/errors";
-import { duration } from "@/utils/format";
 import { cn } from "@/utils/cn";
 import type { CallSeat } from "@/services/calls.service";
+import type { UserCard } from "@/types/api";
 import {
   callTitle,
+  liveLine,
   otherSeats,
   personName,
   ringLine,
   seatIsHere,
   sourceChanged,
+  waitingWord,
 } from "./model";
+import { AddPeople, CallMore } from "./CallSheets";
 import { clampSpot, dockEdge, homeSpot, type Spot } from "./minibar";
 
-/**
- * The call screen.
- *
- * Full screen on purpose, and above everything else: a call somebody has
- * picked up is the thing they are doing now, whatever page they were on when
- * it arrived. It draws the phone's own phases — dialling, ringing, live and the
- * goodbye for a moment — and the same buttons, because the two apps are the
- * same account talking to the same people.
- *
- * Two things about the picture are worth knowing before reading on, because
- * they are what the layout is built around.
- *
- *   * **A picture is never cropped unless somebody asks for it.** A phone
- *     films 9:16 and a laptop 16:9, and a grid that fills both into equal
- *     rectangles cuts a face out of one of them. So the default is *fit* —
- *     `object-contain`, the whole picture with bars — and *fill* is a switch
- *     somebody turns on deliberately.
- *   * **One picture is the stage, the rest are thumbnails.** A call of three
- *     or four fits in a grid; a call between a laptop and a phone does not,
- *     because the two frames share no shape. The largest end gets the screen
- *     and the others get a rail that swaps which one that is.
- *
- * Nothing here is simulated. The clock only runs once the server has said the
- * call is up, the name comes from the server's own party frame, the quality
- * line comes from the browser's own `getStats()`, and a call that could not be
- * answered is put back down with the reason on screen rather than a green tick.
- */
-
-/**
- * How far a press has to travel before it is a drag.
- *
- * A press that becomes a move on its first pixel makes every button inside the
- * small window unreliable — a finger lands with a few pixels of drift and the
- * tap becomes a shove. Six is under the smallest thing worth dragging and over
- * the drift of a deliberate press.
- */
 const DRAG_SLOP = 6;
+
+/** The most people one call holds — the server's ceiling, mirrored, not set. */
+const MOST_ON_A_CALL = 4;
 
 export function CallOverlay() {
   const call = useCall();
   const { toast } = useToast();
   const [now, setNow] = useState(() => Date.now());
-  const [layout, setLayout] = useState<"spotlight" | "grid">("spotlight");
+  const [layout, setLayout] = useState<"spotlight" | "grid">("grid");
   const [fit, setFit] = useState<"fit" | "fill">("fit");
   const [focus, setFocus] = useState<string | null>(null);
   const [devicesOpen, setDevicesOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [full, setFull] = useState(false);
   const [notices, setNotices] = useState(() => callNoticesAllowed());
   const [inPicture, setInPicture] = useState(false);
@@ -142,8 +117,10 @@ export function CallOverlay() {
   useEffect(() => {
     if (call.phase !== "idle" && call.phase !== "over") return;
     setFit("fit");
-    setLayout("spotlight");
+    setLayout("grid");
     setFocus(null);
+    setMoreOpen(false);
+    setAdding(false);
     setMinimized(false);
     setMiniSpot(null);
     setDock(null);
@@ -341,8 +318,13 @@ export function CallOverlay() {
     : lead
       ? personName(lead)
       : "Calling...";
+  const here = others.filter((seat) => seat.state === "joined");
   const line = live
-    ? duration(call.since === null ? 0 : (now - call.since) / 1000)
+    ? liveLine({
+        kind: call.kind,
+        here: here.length,
+        seconds: call.since === null ? 0 : (now - call.since) / 1000,
+      })
     : call.phase === "over"
       ? call.note
       : !lead
@@ -468,7 +450,7 @@ export function CallOverlay() {
             type="button"
             onClick={() => setMinimized(false)}
             className="flex min-w-0 flex-1 items-center gap-2 rounded-xl p-1 text-left transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-            aria-label="Back to the call"
+            aria-label="Back to the call" title="Back to the call"
           >
             <span className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-white/10">
               {picture ? (
@@ -527,6 +509,14 @@ export function CallOverlay() {
     (seat) => (call.engine.streamFor(seat.user)?.getVideoTracks().length ?? 0) > 0,
   );
 
+  // "Add someone" follows the server's own rule rather than inventing one: only
+  // the person who placed the call may, and only while there is a seat left
+  // under the ceiling. The picker skips everybody already on it, so the same
+  // face cannot be offered twice.
+  const onCall = (call.party?.members ?? []).filter(seatIsHere);
+  const canAdd =
+    call.phase === "live" && call.engine.iAmHost && onCall.length < MOST_ON_A_CALL;
+
   /** The browser's own corner window, for looking at something else meanwhile. */
   function togglePicture() {
     const element = pictureRef.current;
@@ -570,6 +560,17 @@ export function CallOverlay() {
     }
   }
 
+  function bringIn(person: UserCard) {
+    setAdding(false);
+    void call.engine.bringIn(person.id).catch((error: unknown) => {
+      toast({
+        title: "Could not add them.",
+        description: errorMessage(error),
+        tone: "error",
+      });
+    });
+  }
+
   function toggleFull() {
     if (document.fullscreenElement) {
       void document.exitFullscreen().catch(() => undefined);
@@ -579,62 +580,49 @@ export function CallOverlay() {
   }
 
   return (
-    <div
-      ref={rootRef}
-      className="fixed inset-0 z-[95] flex flex-col bg-[#080b11] text-white"
-      role="dialog"
-      aria-modal="true"
-      aria-label={live ? "Call" : "Calling"}
-    >
+    <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/60 p-3 sm:p-6" role="presentation">
+      <div
+        ref={rootRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={live ? "Call" : "Calling"}
+        className={cn(
+          "call-stage relative flex w-full flex-col overflow-hidden rounded-[30px] border border-white/10 text-white shadow-[0_40px_120px_-40px_rgb(0_0_0_/_0.85)]",
+          staged
+            ? "h-[90dvh] max-h-[calc(100dvh-1.5rem)] max-w-[1000px]"
+            : "h-[90vh] max-w-[430px]",
+        )}
+      >
       {staged ? (
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          {/* Over the picture rather than above it: a bar that takes a strip of
-              a phone's screen is a bar that takes a strip of the picture. */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/60 via-black/25 to-transparent px-4 pb-10 pt-3">
-            <div className="pointer-events-auto flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="truncate text-[15px] font-bold drop-shadow">
-                  {title}
-                </p>
-                <p className="text-[12px] font-semibold tabular-nums text-white/70">
-                  {line}
-                </p>
-              </div>
-              <QualityPill quality={call.quality} />
-            </div>
-          </div>
-
-          <div className="relative min-h-0 flex-1 overflow-hidden">
+        <>
+          {/* The picture is the screen. Everything the call needs — who is on
+              it, how it is going, and the controls — floats over it on two
+              scrims, so there is no band of chrome eating the stage the way a
+              row under the picture does. */}
+          <div className="absolute inset-0 overflow-hidden">
             {others.length === 0 ? (
               <div className="grid h-full place-items-center">
-                <Spinner className="size-7 text-white/70" />
+                <Spinner className="size-7 text-white/60" />
               </div>
-            ) : layout === "grid" || others.length === 1 ? (
+            ) : layout === "grid" && others.length > 1 ? (
               <div
                 className={cn(
-                  "grid h-full w-full auto-rows-fr gap-1.5 p-1.5",
-                  layout === "grid" && others.length > 1
-                    ? others.length <= 4
-                      ? "grid-cols-1 sm:grid-cols-2"
-                      : "grid-cols-2 sm:grid-cols-3"
-                    : "grid-cols-1",
+                  "grid h-full w-full auto-rows-fr gap-2 p-2 pb-36",
+                  others.length === 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2",
                 )}
               >
-                {(layout === "grid" && others.length > 1 ? others : [focused]).map(
-                  (seat) =>
-                    seat ? (
-                      <RemoteTile
-                        key={seat.user}
-                        seat={seat}
-                        stream={call.engine.streamFor(seat.user)}
-                        fit={fit}
-                        featured
-                        mirror={call.remoteMirrored}
-                        onShape={remoteShapeChanged}
-                        onElement={onePicture ? takePicture : undefined}
-                      />
-                    ) : null,
-                )}
+                {others.map((seat) => (
+                  <RemoteTile
+                    key={seat.user}
+                    seat={seat}
+                    stream={call.engine.streamFor(seat.user)}
+                    fit={fit}
+                    featured
+                    mirror={call.remoteMirrored}
+                    onShape={remoteShapeChanged}
+                    onElement={onePicture ? takePicture : undefined}
+                  />
+                ))}
               </div>
             ) : (
               <>
@@ -651,14 +639,14 @@ export function CallOverlay() {
                   />
                 ) : null}
                 {rail.length ? (
-                  <div className="absolute left-2 top-14 z-10 flex max-h-[calc(100%-4.5rem)] flex-col gap-1.5 overflow-y-auto">
+                  <div className="absolute left-3 top-1/2 z-10 flex max-h-[calc(100%-9rem)] -translate-y-1/2 flex-col gap-2 overflow-y-auto">
                     {rail.map((seat) => (
                       <button
                         key={seat.user}
                         type="button"
                         onClick={() => setFocus(seat.user)}
-                        className="h-16 w-24 shrink-0 overflow-hidden rounded-xl border border-white/15 opacity-85 transition hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:h-20 sm:w-32"
-                        aria-label={`Show ${personName(seat)}`}
+                        className="h-16 w-24 shrink-0 overflow-hidden rounded-xl border border-white/20 opacity-85 shadow-lg transition hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 sm:h-20 sm:w-32"
+                        aria-label={`Show ${personName(seat)}`} title={`Show ${personName(seat)}`}
                       >
                         <RemoteTile
                           seat={seat}
@@ -681,22 +669,114 @@ export function CallOverlay() {
               />
             ) : null}
           </div>
-        </div>
+
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 bg-gradient-to-b from-black/70 via-black/30 to-transparent px-4 pb-16 pt-3">
+            <div className="pointer-events-auto flex items-start justify-between gap-3">
+              <div className="min-w-0 pt-0.5">
+                <p className="truncate text-[16px] font-bold tracking-[-0.2px] drop-shadow">
+                  {title}
+                </p>
+                <p className="text-[12px] font-semibold tabular-nums text-white/70">
+                  {line}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <QualityPill quality={call.quality} />
+                <ChromeButton
+                  label="More"
+                  active={moreOpen}
+                  expanded={moreOpen}
+                  onClick={() => {
+                    setAdding(false);
+                    setMoreOpen((open) => !open);
+                  }}
+                >
+                  <MoreVertical className="size-5" aria-hidden />
+                </ChromeButton>
+              </div>
+            </div>
+          </div>
+        </>
       ) : (
+        <>
+        <div className="flex shrink-0 items-center justify-between px-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+          <ChromeButton label="Minimize" onClick={() => setMinimized(true)}>
+            <ChevronLeft className="size-5 rotate-[-90deg]" aria-hidden />
+          </ChromeButton>
+          <div className="flex items-center gap-2">
+            <ChromeButton
+              label="More"
+              active={moreOpen}
+              expanded={moreOpen}
+              onClick={() => {
+                setAdding(false);
+                setMoreOpen((open) => !open);
+              }}
+            >
+              <MoreVertical className="size-5" aria-hidden />
+            </ChromeButton>
+            <ChromeButton
+              label={full ? "Exit full screen" : "Full screen"}
+              onClick={toggleFull}
+            >
+              {full ? (
+                <Minimize2 className="size-5" aria-hidden />
+              ) : (
+                <Maximize2 className="size-5" aria-hidden />
+              )}
+            </ChromeButton>
+          </div>
+        </div>
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-5 px-6 text-center">
           {others.length > 0 ? (
-            <div className="flex items-center justify-center -space-x-4">
-              {others.slice(0, 4).map((seat) => (
-                <Avatar
-                  key={seat.user}
-                  user={seat}
-                  size={others.length > 1 ? 60 : 96}
-                  className={cn(
-                    "ring-4 ring-[#080b11]",
-                    call.phase !== "live" && "animate-pulse",
-                  )}
-                />
-              ))}
+            <div className="relative flex items-center justify-center">
+              {call.phase === "ringing" || call.phase === "dialling" ? (
+                <>
+                  {[0, 0.8, 1.6].map((delay) => (
+                    <span
+                      key={delay}
+                      className="pointer-events-none absolute inset-0 m-auto size-[112px] rounded-full border-2 border-[color-mix(in_srgb,var(--accent)_60%,transparent)] animate-call-ring"
+                      style={{ animationDelay: `${delay}s` }}
+                      aria-hidden
+                    />
+                  ))}
+                </>
+              ) : null}
+              {others.length > 1 ? (
+                <div className="flex max-w-[360px] flex-wrap items-start justify-center gap-x-4 gap-y-3">
+                  {others.slice(0, 6).map((seat) => (
+                    <div
+                      key={seat.user}
+                      className="flex w-[72px] flex-col items-center gap-1.5"
+                    >
+                      <span
+                        className={cn(
+                          "grid place-items-center rounded-full transition-opacity",
+                          seat.state !== "joined" && "opacity-45",
+                        )}
+                      >
+                        <Avatar user={seat} size={56} />
+                      </span>
+                      {seat.state !== "joined" ? (
+                        <span className="text-[11.5px] font-semibold text-white/60">
+                          {waitingWord(seat)}
+                        </span>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex items-center justify-center">
+                  {others.map((seat) => (
+                    <span
+                      key={seat.user}
+                      className="grid place-items-center rounded-full ring-2 ring-[color-mix(in_srgb,var(--accent)_55%,transparent)] shadow-[0_0_70px_-12px_color-mix(in_srgb,var(--accent)_85%,transparent)]"
+                    >
+                      <Avatar user={seat} size={112} />
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           ) : (
             <div className="grid size-24 place-items-center rounded-full bg-white/10">
@@ -704,19 +784,26 @@ export function CallOverlay() {
             </div>
           )}
           <div className="max-w-[420px]">
-            <p className="text-[22px] font-extrabold tracking-[-0.3px]">
+            <p className="text-[26px] font-bold tracking-[-0.4px]">
               {title}
             </p>
-            <p
-              className={cn(
-                "mt-1 text-[13.5px] font-semibold",
-                call.phase === "over"
-                  ? "text-white/80"
-                  : "text-white/60 tabular-nums",
-              )}
-            >
-              {line}
-            </p>
+            {live ? (
+              <span className="mt-2.5 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1.5">
+                <LevelBars level={call.quality.level} />
+                <span className="text-[14px] font-bold tabular-nums text-white">
+                  {line}
+                </span>
+              </span>
+            ) : (
+              <p
+                className={cn(
+                  "mt-1.5 text-[14px] font-semibold",
+                  call.phase === "over" ? "text-white/80" : "text-white/60",
+                )}
+              >
+                {line}
+              </p>
+            )}
             <QualityPill quality={call.quality} quiet />
             {call.mediaError ? (
               <p className="mt-2 text-[12px] font-medium text-amber-300/90">
@@ -734,6 +821,7 @@ export function CallOverlay() {
             />
           ))}
         </div>
+        </>
       )}
 
       {/* A ring the browser refused is a call nobody heard. One tap starts it
@@ -764,19 +852,26 @@ export function CallOverlay() {
         </button>
       ) : null}
 
-      {live && call.sharing ? (
-        <p className="mx-4 mb-2 rounded-2xl bg-sky-400/15 px-4 py-2 text-center text-[12.5px] font-semibold text-sky-200 ring-1 ring-sky-300/25">
-          You are sharing your screen
-        </p>
-      ) : null}
+      <div
+        className={cn(
+          "shrink-0 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2",
+          staged &&
+            "relative z-20 mt-auto bg-gradient-to-t from-black/85 via-black/55 to-transparent pb-4 pt-20",
+        )}
+      >
+        {live && call.sharing ? (
+          <p className="mx-auto mb-2 max-w-[420px] rounded-2xl bg-sky-400/15 px-4 py-2 text-center text-[12.5px] font-semibold text-sky-200 ring-1 ring-sky-300/25">
+            You are sharing your screen
+          </p>
+        ) : null}
 
-      {staged && call.mediaError ? (
-        <p className="px-6 pb-2 text-center text-[12px] font-medium text-amber-300/90">
-          {call.mediaError}
-        </p>
-      ) : null}
+        {staged && call.mediaError ? (
+          <p className="mx-auto mb-2 max-w-[420px] text-center text-[12px] font-medium text-amber-300/90">
+            {call.mediaError}
+          </p>
+        ) : null}
 
-      {devicesOpen ? (
+        {devicesOpen ? (
         <DevicePanel
           cameras={call.devices.cameras}
           mics={call.devices.mics}
@@ -807,81 +902,87 @@ export function CallOverlay() {
         />
       ) : null}
 
-      <div className="shrink-0 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
-        {live ? (
-          <div className="mb-3 flex flex-wrap items-center justify-center gap-1.5">
+      {moreOpen && !adding ? (
+          <CallMore
+            canAdd={canAdd}
+            onAdd={() => {
+              setMoreOpen(false);
+              setAdding(true);
+            }}
+            onMinimise={() => {
+              setMoreOpen(false);
+              setMinimized(true);
+            }}
+            onClose={() => setMoreOpen(false)}
+          />
+        ) : null}
+
+        {staged ? (
+          <div className="mx-auto mb-2 flex w-fit flex-wrap items-center justify-center gap-1.5 rounded-full border border-white/10 bg-black/35 p-1.5 backdrop-blur-md">
             {others.length > 1 ? (
-              <Pill
+              <MiniButton
                 active={layout === "grid"}
                 label={layout === "grid" ? "Grid" : "Spotlight"}
-                icon={
-                  layout === "grid" ? (
-                    <Grid3x3 className="size-4" aria-hidden />
-                  ) : (
-                    <Square className="size-4" aria-hidden />
-                  )
-                }
                 onClick={() =>
                   setLayout((one) => (one === "grid" ? "spotlight" : "grid"))
                 }
-              />
+              >
+                {layout === "grid" ? (
+                  <Grid3x3 className="size-4" aria-hidden />
+                ) : (
+                  <Square className="size-4" aria-hidden />
+                )}
+              </MiniButton>
             ) : null}
             {video ? (
-              <Pill
+              <MiniButton
                 active={fit === "fill"}
                 label={fit === "fit" ? "Fit" : "Fill"}
-                icon={<Crop className="size-4" aria-hidden />}
-                onClick={() =>
-                  setFit((one) => (one === "fit" ? "fill" : "fit"))
-                }
-              />
+                onClick={() => setFit((one) => (one === "fit" ? "fill" : "fit"))}
+              >
+                <Crop className="size-4" aria-hidden />
+              </MiniButton>
             ) : null}
-            {typeof navigator !== "undefined" &&
+            {video &&
+            typeof navigator !== "undefined" &&
             navigator.mediaDevices &&
             "getDisplayMedia" in navigator.mediaDevices ? (
-              <Pill
+              <MiniButton
                 active={call.sharing}
                 label={call.sharing ? "Stop sharing" : "Share screen"}
-                icon={
-                  call.sharing ? (
-                    <MonitorOff className="size-4" aria-hidden />
-                  ) : (
-                    <MonitorUp className="size-4" aria-hidden />
-                  )
-                }
                 onClick={() =>
                   call.sharing
                     ? call.engine.stopSharing()
                     : void call.engine.shareScreen()
                 }
-              />
+              >
+                {call.sharing ? (
+                  <MonitorOff className="size-4" aria-hidden />
+                ) : (
+                  <MonitorUp className="size-4" aria-hidden />
+                )}
+              </MiniButton>
             ) : null}
             {call.devices.cameras.length > 1 ? (
-              <Pill
+              <MiniButton
                 label="Flip camera"
-                icon={<SwitchCamera className="size-4" aria-hidden />}
                 onClick={() => void call.engine.switchCamera()}
-              />
+              >
+                <SwitchCamera className="size-4" aria-hidden />
+              </MiniButton>
             ) : null}
             {/* The mirror is about the pictures *arriving* here, not about this
-                tab's own — so the pill waits until one has arrived, and stays
+                tab's own — so the dot waits until one has arrived, and stays
                 whether or not this tab's own camera is on. */}
             {video && arriving ? (
-              <Pill
+              <MiniButton
                 active={call.remoteMirrored}
                 label="Mirror"
-                icon={<FlipHorizontal2 className="size-4" aria-hidden />}
                 onClick={() => call.engine.toggleRemoteMirror()}
-              />
+              >
+                <FlipHorizontal2 className="size-4" aria-hidden />
+              </MiniButton>
             ) : null}
-            <Pill
-              label="Devices"
-              icon={<Settings2 className="size-4" aria-hidden />}
-              onClick={() => {
-                setDevicesOpen((open) => !open);
-                void call.engine.listDevices();
-              }}
-            />
             {/* A call somebody wants to keep while they look at something else:
                 the picture leaves the page into the browser's own corner
                 window, and the call carries on. Offered only when there is one
@@ -890,64 +991,66 @@ export function CallOverlay() {
             onePicture &&
             typeof document !== "undefined" &&
             document.pictureInPictureEnabled ? (
-              <Pill
+              <MiniButton
                 active={inPicture}
                 label={inPicture ? "Leave picture" : "Picture in picture"}
-                icon={<PictureInPicture2 className="size-4" aria-hidden />}
                 onClick={togglePicture}
-              />
+              >
+                <PictureInPicture2 className="size-4" aria-hidden />
+              </MiniButton>
             ) : null}
             {/* The call kept, the screen given back. The phone's three sizes
                 are a page, a window and a small mark; this is the window, and
                 tapping it returns to the page. Without it a call somebody left
                 to read a message could not be come back to at all — the
                 owner's report of 2026-11-06. */}
-            <Pill
-              label="Minimize"
-              icon={<Minimize className="size-4" aria-hidden />}
-              onClick={() => setMinimized(true)}
-            />
-            <Pill
+            <MiniButton label="Minimize" onClick={() => setMinimized(true)}>
+              <Minimize className="size-4" aria-hidden />
+            </MiniButton>
+            <MiniButton
               label={full ? "Exit full screen" : "Full screen"}
-              icon={
-                full ? (
-                  <Minimize2 className="size-4" aria-hidden />
-                ) : (
-                  <Maximize2 className="size-4" aria-hidden />
-                )
-              }
               onClick={toggleFull}
-            />
+            >
+              {full ? (
+                <Minimize2 className="size-4" aria-hidden />
+              ) : (
+                <Maximize2 className="size-4" aria-hidden />
+              )}
+            </MiniButton>
           </div>
         ) : null}
 
-        {/* The buttons. The same three the phone has: the microphone, the camera
-            — which on an audio call is the way into one — and the red one. */}
-        <div className="flex items-center justify-center gap-4">
+        <div className="mx-auto flex w-full max-w-[420px] items-center justify-center">
           {call.phase === "ringing" ? (
-            <>
-              <CallButton
-                tone="red"
-                label="Decline"
+            <div className="flex items-center justify-center gap-1.5 rounded-full border border-white/15 bg-white/10 p-1.5 shadow-[0_16px_40px_-16px_rgb(0_0_0_/_0.7)] backdrop-blur-md">
+              <button
+                type="button"
                 onClick={() => void call.engine.turnDown()}
-                icon={<PhoneOff className="size-6" aria-hidden />}
-              />
-              <CallButton
-                tone="green"
-                label="Accept"
+                aria-label="Decline"
+                title="Decline"
+                className="group flex items-center gap-2.5 rounded-full py-1 pe-3.5 ps-1 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              >
+                <span className="grid size-12 place-items-center rounded-full bg-[var(--bad)] text-white shadow-[0_6px_18px_-6px_var(--bad)] transition-transform duration-150 group-active:scale-95">
+                  <PhoneOff className="size-5" aria-hidden />
+                </span>
+                <span className="text-[14px] font-bold">Decline</span>
+              </button>
+              <span className="h-8 w-px bg-white/15" aria-hidden />
+              <button
+                type="button"
                 onClick={accept}
-                icon={<Phone className="size-6" aria-hidden />}
-              />
-            </>
+                aria-label="Accept"
+                title="Accept"
+                className="group flex items-center gap-2.5 rounded-full bg-[var(--good)] py-1 pe-4 ps-1 shadow-[0_10px_28px_-10px_var(--good)] transition-[filter,transform] duration-150 hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
+              >
+                <span className="grid size-12 place-items-center rounded-full bg-white text-[var(--good)] transition-transform duration-150 group-active:scale-95">
+                  <Phone className="size-5" aria-hidden />
+                </span>
+                <span className="text-[14px] font-bold text-white">Accept</span>
+              </button>
+            </div>
           ) : call.phase === "dialling" ? (
-            <CallButton
-              tone="red"
-              label="Cancel"
-              onClick={() => void call.engine.hangUp()}
-              icon={<PhoneOff className="size-6" aria-hidden />}
-            />
-          ) : call.phase === "live" ? (
-            <>
+            <div className="flex w-full items-stretch justify-center gap-1 rounded-[16px] border border-white/15 bg-white/10 p-1 shadow-[0_16px_40px_-16px_rgb(0_0_0_/_0.7)] backdrop-blur-md">
               <CallButton
                 tone={call.muted ? "on" : "soft"}
                 label={call.muted ? "Unmute" : "Mute"}
@@ -961,28 +1064,109 @@ export function CallOverlay() {
                 }
               />
               <CallButton
+                tone={devicesOpen ? "on" : "soft"}
+                label="Devices"
+                onClick={() => {
+                  setDevicesOpen((open) => !open);
+                  void call.engine.listDevices();
+                }}
+                icon={<Settings2 className="size-6" aria-hidden />}
+              />
+              <CallButton
                 tone="red"
-                label="Hang up"
+                label="Cancel"
                 onClick={() => void call.engine.hangUp()}
                 icon={<PhoneOff className="size-6" aria-hidden />}
               />
+            </div>
+          ) : call.phase === "live" ? (
+            <div className="flex w-full items-stretch justify-center gap-1 rounded-[16px] border border-white/15 bg-white/10 p-1 shadow-[0_16px_40px_-16px_rgb(0_0_0_/_0.7)] backdrop-blur-md">
               <CallButton
-                tone={call.cameraOn ? "on" : "soft"}
-                label={call.cameraOn ? "Turn camera off" : "Turn camera on"}
+                tone={video && call.cameraOn ? "on" : "soft"}
+                label={video ? (call.cameraOn ? "Camera off" : "Camera on") : "Video"}
                 onClick={() => call.engine.toggleCamera()}
                 icon={
-                  call.cameraOn ? (
+                  video && call.cameraOn ? (
                     <Video className="size-6" aria-hidden />
                   ) : (
                     <VideoOff className="size-6" aria-hidden />
                   )
                 }
               />
-            </>
+              <CallButton
+                tone={call.muted ? "on" : "soft"}
+                label={call.muted ? "Unmute" : "Mute"}
+                onClick={() => call.engine.toggleMute()}
+                icon={
+                  call.muted ? (
+                    <MicOff className="size-6" aria-hidden />
+                  ) : (
+                    <Mic className="size-6" aria-hidden />
+                  )
+                }
+              />
+              <CallButton
+                tone={devicesOpen ? "on" : "soft"}
+                label="Devices"
+                onClick={() => {
+                  setDevicesOpen((open) => !open);
+                  void call.engine.listDevices();
+                }}
+                icon={<Settings2 className="size-6" aria-hidden />}
+              />
+              <CallButton
+                tone="red"
+                label="Hang up"
+                onClick={() => void call.engine.hangUp()}
+                icon={<PhoneOff className="size-6" aria-hidden />}
+              />
+            </div>
           ) : null}
         </div>
       </div>
+
+      {adding ? (
+        <div className="absolute inset-0 z-30 flex flex-col justify-end p-2 sm:p-3">
+          <div
+            className="absolute inset-0 bg-black/45"
+            onClick={() => setAdding(false)}
+            aria-hidden
+          />
+          <div className="relative">
+            <AddPeople
+              skip={onCall.map((seat) => seat.user)}
+              onPick={bringIn}
+              onClose={() => setAdding(false)}
+            />
+          </div>
+        </div>
+      ) : null}
+      </div>
     </div>
+  );
+}
+
+/** The link's strength as three bars, off the level the browser measured. */
+function LevelBars({ level }: { level: "good" | "fair" | "weak" | "unknown" }) {
+  const on = level === "weak" ? 1 : level === "fair" ? 2 : 3;
+  const weak = level === "weak";
+  return (
+    <span className="flex items-end gap-[3px]" aria-hidden>
+      {[0, 1, 2].map((bar) => (
+        <span
+          key={bar}
+          className={cn(
+            "w-[3px] rounded-full",
+            bar === 0 ? "h-[6px]" : bar === 1 ? "h-[9px]" : "h-[12px]",
+            bar < on
+              ? weak
+                ? "bg-amber-300"
+                : "bg-[var(--accent)]"
+              : "bg-white/25",
+          )}
+        />
+      ))}
+    </span>
   );
 }
 
@@ -1000,11 +1184,11 @@ function QualityPill({
   return (
     <span
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold",
-        quiet && "mt-2",
+        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold",
+        quiet && "mt-2.5",
         weak
           ? "bg-amber-400/15 text-amber-200 ring-1 ring-amber-300/30"
-          : "bg-white/10 text-white/75",
+          : "bg-white/10 text-white/70 ring-1 ring-white/15",
       )}
       title={
         quality.rttMs === null
@@ -1019,7 +1203,7 @@ function QualityPill({
       <span
         className={cn(
           "size-1.5 rounded-full",
-          weak ? "bg-amber-300" : "bg-emerald-400",
+          weak ? "bg-amber-300" : "bg-white/45",
         )}
         aria-hidden
       />
@@ -1028,52 +1212,65 @@ function QualityPill({
   );
 }
 
-function Pill({
+/**
+ * One of the call's chrome circles: the chevron that puts it away, the
+ * overflow, the size.
+ *
+ * The app draws this same disc for every one of them (`_dot` in `call.dart`) —
+ * a wash with a hairline edge, the glyph on it rather than floating — so the
+ * three read as one bar instead of three loose marks over the page.
+ */
+function ChromeButton({
   label,
-  icon,
   onClick,
   active,
+  expanded,
+  children,
 }: {
   label: string;
-  icon: ReactNode;
   onClick: () => void;
   active?: boolean;
+  expanded?: boolean;
+  children: ReactNode;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-pressed={active}
-      title={label}
       aria-label={label}
+      title={label}
+      aria-expanded={expanded}
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[12px] font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40",
+        "grid size-10 shrink-0 place-items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40",
         active
-          ? "bg-white text-[#080b11]"
-          : "bg-white/12 text-white/85 hover:bg-white/20",
+          ? "border-white/40 bg-white/30 text-white"
+          : "border-white/25 bg-white/15 text-white hover:bg-white/25",
       )}
     >
-      {icon}
-      <span className="hidden sm:inline">{label}</span>
+      {children}
     </button>
   );
 }
 
 /**
- * One round icon button, for the small window a call is kept in.
+ * One round icon button, for the small window a call is kept in and for the
+ * chrome over the pictures.
  *
- * The toolbar's `Pill` shows its word beside the glyph, which is right on the
- * call screen and too wide for a bar sitting over somebody's page. Here the
- * glyph is the whole control and the word is its name for a screen reader.
+ * The glyph is the whole control and the word is its name for a screen reader
+ * and for a pointer that rests on it — the same shape the app draws for the
+ * things a person reaches for once, rather than a row of words over somebody's
+ * picture.
  */
 function MiniButton({
   label,
   tone,
+  active,
   onClick,
   children,
 }: {
   label: string;
   tone?: "red";
+  active?: boolean;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -1082,12 +1279,15 @@ function MiniButton({
       type="button"
       aria-label={label}
       title={label}
+      aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "grid size-9 shrink-0 place-items-center rounded-full transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40",
+        "grid size-9 shrink-0 place-items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40",
         tone === "red"
-          ? "bg-[#ef4444] text-white hover:bg-[#dc2626]"
-          : "bg-white/12 text-white/85 hover:bg-white/20",
+          ? "border-transparent bg-[var(--bad)] text-white hover:brightness-110"
+          : active
+            ? "border-white/40 bg-white text-[var(--solid)]"
+            : "border-white/25 bg-white/15 text-white hover:bg-white/25",
       )}
     >
       {children}
@@ -1106,27 +1306,33 @@ function CallButton({
   icon: ReactNode;
   onClick: () => void;
 }) {
-  const colour =
+  const disc =
     tone === "red"
-      ? "#ef4444"
+      ? "bg-[var(--bad)] text-white ring-white/10 shadow-[0_6px_18px_-6px_var(--bad)]"
       : tone === "green"
-        ? "#22c55e"
+        ? "bg-[var(--good)] text-white ring-white/10 shadow-[0_6px_18px_-6px_var(--good)]"
         : tone === "on"
-          ? "#ffffff"
-          : "rgba(255,255,255,0.14)";
+          ? "bg-[var(--accent)] text-[var(--accent-ink)] ring-white/10 shadow-[0_6px_18px_-6px_var(--accent)]"
+          : "bg-white/15 text-white ring-white/15 hover:bg-white/20";
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={cn(
-        "grid size-14 place-items-center rounded-full transition duration-200 hover:brightness-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40",
-        tone === "on" && "text-[#080b11]",
-      )}
-      style={{ backgroundColor: colour }}
+      className="group flex min-w-0 flex-1 flex-col items-center gap-1.5 rounded-[18px] px-1 py-1.5 transition-[background-color,transform] duration-150 hover:bg-white/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
     >
-      {icon}
+      <span
+        className={cn(
+          "grid size-12 place-items-center rounded-full ring-1 transition-transform duration-150 group-active:scale-90",
+          disc,
+        )}
+      >
+        {icon}
+      </span>
+      <span className="max-w-full truncate text-[11px] font-semibold text-white/70 transition-colors group-hover:text-white">
+        {label}
+      </span>
     </button>
   );
 }
@@ -1186,18 +1392,21 @@ function RemoteTile({
           )}
         />
       ) : (
+        // A face rather than a black rectangle with a spinner on it: a picture
+        // on its way is somebody who is already here, and their face says so
+        // while an empty tile says the call has failed.
         <div className="grid h-full w-full place-items-center">
-          {stream ? (
-            <Avatar user={seat} size={featured ? 96 : 48} />
-          ) : (
-            <Spinner className="size-5 text-white/45" />
-          )}
+          <span className="grid place-items-center rounded-full ring-2 ring-white/10">
+            <Avatar user={seat} size={featured ? 88 : 48} />
+          </span>
         </div>
       )}
       {stream && !picture ? <AudioSurface stream={stream} /> : null}
-      <span className="absolute bottom-2 left-2 max-w-[80%] truncate rounded-full bg-black/45 px-2.5 py-1 text-[11.5px] font-semibold text-white/90 backdrop-blur">
-        {personName(seat)}
-      </span>
+      {!bare ? (
+        <span className="absolute bottom-2 left-2 max-w-[80%] truncate rounded-full bg-black/50 px-2.5 py-1 text-[11.5px] font-semibold text-white/90">
+          {personName(seat)}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -1215,6 +1424,9 @@ function RemoteTile({
  * corner it starts in is the bottom right — the one a call app has always used
  * — and the drag and the grip move it from there.
  */
+/** How tall the self-view may get, however tall the camera's own frame is. */
+const TALL_CAP = 320;
+
 function SelfView({
   stream,
   mirror,
@@ -1250,7 +1462,10 @@ function SelfView({
         width ||
         Math.round(Math.min(240, Math.max(96, area.width * 0.26)));
       if (!width) setWidth(next);
-      const tall = next / aspect;
+      const tall = Math.min(next / aspect, TALL_CAP);
+      // Top right, just under the bar — the app's own home for it
+      // (`_selfSpotHere` in `call.dart`), and the one corner the control pill
+      // never reaches.
       setPos((was) =>
         was
           ? {
@@ -1259,7 +1474,7 @@ function SelfView({
             }
           : {
               x: Math.max(8, area.width - next - 12),
-              y: Math.max(8, area.height - tall - 12),
+              y: 68,
             },
       );
     };
@@ -1299,7 +1514,7 @@ function SelfView({
       setWidth(Math.round(next));
       return;
     }
-    const tall = held.fromWidth / aspect;
+    const tall = Math.min(held.fromWidth / aspect, TALL_CAP);
     setPos({
       x: Math.max(
         8,
@@ -1318,7 +1533,7 @@ function SelfView({
     (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
   }
 
-  const tall = width ? width / aspect : 120;
+  const tall = width ? Math.min(width / aspect, TALL_CAP) : 120;
 
   return (
     <div
@@ -1328,7 +1543,7 @@ function SelfView({
       onPointerUp={end}
       onPointerCancel={end}
       className={cn(
-        "absolute z-30 touch-none overflow-hidden rounded-2xl border border-white/20 bg-black/60 shadow-xl",
+        "absolute z-10 touch-none overflow-hidden rounded-2xl border border-white/20 bg-black/60 shadow-xl",
         "cursor-grab active:cursor-grabbing",
         pos ? "opacity-100" : "opacity-0",
       )}
@@ -1386,33 +1601,39 @@ function DevicePanel({
   onClose: () => void;
 }) {
   return (
-    <div className="mx-4 mb-2 rounded-2xl border border-white/10 bg-[#0f141c]/95 p-3">
+    <div className="mx-auto mb-2 w-full max-w-[420px] rounded-[16px] border border-white/15 bg-[var(--solid)] p-2 [color-scheme:dark]">
       <div className="mb-2 flex items-center justify-between">
-        <p className="text-[12.5px] font-bold">Devices</p>
+        <p className="flex items-center gap-2 text-[15px] font-bold text-white">
+          <Settings2 className="size-[18px] text-white/70" aria-hidden />
+          Devices
+        </p>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close"
-          className="rounded-full p-1 text-white/60 hover:bg-white/10 hover:text-white"
+          aria-label="Close" title="Close"
+          className="grid size-8 place-items-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
         >
           <X className="size-4" aria-hidden />
         </button>
       </div>
-      <div className="grid gap-2 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3">
         <DeviceChoice
           label="Camera"
+          icon={<Video className="size-5" aria-hidden />}
           devices={cameras}
           value={cameraId}
           onChange={onCamera}
         />
         <DeviceChoice
           label="Microphone"
+          icon={<Mic className="size-5" aria-hidden />}
           devices={mics}
           value={micId}
           onChange={onMic}
         />
         <DeviceChoice
           label="Speaker"
+          icon={<Volume2 className="size-5" aria-hidden />}
           devices={speakers}
           value={speakerId}
           onChange={onSpeaker}
@@ -1430,41 +1651,50 @@ function DevicePanel({
 
 function DeviceChoice({
   label,
+  icon,
   devices,
   value,
   onChange,
 }: {
   label: string;
+  icon: ReactNode;
   devices: { id: string; label: string }[];
   value: string | null;
   onChange: (id: string) => void;
 }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-[11px] font-semibold text-white/55">
-        {label}
+      <span className="mb-2 flex flex-col items-center gap-1.5 text-white/75">
+        {icon}
+        <span className="text-[12.5px] font-semibold">{label}</span>
       </span>
-      <select
-        value={value ?? ""}
-        onChange={(event) => {
-          if (event.target.value) onChange(event.target.value);
-        }}
-        disabled={devices.length === 0}
-        className="w-full rounded-xl border border-white/12 bg-white/8 px-2.5 py-2 text-[12px] font-medium text-white disabled:opacity-50"
-      >
-        {devices.length === 0 ? (
-          <option value="">None found</option>
-        ) : (
-          <>
-            <option value="">Browser default</option>
-            {devices.map((device) => (
-              <option key={device.id} value={device.id}>
-                {device.label}
-              </option>
-            ))}
-          </>
-        )}
-      </select>
+      <span className="relative block">
+        <select
+          value={value ?? ""}
+          onChange={(event) => {
+            if (event.target.value) onChange(event.target.value);
+          }}
+          disabled={devices.length === 0}
+          className="h-10 w-full appearance-none rounded-[8px] border border-white/15 bg-white/10 pl-3 pr-8 text-[12.5px] font-medium text-white outline-none transition-colors hover:bg-white/15 focus-visible:border-white/30 focus-visible:ring-2 focus-visible:ring-white/25 disabled:cursor-not-allowed disabled:opacity-50 [&>option]:bg-[var(--solid)] [&>option]:text-white"
+        >
+          {devices.length === 0 ? (
+            <option value="">None found</option>
+          ) : (
+            <>
+              <option value="">Default</option>
+              {devices.map((device) => (
+                <option key={device.id} value={device.id}>
+                  {device.label}
+                </option>
+              ))}
+            </>
+          )}
+        </select>
+        <ChevronDown
+          className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-white/45"
+          aria-hidden
+        />
+      </span>
     </label>
   );
 }

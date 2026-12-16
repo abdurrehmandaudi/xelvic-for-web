@@ -10,6 +10,7 @@ export function PageHeader({
   actions,
   children,
   className,
+  width,
   sticky = true,
 }: {
   title: ReactNode;
@@ -18,6 +19,7 @@ export function PageHeader({
   actions?: ReactNode;
   children?: ReactNode;
   className?: string;
+  width?: string;
   sticky?: boolean;
 }) {
   const navigate = useNavigate();
@@ -29,19 +31,24 @@ export function PageHeader({
         className,
       )}
     >
-      <div className="mx-auto flex w-full max-w-[1240px] items-center gap-3 px-4 py-3 md:px-7">
+      <div
+        className={cn(
+          "mx-auto flex w-full items-center gap-3 px-4 py-1.5 md:px-7",
+          width ?? "max-w-[1240px]",
+        )}
+      >
         {back ? (
           <button
             type="button"
             onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/drops"))}
             className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -ml-2"
-            aria-label="Back"
+            aria-label="Back" title="Back"
           >
             <ArrowLeft className="size-5" />
           </button>
         ) : null}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[17px] font-extrabold tracking-[-0.02em]">{title}</h1>
+          <h1 className="truncate text-[20px] font-extrabold tracking-[-0.02em]">{title}</h1>
           {subtitle ? <p className="truncate text-xs text-dim">{subtitle}</p> : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}

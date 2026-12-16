@@ -379,7 +379,7 @@ function DeliverablePanel({ asset, onOpen }: { asset: DealAsset | null; onOpen: 
       type="button"
       onClick={() => openable && onOpen(asset)}
       disabled={!openable}
-      aria-label={openable ? "Open the deliverable" : "This deliverable has no file attached"}
+      aria-label={openable ? "Open the deliverable" : "This deliverable has no file attached"} title={openable ? "Open the deliverable" : "This deliverable has no file attached"}
       className="relative block w-full overflow-hidden rounded-xl bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] disabled:cursor-default"
       style={{ aspectRatio: "16 / 10" }}
     >

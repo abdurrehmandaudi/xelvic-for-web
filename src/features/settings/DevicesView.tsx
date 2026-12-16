@@ -405,7 +405,7 @@ export function DevicesView() {
               autoFocus
               autoComplete="current-password"
               placeholder="••••••••"
-              aria-label={t("Your password")}
+              aria-label={t("Your password")} title={t("Your password")}
               value={password}
               disabled={busy}
               onChange={(event) => setPassword(event.target.value)}
@@ -416,7 +416,7 @@ export function DevicesView() {
             <button
               type="button"
               onClick={() => setShow((value) => !value)}
-              aria-label={show ? t("Hide password") : t("Show password")}
+              aria-label={show ? t("Hide password") : t("Show password")} title={show ? t("Hide password") : t("Show password")}
               className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-dim transition hover:text-ink"
             >
               {show ? <EyeOff className="size-[18px]" /> : <Eye className="size-[18px]" />}

@@ -1,7 +1,13 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, Info, Quote, Users, type LucideIcon } from "lucide-react";
+import {
+  ChevronRight,
+  Info,
+  Quote,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { AuthedImage } from "@/components/media/Media";
 import { Modal } from "@/components/overlays/Modal";
@@ -34,44 +40,19 @@ export const PROFILE_MAX = "mx-auto w-full max-w-[1240px]";
 
 export const PROFILE_GUTTER = "px-4 sm:px-6 lg:px-7";
 
-export const PROFILE_CARD =
-  "rounded-[16px] border border-[color-mix(in_srgb,var(--accent)_14%,transparent)] bg-card shadow-[0_1px_2px_color-mix(in_srgb,var(--ink)_5%,transparent)]";
+export const PROFILE_CARD = "rounded-[16px] border border-line bg-card";
 
 export const PROFILE_SECTION = "mt-4 sm:mt-5";
 
 export const PROFILE_HEAD =
   "lg:grid lg:grid-cols-[auto_minmax(0,1fr)] lg:items-start lg:gap-6";
 
-export const PROFILE_FACE = "relative z-10 -mt-[80px] w-fit border-[2px] border-card bg-card rounded-full shadow-[0_10px_18px_-22px_color-mix(in_srgb,var(--ink)_82%,transparent)]";
+export const PROFILE_FACE =
+  "relative z-10 -mt-[80px] w-fit border-[2px] border-page bg-page rounded-full shadow-[0_10px_18px_-22px_color-mix(in_srgb,var(--ink)_82%,transparent)]";
 
 export const PROFILE_HEAD_TEXT = "mt-3.5 min-w-0 max-w-[760px] lg:mt-2";
 
 export const PROFILE_PHOTO = { narrow: 148, wide: 196 };
-
-const PROFILE_ART = [
-  "/art/landmarks/01.png",
-  "/art/landmarks/02.png",
-  "/art/landmarks/03.png",
-  "/art/landmarks/04.png",
-  "/art/landmarks/05.png",
-  "/art/landmarks/06.png",
-  "/art/landmarks/07.png",
-  "/art/landmarks/08.png",
-  "/art/landmarks/09.png",
-];
-
-export function profileArt(seed: string): string {
-  let hash = 2166136261;
-  for (let i = 0; i < seed.length; i += 1) {
-    hash = Math.imul(hash ^ seed.charCodeAt(i), 16777619);
-  }
-  hash ^= hash >>> 16;
-  hash = Math.imul(hash, 2246822507);
-  hash ^= hash >>> 13;
-  hash = Math.imul(hash, 3266489909);
-  hash ^= hash >>> 16;
-  return PROFILE_ART[(hash >>> 0) % PROFILE_ART.length];
-}
 
 export function ProfileCover({
   url,
@@ -97,12 +78,9 @@ export function ProfileCover({
       ) : art ? (
         <img src={art} alt="" className="h-full w-full object-cover" />
       ) : (
-        <span className="pointer-events-none absolute inset-0 bg-[linear-gradient(135deg,color-mix(in_srgb,var(--accent)_24%,var(--page)),color-mix(in_srgb,var(--tone-violet)_18%,var(--page)))]">
-          <span className="absolute -right-6 -top-10 size-44 rounded-full bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] blur-2xl" />
-          <span className="absolute -bottom-16 left-24 size-52 rounded-full bg-[color-mix(in_srgb,var(--tone-violet)_14%,transparent)] blur-2xl" />
-        </span>
+        <span className="pointer-events-none absolute inset-0 bg-[color-mix(in_srgb,var(--accent)_12%,transparent)]" />
       )}
-      <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[color-mix(in_srgb,var(--ink)_28%,transparent)] via-transparent to-transparent" />
+      <span className="pointer-events-none absolute inset-0 bg-[color-mix(in_srgb,#13131A_18%,transparent)]" />
       {children ? (
         <div
           className={cn(
@@ -114,6 +92,128 @@ export function ProfileCover({
           {children}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** The one block every profile skeleton is drawn from. */
+function Bone({ className }: { className?: string }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "relative block overflow-hidden rounded-full bg-line-58",
+        "after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']",
+        className,
+      )}
+    />
+  );
+}
+
+/**
+ * The loading face of a profile, in the shape of the page it becomes.
+ *
+ * `PersonProfile` used to answer with the generic `PageSkeleton`, whose rows are
+ * narrow feed cards: the first frame of somebody's page was a feed, and then it
+ * jumped into a wide cover with an overlapping photo. This draws the cover, the
+ * photo, the name and handle, the action pills, the numbers, the About card and
+ * the shelf at the sizes the loaded page uses, so nothing moves when the answer
+ * lands. Every block is the page's own layout class, not a copy of its numbers.
+ */
+export function ProfileSkeleton() {
+  return (
+    <div
+      className="relative isolate min-h-dvh bg-page pb-24 sm:pb-[calc(26px+env(safe-area-inset-bottom,0px))]"
+      aria-busy="true"
+      aria-label="Loading profile"
+    >
+      <div className="overflow-hidden bg-page">
+        <div className="relative h-[160px] overflow-hidden rounded-b-[32px] bg-[color-mix(in_srgb,var(--accent)_12%,var(--line))] sm:h-[208px] sm:rounded-b-[72px]">
+          <span className="pointer-events-none absolute inset-0 bg-[color-mix(in_srgb,#13131A_16%,transparent)] after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']" />
+          <div
+            className={cn(
+              PROFILE_MAX,
+              PROFILE_GUTTER,
+              "absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-3 py-3",
+            )}
+          >
+            <span className="size-10 rounded-full bg-[color-mix(in_srgb,var(--card)_55%,transparent)]" />
+            <span className="size-10 rounded-full bg-[color-mix(in_srgb,var(--card)_55%,transparent)]" />
+          </div>
+        </div>
+
+        <div className={cn(PROFILE_MAX, PROFILE_GUTTER, "relative pb-5 sm:pb-6")}>
+          <div className={PROFILE_HEAD}>
+            <div className={PROFILE_FACE}>
+              <Bone className="size-[148px] lg:size-[196px]" />
+            </div>
+            <div className={PROFILE_HEAD_TEXT}>
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 flex-1 space-y-2.5">
+                  <Bone className="h-8 w-40 max-w-[70%] rounded-[10px] sm:h-9 sm:w-52" />
+                  <Bone className="h-3.5 w-36" />
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Bone className="h-11 w-28 rounded-[14px]" />
+                  <Bone className="h-11 w-24 rounded-[14px]" />
+                  <Bone className="size-10" />
+                </div>
+              </div>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <Bone className="h-7 w-20" />
+                <Bone className="h-7 w-28" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className={cn(PROFILE_MAX, PROFILE_GUTTER, PROFILE_SECTION)}>
+        <div className="grid overflow-hidden lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-4 px-4 sm:px-5 lg:px-6">
+            <div className="grid grid-cols-3 gap-2 py-2">
+              {[0, 1, 2].map((index) => (
+                <span key={index} className="flex flex-col items-center gap-2 px-1">
+                  <Bone className="h-6 w-12 sm:h-7" />
+                  <Bone className="h-2.5 w-14" />
+                </span>
+              ))}
+            </div>
+
+            <div className={cn(PROFILE_CARD, "p-4")}>
+              <div className="flex items-center gap-2">
+                <Bone className="size-8 rounded-lg" />
+                <Bone className="h-4 w-16" />
+              </div>
+              <div className="mt-5 space-y-2.5">
+                <Bone className="h-3 w-full" />
+                <Bone className="h-3 w-[92%]" />
+                <Bone className="h-3 w-[70%]" />
+              </div>
+            </div>
+          </div>
+
+          <aside className="hidden items-center justify-center px-6 py-8 lg:flex">
+            <Bone className="h-40 w-32 rounded-[24px]" />
+          </aside>
+        </div>
+
+        <div className="mt-4 overflow-hidden rounded-[16px] border border-line bg-card">
+          <div className="flex gap-2 border-b border-line p-4">
+            <Bone className="h-9 w-20 rounded-[10px]" />
+            <Bone className="h-9 w-24 rounded-[10px]" />
+            <Bone className="h-9 w-16 rounded-[10px]" />
+          </div>
+          <div className="grid grid-flow-dense grid-cols-2 auto-rows-[140px] gap-1.5 p-4 sm:auto-rows-[170px] sm:gap-2 md:grid-cols-3 lg:grid-cols-5">
+            {Array.from({ length: 10 }).map((_, index) => (
+              <Bone
+                key={index}
+                className={cn("h-full w-full rounded-[10px]", index === 0 && "col-span-2 row-span-2")}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -177,7 +277,9 @@ export function ProfileCard({
     <section className={cn(PROFILE_CARD, "overflow-hidden", className)}>
       {title ? (
         <header className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-5 sm:pt-5">
-          <h2 className="min-w-0 truncate text-[15px] font-semibold">{title}</h2>
+          <h2 className="min-w-0 truncate text-[15px] font-semibold">
+            {title}
+          </h2>
           {action}
         </header>
       ) : null}
@@ -212,11 +314,7 @@ export function ProfileStats({
 
   return (
     <div
-      className={cn(
-        "grid",
-        STAT_COLUMNS[Math.min(items.length, 4)],
-        className,
-      )}
+      className={cn("grid", STAT_COLUMNS[Math.min(items.length, 4)], className)}
     >
       {items.map(({ key, label, value, faded, onTap }) => {
         const body = (
@@ -257,17 +355,13 @@ export function ProfileStats({
 export interface ProfileDetail {
   icon: LucideIcon;
   text: string;
-  tone: string;
   onClick?: () => void;
 }
 
-function DetailRow({ icon: Icon, text, tone, onClick }: ProfileDetail) {
+function DetailRow({ icon: Icon, text, onClick }: ProfileDetail) {
   const body = (
     <>
-      <span
-        className="flex size-5 shrink-0 items-center justify-center"
-        style={{ color: tone }}
-      >
+      <span className="flex size-5 shrink-0 items-center justify-center text-accent">
         <Icon className="size-[18px]" aria-hidden />
       </span>
       <span className="min-w-0 truncate text-[14px] font-medium text-ink/80">
@@ -294,7 +388,6 @@ export function ProfileAbout({
   character,
   show = false,
   empty,
-  art,
   details,
   children,
 }: {
@@ -302,17 +395,13 @@ export function ProfileAbout({
   character?: string | null;
   show?: boolean | null;
   empty: string;
-  art?: string | null;
   details: ProfileDetail[];
   children?: ReactNode;
 }) {
   const { t } = usePreferences();
 
   return (
-    <section
-      className="overflow-hidden rounded-[14px] border border-line bg-card bg-[length:min(100%,540px)_auto] bg-right-bottom bg-no-repeat"
-      style={art ? { backgroundImage: `url("${art}")` } : undefined}
-    >
+    <section className="overflow-hidden rounded-[14px] border border-line bg-card">
       <div
         className={cn(
           "grid",
@@ -325,7 +414,9 @@ export function ProfileAbout({
               <Quote className="size-[17px] text-accent" aria-hidden />
             </div>
 
-            <h2 className="text-[16px] font-bold tracking-tight">{t("About")}</h2>
+            <h2 className="text-[16px] font-bold tracking-tight">
+              {t("About")}
+            </h2>
           </div>
 
           <div className="mt-5">
@@ -408,7 +499,7 @@ export function Chip({
 export const ASK_PILL =
   "inline-flex min-h-10 select-none items-center justify-center gap-2 rounded-full px-5 text-[15px] font-semibold tracking-[-0.01em] transition-[transform,background-color,border-color,color,opacity] duration-150 ease-out-soft active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-55";
 
-export const SOLID_PILL = `${ASK_PILL} border border-transparent bg-[linear-gradient(135deg,var(--accent),var(--accent-pill))] text-on-accent shadow-[0_2px_16px_-14px_color-mix(in_srgb,var(--accent)_90%,transparent)] hover:brightness-105`;
+export const SOLID_PILL = `${ASK_PILL} border border-transparent bg-accent text-on-accent hover:brightness-105`;
 
 export const QUIET_PILL = `${ASK_PILL} border border-line bg-card text-ink hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]`;
 
@@ -501,7 +592,8 @@ export function Floating({
 
   const style = asking
     ? ({
-        animation: "xelvic-ask-breath 2s ease-in-out infinite, xelvic-ask-ring 6s ease-in-out infinite",
+        animation:
+          "xelvic-ask-breath 2s ease-in-out infinite, xelvic-ask-ring 6s ease-in-out infinite",
         "--ask-a": a,
         "--ask-b": b,
         "--ask-c": c,
@@ -548,22 +640,50 @@ export function SheetRow({
   label,
   line,
   onClick,
+  danger,
+  dense,
 }: {
   icon: ReactNode;
   label: string;
   line?: string;
   onClick: () => void;
+  /** A row that takes something away: said in the app's own red. */
+  danger?: boolean;
+  /** The tighter height a dropdown uses, where the sheet's 14px padding is too much. */
+  dense?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]"
+      className={cn(
+        "flex w-full text-left transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]",
+        dense
+          ? "min-h-9 items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+          : "items-center gap-3 px-4 py-3.5",
+      )}
     >
-      <span className="text-dim">{icon}</span>
+      <span className={danger ? "text-[var(--bad)]" : "text-dim"}>{icon}</span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[14px] font-medium">{label}</span>
-        {line ? <span className="mt-0.5 block text-[12px] text-dim">{line}</span> : null}
+        <span
+          className={cn(
+            "block font-medium",
+            dense ? "text-[13.5px]" : "text-[14px]",
+            danger && "text-[var(--bad)]",
+          )}
+        >
+          {label}
+        </span>
+        {line ? (
+          <span
+            className={cn(
+              "block text-dim",
+              dense ? "mt-px text-[11px] leading-[1.35]" : "mt-0.5 text-[12px]",
+            )}
+          >
+            {line}
+          </span>
+        ) : null}
       </span>
     </button>
   );
@@ -707,7 +827,9 @@ export function FaceDialog({
             fallback={<Avatar name={name} size={240} />}
           />
         </div>
-        <p className="mt-3 max-w-full truncate text-[16px] font-bold text-white">{name}</p>
+        <p className="mt-3 max-w-full truncate text-[16px] font-bold text-white">
+          {name}
+        </p>
       </div>
     </div>,
     document.body,
@@ -745,10 +867,7 @@ export function MutualStrip({
     <button
       type="button"
       onClick={onOpen}
-      className={cn(
-        "group flex w-full items-center gap-4 py-4",
-        className,
-      )}
+      className={cn("group flex w-full items-center gap-4 py-4", className)}
     >
       <span aria-hidden className="h-px flex-1 bg-line" />
 
@@ -839,7 +958,9 @@ export function MutualsModal({
             <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-dim">
               <Users className="size-5" aria-hidden />
             </span>
-            <p className="mt-3 text-[13px] font-semibold">{t("No friends in common")}</p>
+            <p className="mt-3 text-[13px] font-semibold">
+              {t("No friends in common")}
+            </p>
             <p className="mt-1 text-[12px] text-dim">
               {personName
                 ? t(`Nobody you and ${personName} both keep yet.`)
@@ -860,9 +981,14 @@ export function MutualsModal({
                   <span className="block truncate text-[14px] font-medium">
                     {person.name || person.username}
                   </span>
-                  <span className="block truncate text-[12px] text-dim">@{person.username}</span>
+                  <span className="block truncate text-[12px] text-dim">
+                    @{person.username}
+                  </span>
                 </span>
-                <ChevronRight className="size-[18px] shrink-0 text-dim" aria-hidden />
+                <ChevronRight
+                  className="size-[18px] shrink-0 text-dim"
+                  aria-hidden
+                />
               </button>
             ))}
           </div>

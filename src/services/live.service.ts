@@ -38,6 +38,7 @@ export interface LiveFeltAnswer {
 
 export interface LiveCreateInput {
   title: string;
+  description?: string;
   visibility?: string;
 }
 
@@ -77,6 +78,7 @@ export const liveService = {
     const response = await api.post<LiveCreated>("/live/", {
       title: input.title,
       visibility: input.visibility ?? "public",
+      ...(input.description?.trim() ? { description: input.description.trim() } : {}),
     });
     return response.data;
   },

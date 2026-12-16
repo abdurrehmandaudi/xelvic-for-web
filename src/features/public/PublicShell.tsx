@@ -45,7 +45,7 @@ export function PublicShell({ children, next }: { children: ReactNode; next: str
             Get it on Google Play
           </a>
           <a
-            href="https://apps.apple.com/in/app/xelvic/id6823874635"
+            href="https://apps.apple.com/in/xelvic/id6823874635"
             target="_blank"
             rel="noopener noreferrer"
             className="text-ink underline decoration-line underline-offset-4 hover:decoration-accent"

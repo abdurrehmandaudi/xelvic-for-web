@@ -72,6 +72,12 @@ export interface UserCard {
   last_seen?: string | null;
   theme?: string | null;
   /**
+   * Which figure wins when this account's theme brings one and it has also
+   * chosen one on the Drip shelf — `theme` or `chosen`. Read on a profile so the
+   * figure standing beside their bio is the one they answered for.
+   */
+  figure_source?: string | null;
+  /**
    * The figure this account wears, as a Drip key — `""` when none is chosen.
    *
    * `MeSerializer.character`, `ProfileSerializer.character` and
@@ -236,6 +242,7 @@ export interface Asset {
   mime?: string;
   size?: number;
   original_name?: string;
+  title?: string | null;
   width?: number | null;
   height?: number | null;
   duration_ms?: number | null;
@@ -392,6 +399,14 @@ export interface Drop {
    * to look up either.
    */
   recipe?: unknown;
+  renditions?: Rendition[];
+}
+
+export interface Rendition {
+  height: number;
+  url: string;
+  label?: string;
+  bytes?: number;
 }
 
 /**
@@ -712,6 +727,7 @@ export interface MomentItem {
   made_from?: { drop?: ID | null; vibe?: ID | null } | null;
   sound?: Asset | null;
   sound_url?: string | null;
+  sound_source?: { kind: "track" | "sound" | string; id: ID; title: string } | null;
   /** Where in the sound it begins. Zero is the top of the file. */
   sound_start_ms?: number | null;
   /** Where it stops. Zero is "to the end of the file". */

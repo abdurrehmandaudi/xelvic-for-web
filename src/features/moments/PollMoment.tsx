@@ -155,34 +155,43 @@ export function PollMoment({
 
   return (
     <>
-      <Modal open={open} onClose={busy ? () => undefined : onClose} size="full" hideClose>
-        <div className="flex min-h-[100dvh] flex-col bg-paper">
-          <header className="flex items-center gap-2 px-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+      <Modal
+        open={open}
+        onClose={busy ? () => undefined : onClose}
+        size="full"
+        hideClose
+        className="md:h-auto md:max-h-[min(100dvh-48px,880px)] md:max-w-[560px] md:rounded-[20px]"
+      >
+        <div className="flex min-h-[100dvh] flex-col bg-[var(--page)] md:min-h-0">
+          <header className="flex items-center gap-1.5 border-b border-line px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] md:px-5 md:pt-4">
             <button
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
-              aria-label="Close"
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-dim transition-[background-color,color] duration-150 hover:bg-ink-6 hover:text-ink"
+              aria-label="Close" title="Close"
             >
               <X className="size-5" />
             </button>
-            <h1 className="min-w-0 flex-1 truncate text-[17px] font-extrabold">Ask a poll</h1>
+            <h1 className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.01em]">
+              Ask a poll
+            </h1>
             <button
               type="button"
               onClick={() => setAudienceOpen(true)}
               disabled={busy}
-              className="rounded-full px-2.5 py-2 text-[12px] font-semibold text-ink transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]"
+              className="rounded-full border border-line px-3 py-1.5 text-[12.5px] font-semibold text-dim transition-colors duration-150 hover:border-[color-mix(in_srgb,var(--ink)_22%,transparent)] hover:text-ink"
               aria-label={`Who this is for: ${audienceLabel(audience)}`}
+              title={`Who this is for: ${audienceLabel(audience)}`}
             >
               {audienceLabel(audience)}
             </button>
-            <Button onClick={() => void post()} loading={busy} disabled={!ready} size="sm" className="me-2">
+            <Button onClick={() => void post()} loading={busy} disabled={!ready} size="sm">
               Put up
             </Button>
           </header>
 
-          <div className="mx-auto w-full max-w-[640px] flex-1 space-y-3 px-4 py-4">
+          <div className="mx-auto w-full max-w-[560px] flex-1 space-y-3 overflow-y-auto px-4 py-4 md:px-5">
             <textarea
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
@@ -190,64 +199,72 @@ export function PollMoment({
               rows={2}
               autoFocus
               placeholder="Ask something"
-              aria-label="The question"
-              className="min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none w-full resize-none text-[17px] font-bold leading-6"
+              aria-label="The question" title="The question"
+              className="block min-h-[82px] w-full resize-none rounded-control border border-line bg-card px-3.5 py-2.5 text-[16px] font-semibold leading-6 text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:font-normal placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus"
             />
 
-            {options.map((option, index) => (
-              <div key={option.key} className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => pickers.current.get(option.key)?.click()}
-                  aria-label={option.preview ? "Change this option's picture" : "Put a picture on this option"}
-                  className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-line bg-card text-dim"
-                >
-                  {option.preview ? (
-                    <img src={option.preview} alt="" className="size-12 object-cover" />
-                  ) : (
-                    <ImagePlus className="size-[18px]" />
-                  )}
-                </button>
-                <input
-                  ref={(node) => {
-                    pickers.current.set(option.key, node);
-                  }}
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  tabIndex={-1}
-                  aria-hidden
-                  onChange={(event) => {
-                    givePicture(option.key, event.target.files?.[0] ?? null);
-                    event.target.value = "";
-                  }}
-                />
-                <input
-                  value={option.text}
-                  onChange={(event) => setOption(option.key, { text: event.target.value })}
-                  maxLength={80}
-                  placeholder={`Option ${index + 1}`}
-                  aria-label={`Option ${index + 1}`}
-                  className="w-full min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none h-11 min-w-0 flex-1"
-                />
-                {options.length > MIN_OPTIONS ? (
+            <div className="space-y-2.5">
+              {options.map((option, index) => (
+                <div key={option.key} className="flex items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => removeOption(option.key)}
-                    className="inline-flex items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] size-9 shrink-0"
-                    aria-label={`Remove option ${index + 1}`}
+                    onClick={() => pickers.current.get(option.key)?.click()}
+                    aria-label={option.preview ? "Change this option's picture" : "Put a picture on this option"}
+                    title={option.preview ? "Change this option's picture" : "Put a picture on this option"}
+                    className={cn(
+                      "relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px] border text-dim transition-colors duration-150",
+                      option.preview ? "border-line" : "border-dashed border-[color-mix(in_srgb,var(--ink)_20%,transparent)] hover:border-accent hover:text-accent",
+                    )}
                   >
-                    <X className="size-4" />
+                    {option.preview ? (
+                      <img src={option.preview} alt="" className="size-full object-cover" />
+                    ) : (
+                      <ImagePlus className="size-[17px]" />
+                    )}
                   </button>
-                ) : null}
-              </div>
-            ))}
+                  <input
+                    ref={(node) => {
+                      pickers.current.set(option.key, node);
+                    }}
+                    type="file"
+                    accept="image/*"
+                    className="sr-only"
+                    tabIndex={-1}
+                    aria-hidden
+                    onChange={(event) => {
+                      givePicture(option.key, event.target.files?.[0] ?? null);
+                      event.target.value = "";
+                    }}
+                  />
+                  <input
+                    value={option.text}
+                    onChange={(event) => setOption(option.key, { text: event.target.value })}
+                    maxLength={80}
+                    placeholder={`Option ${index + 1}`}
+                    aria-label={`Option ${index + 1}`}
+                    title={`Option ${index + 1}`}
+                    className="h-11 min-w-0 flex-1 rounded-control border border-line bg-card px-3.5 text-[14px] text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus"
+                  />
+                  {options.length > MIN_OPTIONS ? (
+                    <button
+                      type="button"
+                      onClick={() => removeOption(option.key)}
+                      className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-dim transition-[background-color,color] duration-150 hover:bg-ink-6 hover:text-ink"
+                      aria-label={`Remove option ${index + 1}`}
+                      title={`Remove option ${index + 1}`}
+                    >
+                      <X className="size-4" />
+                    </button>
+                  ) : null}
+                </div>
+              ))}
+            </div>
 
             {options.length < MAX_OPTIONS ? (
               <button
                 type="button"
                 onClick={addOption}
-                className="inline-flex items-center gap-1.5 rounded-full px-2 py-1.5 text-[13px] font-bold text-accent transition hover:bg-[var(--accent-soft)]"
+                className="flex h-11 w-full items-center justify-center gap-2 rounded-control border border-dashed border-[color-mix(in_srgb,var(--ink)_20%,transparent)] text-[13px] font-semibold text-dim transition-colors duration-150 hover:border-accent hover:text-accent"
               >
                 <Plus className="size-4" /> Add option
               </button>
@@ -288,8 +305,10 @@ function ChoiceChip({ label, on, onClick }: { label: string; on: boolean; onClic
       onClick={onClick}
       aria-pressed={on}
       className={cn(
-        "rounded-full border px-3 py-1.5 text-[12px] font-bold transition",
-        on ? "border-accent bg-[var(--accent-soft)] text-accent" : "border-line bg-card text-ink hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--line))]",
+        "h-8 rounded-full border px-3.5 text-[12.5px] font-semibold transition-colors duration-150",
+        on
+          ? "border-accent bg-[var(--accent-soft)] text-accent"
+          : "border-line bg-card text-dim hover:border-[color-mix(in_srgb,var(--ink)_20%,transparent)] hover:text-ink",
       )}
     >
       {label}

@@ -22,6 +22,8 @@ export const STORAGE_KEYS = {
   /** Appearance, remembered per device. */
   preferences: "xelvic.preferences",
   theme: "xelvic.theme",
+  /** The last theme the account itself named, for the day the shelf stops serving it. */
+  accountTheme: "xelvic.theme.account",
   mode: "xelvic.mode",
 
   /**
@@ -31,7 +33,6 @@ export const STORAGE_KEYS = {
   names: "xelvic.names.mine",
 
   /** Client state that belongs to this device rather than to the account. */
-  soundMuted: "xelvic.sound.muted",
   vibesEnd: "xelvic.vibes.end",
   recentSearches: "xelvic.searches",
   /** The emoji the composer's picker last handed over, newest first. */

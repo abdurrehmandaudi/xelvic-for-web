@@ -294,7 +294,7 @@ function FigureCard({ row, now, onTap }: { row: DripCharacter; now: number; onTa
     <button
       type="button"
       onClick={onTap}
-      aria-label={wearing ? `${row.name}, wearing` : row.name}
+      aria-label={wearing ? `${row.name}, wearing` : row.name} title={wearing ? `${row.name}, wearing` : row.name}
       aria-pressed={wearing}
       className={cn(
         "overflow-hidden rounded-[18px] bg-card text-left transition",
@@ -368,7 +368,7 @@ function ProfileSwitch({ show }: { show: boolean }) {
           type="button"
           role="switch"
           aria-checked={on}
-          aria-label="A figure on your profile"
+          aria-label="A figure on your profile" title="A figure on your profile"
           disabled={busy}
           onClick={() => void flip(!on)}
           className={cn(
@@ -465,7 +465,7 @@ function FigurePage({ row, onClose }: { row: DripCharacter; onClose: () => void 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-page text-ink">
       <header className="flex h-[56px] shrink-0 items-center gap-2 px-2">
-        <button type="button" onClick={onClose} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" aria-label="Back">
+        <button type="button" onClick={onClose} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" aria-label="Back" title="Back">
           <ArrowLeft className="size-6" aria-hidden />
         </button>
         <h2 className="min-w-0 flex-1 truncate text-[17px] font-extrabold">{row.name}</h2>

@@ -152,7 +152,7 @@ export function EmojiPicker({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Search emoji"
-            aria-label="Search emoji"
+            aria-label="Search emoji" title="Search emoji"
             className="h-8 w-full rounded-md border border-line bg-card pl-8 pr-3 text-[12px] font-medium text-ink outline-none transition placeholder:text-dim focus:border-accent"
           />
         </div>
@@ -198,7 +198,7 @@ export function EmojiPicker({
                 "grid size-8 place-items-center rounded-[9px] text-[20px] transition",
                 tone === value ? "bg-[var(--accent-soft)] ring-1 ring-accent" : "hover:bg-[var(--accent-soft)]",
               )}
-              aria-label={value === 0 ? "No skin tone" : `Skin tone ${value}`}
+              aria-label={value === 0 ? "No skin tone" : `Skin tone ${value}`} title={value === 0 ? "No skin tone" : `Skin tone ${value}`}
               aria-pressed={tone === value}
             >
               <EmojiArt

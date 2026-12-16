@@ -27,9 +27,17 @@ const load = {
   videos: () => import("@/pages/VideosPage").then((m) => ({ default: m.VideosPage })),
   videosWatchLater: () =>
     import("@/pages/WatchLaterPage").then((m) => ({ default: m.WatchLaterPage })),
+  videoWatch: () =>
+    import("@/pages/VideoWatchPage").then((m) => ({ default: m.VideoWatchPage })),
+  videoSearch: () =>
+    import("@/pages/VideoSearchPage").then((m) => ({ default: m.VideoSearchPage })),
   kids: () => import("@/pages/KidsPage").then((m) => ({ default: m.KidsPage })),
   liveWatch: () =>
     import("@/features/live/LiveWatch").then((m) => ({ default: m.LiveWatch })),
+  kidsPlay: () => import("@/pages/KidsPlayPage").then((m) => ({ default: m.KidsPlayPage })),
+  kidsLevels: () =>
+    import("@/pages/KidsLevelsPage").then((m) => ({ default: m.KidsLevelsPage })),
+  kidsGame: () => import("@/pages/KidsGamePage").then((m) => ({ default: m.KidsGamePage })),
   audio: () => import("@/pages/AudioPage").then((m) => ({ default: m.AudioPage })),
   audioCategory: () =>
     import("@/pages/AudioCategoryPage").then((m) => ({ default: m.AudioCategoryPage })),
@@ -46,6 +54,10 @@ const load = {
   live: () => import("@/pages/LivePage").then((m) => ({ default: m.LivePage })),
   room: () => import("@/pages/RoomPage").then((m) => ({ default: m.RoomPage })),
   profile: () => import("@/pages/ProfilePage").then((m) => ({ default: m.ProfilePage })),
+  personPosts: () =>
+    import("@/pages/PersonPostsPage").then((m) => ({ default: m.PersonPostsPage })),
+  personVibes: () =>
+    import("@/pages/PersonVibesPage").then((m) => ({ default: m.PersonVibesPage })),
   crew: () => import("@/pages/CrewPage").then((m) => ({ default: m.CrewPage })),
   insights: () =>
     import("@/features/insights/InsightsPage").then((m) => ({ default: m.InsightsPage })),
@@ -99,8 +111,13 @@ export const ChatPage = lazy(load.chat);
 export const ConvoLayout = lazy(load.convo);
 export const VideosPage = lazy(load.videos);
 export const WatchLaterPage = lazy(load.videosWatchLater);
+export const VideoWatchPage = lazy(load.videoWatch);
+export const VideoSearchPage = lazy(load.videoSearch);
 export const KidsPage = lazy(load.kids);
 export const LiveWatchPage = lazy(load.liveWatch);
+export const KidsPlayPage = lazy(load.kidsPlay);
+export const KidsLevelsPage = lazy(load.kidsLevels);
+export const KidsGamePage = lazy(load.kidsGame);
 export const AudioPage = lazy(load.audio);
 export const AudioCategoryPage = lazy(load.audioCategory);
 export const AudioBoardPage = lazy(load.audioBoard);
@@ -110,6 +127,8 @@ export const PlaylistPage = lazy(load.playlist);
 export const LivePage = lazy(load.live);
 export const RoomPage = lazy(load.room);
 export const ProfilePage = lazy(load.profile);
+export const PersonPostsPage = lazy(load.personPosts);
+export const PersonVibesPage = lazy(load.personVibes);
 export const CrewPage = lazy(load.crew);
 export const InsightsPage = lazy(load.insights);
 export const SearchPage = lazy(load.search);
@@ -190,8 +209,14 @@ function loaderFor(pathname: string): PageLoader | null {
         : load.convo;
     case "videos":
       if (second === "watch-later") return load.videosWatchLater;
+      if (second === "search") return load.videoSearch;
+      if (second === "w") return load.videoWatch;
       return second ? load.liveWatch : load.videos;
     case "kids":
+      if (second === "play") {
+        if (!third) return load.kidsPlay;
+        return load.kidsLevels;
+      }
       return load.kids;
     case "audio":
       if (second === "board") return load.audioBoard;
@@ -205,7 +230,10 @@ function loaderFor(pathname: string): PageLoader | null {
       // The public door at the root; the signed-in profile is `/profile/…`.
       return load.publicProfile;
     case "profile":
-      return third === "crew" ? load.crew : load.profile;
+      if (third === "crew") return load.crew;
+      if (third === "posts") return load.personPosts;
+      if (third === "vibes") return load.personVibes;
+      return load.profile;
     case "insights":
       return load.insights;
     case "search":

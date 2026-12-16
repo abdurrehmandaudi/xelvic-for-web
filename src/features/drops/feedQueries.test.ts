@@ -46,6 +46,10 @@ const FIRST_PAGE: Page<Drop> = {
   previous: null,
 };
 
+function drop(id: string): Drop {
+  return { id } as Drop;
+}
+
 describe("the feed's own query options", () => {
   it("carry the next-page rule for both shelves", () => {
     expect(typeof dropsFeedQuery.getNextPageParam).toBe("function");
@@ -58,6 +62,60 @@ describe("the feed's own query options", () => {
     );
     expect(
       dropsFeedQuery.getNextPageParam({ results: [], next: null, previous: null }),
+    ).toBeNull();
+  });
+
+  it("start another walk when a walk's own cursor is spent", () => {
+    const spent: Page<Drop> = {
+      results: [drop("d-1"), drop("d-2")],
+      next: null,
+      previous: null,
+    };
+    expect(dropsFeedQuery.getNextPageParam(spent, [spent])).toBe(
+      "/drops/?seen=strict&reposts=1&exclude=d-1%2Cd-2",
+    );
+  });
+
+  it("deal again when a fresh walk hands back cards already drawn", () => {
+    const first: Page<Drop> = {
+      results: [drop("d-1"), drop("d-2")],
+      next: null,
+      previous: null,
+    };
+    const again: Page<Drop> = {
+      results: [drop("d-2"), drop("d-1")],
+      next: null,
+      previous: null,
+    };
+    expect(dropsFeedQuery.getNextPageParam(again, [first, again])).toBe(
+      "/drops/?seen=strict&reposts=1&exclude=d-1%2Cd-2",
+    );
+  });
+
+  it("deal again when a walk runs out on an empty page", () => {
+    const first: Page<Drop> = {
+      results: [drop("d-1"), drop("d-2")],
+      next: null,
+      previous: null,
+    };
+    const empty: Page<Drop> = { results: [], next: null, previous: null };
+    expect(
+      dropsFeedQuery.getNextPageParam(empty, [first, empty], "/drops/?seen=strict&cursor=abc"),
+    ).toBe("/drops/?seen=strict&reposts=1&exclude=d-1%2Cd-2");
+  });
+
+  it("stop when a fresh deal itself comes back empty", () => {
+    const first: Page<Drop> = {
+      results: [drop("d-1"), drop("d-2")],
+      next: null,
+      previous: null,
+    };
+    const empty: Page<Drop> = { results: [], next: null, previous: null };
+    expect(
+      dropsFeedQuery.getNextPageParam(empty, [first, empty], "/drops/?seen=strict&exclude=d-1"),
+    ).toBeNull();
+    expect(
+      dropsFeedQuery.getNextPageParam(empty, [empty], "/drops/?seen=strict"),
     ).toBeNull();
   });
 

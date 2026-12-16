@@ -48,7 +48,7 @@ export function ProductSheet({
                   <button
                     type="button"
                     onClick={() => setPage((index - 1 + images.length) % images.length)}
-                    aria-label={t("Previous")}
+                    aria-label={t("Previous")} title={t("Previous")}
                     className="absolute left-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ink)_45%,transparent)] text-white"
                   >
                     <ChevronLeft className="size-5" aria-hidden />
@@ -56,7 +56,7 @@ export function ProductSheet({
                   <button
                     type="button"
                     onClick={() => setPage((index + 1) % images.length)}
-                    aria-label={t("Next")}
+                    aria-label={t("Next")} title={t("Next")}
                     className="absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--ink)_45%,transparent)] text-white"
                   >
                     <ChevronRight className="size-5" aria-hidden />

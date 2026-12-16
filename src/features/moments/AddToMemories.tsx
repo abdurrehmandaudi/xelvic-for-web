@@ -345,7 +345,7 @@ export function AddToMemories({
             autoFocus
             placeholder="What do you call it?"
             className="w-full min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
-            aria-label="Memory name"
+            aria-label="Memory name" title="Memory name"
           />
           <div>
             <p className="mb-2 text-[12px] text-dim">The picture on the shelf</p>
@@ -386,7 +386,7 @@ export function AddToMemories({
                 type="button"
                 onClick={() => input.current?.click()}
                 className="flex size-[72px] shrink-0 items-center justify-center rounded-[12px] border border-line text-dim transition hover:border-accent hover:text-accent"
-                aria-label="Choose a cover from this device"
+                aria-label="Choose a cover from this device" title="Choose a cover from this device"
               >
                 <ImagePlus className="size-5" aria-hidden />
               </button>

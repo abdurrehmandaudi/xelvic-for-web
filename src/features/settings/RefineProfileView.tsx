@@ -313,7 +313,7 @@ export function RefineProfileView({ onBack }: { onBack: () => void }) {
             onClick={() => setSheet("avatar")}
             disabled={saving}
             className="relative"
-            aria-label={t("Change photo")}
+            aria-label={t("Change photo")} title={t("Change photo")}
           >
             <Avatar name={name} src={photo} size={104} />
             <span className="absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full border-[3px] border-[var(--page)] bg-card text-accent">
@@ -339,7 +339,7 @@ export function RefineProfileView({ onBack }: { onBack: () => void }) {
             onClick={() => setSheet("cover")}
             disabled={saving}
             className="relative block h-24 w-full overflow-hidden rounded-[16px] bg-[color-mix(in_srgb,var(--accent)_12%,transparent)]"
-            aria-label={t("Change cover")}
+            aria-label={t("Change cover")} title={t("Change cover")}
           >
             {cover ? (
               <AuthedImage src={cover} alt="" className="h-full w-full" />

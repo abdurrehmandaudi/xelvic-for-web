@@ -191,7 +191,7 @@ export function SparksLeaderboardPage() {
           type="button"
           onClick={() => (window.history.length > 1 ? navigate(-1) : navigate("/sparks"))}
           className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
-          aria-label={t("Back")}
+          aria-label={t("Back")} title={t("Back")}
         >
           <ArrowLeft className="size-5" />
         </button>
@@ -203,7 +203,7 @@ export function SparksLeaderboardPage() {
           onClick={() => void share()}
           disabled={sharing}
           className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
-          aria-label={t("Share")}
+          aria-label={t("Share")} title={t("Share")}
         >
           <FiShare2 className="size-5" />
         </button>

@@ -228,6 +228,7 @@ export function alertPath(alert: Alert): string | null {
   if (target.kind === "vibe") return `/drops?vibe=${encodeURIComponent(String(target.id))}`;
   if (target.kind === "moment") return `/moments?moment=${encodeURIComponent(String(target.id))}`;
   if (target.kind === "thread") return `/convo/${encodeURIComponent(String(target.id))}`;
+  if (target.kind === "live") return `/live/${encodeURIComponent(String(target.id))}`;
   if (target.kind === "profile") {
     return alert.actor ? `/profile/${encodeURIComponent(alert.actor.username)}` : null;
   }

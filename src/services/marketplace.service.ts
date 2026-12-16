@@ -1,5 +1,12 @@
 import api from "@/config/axios";
-import type { Catalogue, DripReading, FigurePick, PurchaseAnswer } from "@/features/marketplace/types";
+import type {
+  Catalogue,
+  DripReading,
+  FigurePick,
+  GiftReveal,
+  GiftRow,
+  PurchaseAnswer,
+} from "@/features/marketplace/types";
 
 /**
  * The marketplace.
@@ -56,6 +63,18 @@ export const marketplaceService = {
       theme,
       pick,
     });
+    return response.data;
+  },
+
+  /** The waiting gift cards for one shelf — `theme` or `character`. */
+  gifts: async (kind: "theme" | "character"): Promise<GiftRow[]> => {
+    const response = await api.get<{ gifts?: GiftRow[] }>("/gifts/", { params: { kind } });
+    return response.data?.gifts ?? [];
+  },
+
+  /** Opens one gift card. Idempotent: a second scratch answers the same item. */
+  scratchGift: async (id: string): Promise<GiftReveal> => {
+    const response = await api.post<GiftReveal>(`/gifts/${id}/scratch/`, {});
     return response.data;
   },
 };

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Headphones,
@@ -88,7 +88,14 @@ function RoomCard({ room }: { room: SpaceRoom }) {
 export function LivePage() {
   const [shelf, setShelf] = useState<Shelf>("live");
   const [createOpen, setCreateOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    if (params.get("go") !== "1") return;
+    setCreateOpen(true);
+    setParams({}, { replace: true });
+  }, [params, setParams]);
 
   const rooms = useQuery({
     queryKey: ["rooms", shelf],

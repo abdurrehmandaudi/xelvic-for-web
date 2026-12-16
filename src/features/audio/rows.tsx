@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Heart, LoaderCircle, MoreVertical, Pause, Play, Plus } from "lucide-react";
 import { AuthedImage } from "@/components/media/Media";
 import { cn } from "@/utils/cn";
@@ -9,7 +9,7 @@ import { audioService } from "@/services/audio.service";
 import { dropsService } from "@/services/drops.service";
 import { usePlayer } from "@/hooks/usePlayer";
 import { useToast } from "@/hooks/useToast";
-import type { AudioCreator, AudioRow, Playlist, Track } from "@/types/api";
+import type { AudioCreator, AudioRow, Drop, Playlist, Track } from "@/types/api";
 import { CoverArt, coverTone, seedOf, trackIsPodcast, trackLine, trackUnder } from "./parts";
 
 /**
@@ -62,6 +62,7 @@ export function rowTrack(row: AudioRow): Track {
   return {
     id: row.id,
     kind: row.kind,
+    source: row.source,
     title: row.title ?? row.name ?? "",
     artist: row.artist ?? row.owner ?? "",
     artist_slug: row.artist_slug,
@@ -73,6 +74,7 @@ export function rowTrack(row: AudioRow): Track {
     liked: row.liked,
     cover: row.cover ?? null,
     stream: row.stream ?? null,
+    item: row.item ?? undefined,
   };
 }
 
@@ -108,6 +110,10 @@ export function LikeButton({
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  useEffect(() => {
+    setLiked(Boolean(initial));
+  }, [initial, id]);
+
   async function press() {
     if (busy) return;
     setBusy(true);
@@ -119,6 +125,13 @@ export function LikeButton({
       const landed = answer.liked ?? answer.data?.liked ?? want;
       setLiked(landed);
       void queryClient.invalidateQueries({ queryKey: ["audio-home"] });
+      if (drop) {
+        void queryClient.invalidateQueries({ queryKey: ["drop", String(id)] });
+      } else {
+        void queryClient.invalidateQueries({
+          queryKey: ["audio-track", String(id)],
+        });
+      }
     } catch (error) {
       toast({
         title: "That could not be saved",
@@ -139,7 +152,7 @@ export function LikeButton({
       type="button"
       onClick={() => void press()}
       disabled={busy}
-      aria-label={liked ? "Let it go" : "Feel this"}
+      aria-label={liked ? "Let it go" : "Feel this"} title={liked ? "Let it go" : "Feel this"}
       aria-pressed={liked}
       className={cn("flex shrink-0 items-center justify-center rounded-full transition disabled:opacity-60", box)}
     >
@@ -152,7 +165,7 @@ export function LikeButton({
   );
 }
 
-function RowCover({ row, size = 46, radius }: { row: AudioRow; size?: number; radius?: number }) {
+function RowCover({ row, size = 40, radius }: { row: AudioRow; size?: number; radius?: number }) {
   const src = row.cover?.thumbnail_url || row.cover?.content_url;
   const podcast = row.kind === "podcast";
   const fallback = <CoverArt seed={seedOf(row.seed)} podcast={podcast} size={size} radius={radius} />;
@@ -164,6 +177,55 @@ function RowCover({ row, size = 46, radius }: { row: AudioRow; size?: number; ra
     >
       <AuthedImage src={src} alt="" className="size-full" fallback={fallback} />
     </span>
+  );
+}
+
+/**
+ * The heart on a row whose like lives somewhere other than the row.
+ *
+ * A sound's row on the audio tab always answers `liked: false` — the shelf has
+ * never carried a sound's like, and the drop's own surfaces are the ones that
+ * do. So a sound's heart is read from the drop itself, once, and the row's own
+ * value is only what is drawn until that answer lands.
+ */
+export function RowLike({
+  id,
+  liked,
+  drop,
+  size = "sm",
+}: {
+  id: string;
+  liked?: boolean;
+  drop?: boolean;
+  size?: "sm" | "md" | "lg";
+}) {
+  const detail = useQuery({
+    queryKey: ["drop", String(id)],
+    queryFn: () => dropsService.detail<{ drop: Drop }>("drops", id),
+    enabled: Boolean(drop),
+    staleTime: 15_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: 20_000,
+    retry: false,
+  });
+  const known = drop ? detail.data?.drop?.liked : undefined;
+  if (drop && detail.isPending && !detail.isError) {
+    const box = size === "lg" ? "size-[38px]" : size === "md" ? "size-[34px]" : "size-[30px]";
+    const glyph = size === "lg" ? "size-[19px]" : size === "md" ? "size-[22px]" : "size-[16px]";
+    return (
+      <span className={cn("flex shrink-0 items-center justify-center", box)} aria-hidden>
+        <Heart className={cn(glyph, "text-dim opacity-40")} />
+      </span>
+    );
+  }
+  return (
+    <LikeButton
+      key={`${id}:${String(known)}`}
+      id={id}
+      liked={typeof known === "boolean" ? known : liked}
+      drop={drop}
+      size={size}
+    />
   );
 }
 
@@ -187,16 +249,16 @@ export function AudioRowTile({
   const queue = rowQueue(rows);
 
   return (
-    <div className="flex h-[62px] items-center gap-3 px-3">
+    <div className="flex h-[52px] items-center gap-3 px-2 rounded-lg hover:bg-accent/5">
       <button
         type="button"
         onClick={() => player.play(track, queue)}
         className="relative shrink-0"
-        aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`}
+        aria-label={playing ? `Pause ${track.title}` : `Play ${track.title}`} title={playing ? `Pause ${track.title}` : `Play ${track.title}`}
       >
-        <RowCover row={row} radius={14} />
+        <RowCover row={row} radius={8} />
         {playing ? (
-          <span className="absolute inset-0 flex items-center justify-center rounded-[14px] bg-black/40">
+          <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-black/40">
             <Pause className="size-4 fill-current text-white" aria-hidden />
           </span>
         ) : null}
@@ -211,7 +273,7 @@ export function AudioRowTile({
       {/* Every row wears its heart, an uploaded sound included: a drop is felt
           at its own door, which is why the button is told which half of the
           catalogue this row came from. */}
-      <LikeButton id={row.id} liked={row.liked} drop={row.source === "drop"} />
+      <RowLike id={row.id} liked={row.liked} drop={row.source === "drop"} />
       <button
         type="button"
         onClick={() => player.play(track, queue)}
@@ -219,7 +281,7 @@ export function AudioRowTile({
           "flex size-[34px] shrink-0 items-center justify-center rounded-full transition",
           on ? "bg-accent text-on-accent" : "border border-line bg-card text-ink hover:border-accent/40",
         )}
-        aria-label={playing ? "Pause" : `Play ${track.title}`}
+        aria-label={playing ? "Pause" : `Play ${track.title}`} title={playing ? "Pause" : `Play ${track.title}`}
       >
         {playing ? <Pause className="size-[15px] fill-current" /> : <Play className="ml-0.5 size-[15px] fill-current" />}
       </button>
@@ -228,7 +290,7 @@ export function AudioRowTile({
           type="button"
           onClick={() => onMore(row)}
           className="inline-flex items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 active:scale-[0.94] size-8 shrink-0 text-dim hover:text-ink"
-          aria-label={`More about ${track.title}`}
+          aria-label={`More about ${track.title}`} title={`More about ${track.title}`}
         >
           <MoreVertical className="size-[18px]" />
         </button>

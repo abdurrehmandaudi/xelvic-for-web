@@ -2,6 +2,29 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: "Fredoka";
+  src: url("/fonts/Fredoka.ttf") format("truetype-variations");
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+@keyframes kid-fall {
+  from {
+    transform: translate3d(0, -10%, 0) rotate(0turn);
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(var(--kid-drift, 0), 115vh, 0) rotate(var(--kid-spin, 0turn));
+    opacity: 1;
+  }
+}
+
+.kid-confetti {
+  top: 0;
+  animation: kid-fall 1500ms cubic-bezier(0.35, 0.1, 0.7, 1) forwards;
+}
+
 :root {
   --accent: #e31b66;
   --accent-rgb: 227 27 102;
@@ -38,7 +61,7 @@
   --nav-ink: #ffffff;
   --nav-quiet: #dcdce4;
   --nav-edge: #e3e3ec;
-  --radius-control: 14px;
+  --radius-control: 10px;
   /*
    * The eight tones a person's name is written in — `XTones.all` in
    * `app/lib/theme.dart`, value for value. Which tone is whose is decided in
@@ -56,6 +79,31 @@
   --tone-violet: #6a1b9a;
   --tone-slate: #37474f;
   color-scheme: light;
+}
+
+[data-room='dark'] {
+  --page: #13131a !important;
+  --page-rgb: 19 19 26 !important;
+  --card: #1b1b22 !important;
+  --card-rgb: 27 27 34 !important;
+  --line: #2b2b34 !important;
+  --line-rgb: 43 43 52 !important;
+  --ink: #f4f4f8 !important;
+  --ink-rgb: 244 244 248 !important;
+  --dim: #9b9baa !important;
+  --dim-rgb: 155 155 170 !important;
+  --surface-2: color-mix(in srgb, #f4f4f8 6%, #1b1b22) !important;
+  --surface-3: color-mix(in srgb, #f4f4f8 3.5%, #1b1b22) !important;
+  --accent-chip: color-mix(in srgb, var(--accent) 12%, #1b1b22) !important;
+  --accent-strong: color-mix(in srgb, var(--accent) 18%, #1b1b22) !important;
+  --pane: #1b1b22 !important;
+  --pane-edge: #2b2b34 !important;
+  --pane-text: #f4f4f8 !important;
+  --good: #69db7c !important;
+  --good-rgb: 105 219 124 !important;
+  --bad: #ff6b6b !important;
+  --bad-rgb: 255 107 107 !important;
+  color-scheme: dark;
 }
 
 @layer base {
@@ -316,6 +364,40 @@
   animation: xelvic-panel-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+@keyframes xelvic-sound-roll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(-50% - 0.75rem));
+  }
+}
+
+.xelvic-sound-roll {
+  animation: xelvic-sound-roll 10s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xelvic-sound-roll {
+    animation: none;
+  }
+}
+
+@keyframes xelvic-link-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.xelvic-link-in {
+  animation: xelvic-link-in 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @keyframes trim-wave-bounce {
   from { transform: scaleY(0.55); }
   to { transform: scaleY(1); }
@@ -371,6 +453,11 @@
  * their animation inline — the one animation in the app a person asks for by
  * name, and one that has to run wherever the bubble is drawn.
  */
+@keyframes xelvic-wave-pulse {
+  0%, 100% { transform: scaleY(0.8); opacity: 0.85; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
 @keyframes voice-dance {
   0%, 100% { transform: scaleY(0.55); opacity: 0.8; }
   50% { transform: scaleY(1); opacity: 1; }
@@ -482,3 +569,129 @@
 
 [data-dark='true'] .wordmark-auto { filter: invert(1) brightness(1.6); }
 
+
+.range-line {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.range-line::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--seek, 0%),
+    var(--range-rest, color-mix(in srgb, var(--ink) 14%, transparent)) var(--seek, 0%)
+  );
+  transition: height 140ms ease;
+}
+
+.range-line:hover::-webkit-slider-runnable-track,
+.range-line:focus-visible::-webkit-slider-runnable-track,
+.range-line:active::-webkit-slider-runnable-track {
+  height: 6px;
+}
+
+.range-line::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  margin-top: -4.5px;
+  border-radius: 9999px;
+  background: var(--accent);
+  border: 2px solid var(--card);
+  box-shadow: 0 1px 2px rgb(19 19 26 / 0.22);
+  opacity: 0;
+  transition:
+    opacity 150ms ease,
+    width 140ms ease,
+    height 140ms ease,
+    margin-top 140ms ease;
+}
+
+.range-line:hover::-webkit-slider-thumb,
+.range-line:focus-visible::-webkit-slider-thumb {
+  opacity: 1;
+}
+
+.range-line:hover::-webkit-slider-thumb,
+.range-line:active::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  margin-top: -4px;
+}
+
+.range-line::-moz-range-track {
+  height: 3px;
+  border-radius: 9999px;
+  background: var(--range-rest, color-mix(in srgb, var(--ink) 14%, transparent));
+  transition: height 140ms ease;
+}
+
+.range-line::-moz-range-progress {
+  height: 3px;
+  border-radius: 9999px;
+  background: var(--accent);
+  transition: height 140ms ease;
+}
+
+.range-line:hover::-moz-range-track,
+.range-line:hover::-moz-range-progress,
+.range-line:active::-moz-range-track,
+.range-line:active::-moz-range-progress {
+  height: 6px;
+}
+
+.range-line::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--accent);
+  border: 2px solid var(--card);
+  opacity: 0;
+  transition:
+    opacity 150ms ease,
+    width 140ms ease,
+    height 140ms ease;
+}
+
+.range-line:hover::-moz-range-thumb,
+.range-line:focus-visible::-moz-range-thumb {
+  opacity: 1;
+}
+
+.range-line:hover::-moz-range-thumb,
+.range-line:active::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+}
+
+.range-theme {
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+.range-theme::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--accent);
+  border: 2px solid var(--card);
+  box-shadow: 0 1px 2px rgb(19 19 26 / 0.22);
+}
+
+.range-theme::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--accent);
+  border: 2px solid var(--card);
+}
+
+.call-stage {
+  background-color: var(--solid);
+}

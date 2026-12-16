@@ -153,6 +153,7 @@ export interface ThemeContextValue {
 
 
 const THEME_KEY = STORAGE_KEYS.theme;
+const ACCOUNT_THEME_KEY = STORAGE_KEYS.accountTheme;
 const MODE_KEY = STORAGE_KEYS.mode;
 
 /** The app's own theme: the floor a build with nothing written down stands on. */
@@ -180,6 +181,14 @@ export const WALL_SCRIM = 0.78;
 function readTheme(): string | null {
   try {
     return localStorage.getItem(THEME_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function readAccountTheme(): string | null {
+  try {
+    return localStorage.getItem(ACCOUNT_THEME_KEY);
   } catch {
     return null;
   }
@@ -285,6 +294,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const rows = useMemo(() => catalogue?.themes ?? NO_ROWS, [catalogue]);
 
   const [storedKey, setStoredKey] = useState<string | null>(readTheme);
+  const [accountKey, setAccountKey] = useState<string | null>(readAccountTheme);
   const [previewed, setPreviewed] = useState<ThemeDesign | null>(null);
   /** The reading the preview is being looked at in, or nothing for the web's own. */
   const [previewDark, setPreviewDarkState] = useState<boolean | null>(null);
@@ -309,8 +319,28 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const wornKey = useMemo(() => {
     const asked = status === "authenticated" ? (user?.theme ?? "").trim() : "";
     if (asked) return asked;
-    return (storedKey ?? "").trim() || OWN.key;
-  }, [status, user, storedKey]);
+    return (storedKey ?? "").trim() || (accountKey ?? "").trim() || OWN.key;
+  }, [status, user, storedKey, accountKey]);
+
+  useEffect(() => {
+    if (status !== "authenticated") return;
+    const asked = (user?.theme ?? "").trim();
+    if (!asked || asked === accountKey) return;
+    setAccountKey(asked);
+    persist(ACCOUNT_THEME_KEY, asked);
+  }, [status, user?.theme, accountKey]);
+
+  useEffect(() => {
+    if (status !== "authenticated") return;
+    if ((storedKey ?? "").trim()) return;
+    const asked = (user?.theme ?? "").trim();
+    if (!asked) return;
+    const design =
+      designForKey(rows, asked) ?? designForName(asked) ?? bundledByKey(asked);
+    if (!design) return;
+    setStoredKey(design.key);
+    persist(THEME_KEY, design.key);
+  }, [status, user?.theme, storedKey, rows]);
 
   const selectedDesign = useMemo(
     () =>

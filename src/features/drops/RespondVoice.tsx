@@ -112,7 +112,7 @@ export function RespondVoice({
             "flex size-20 items-center justify-center rounded-full text-on-accent transition",
             recording ? "bg-[var(--bad)]" : "bg-accent",
           )}
-          aria-label={recording ? "Stop recording" : "Start recording"}
+          aria-label={recording ? "Stop recording" : "Start recording"} title={recording ? "Stop recording" : "Start recording"}
         >
           {recording ? <Square className="size-7 fill-current" /> : <Mic className="size-8" />}
         </button>

@@ -316,7 +316,7 @@ export function ProfessionalView({ onBack }: { onBack: () => void }) {
               maxLength={200}
               rows={2}
               placeholder={t("Where people can find you")}
-              aria-label={t("Where you are")}
+              aria-label={t("Where you are")} title={t("Where you are")}
               className="min-h-10 rounded-control border border-line bg-card pr-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none w-full resize-none pl-10"
             />
           </div>
@@ -336,7 +336,7 @@ export function ProfessionalView({ onBack }: { onBack: () => void }) {
               type="email"
               autoCorrect="off"
               placeholder={t("The address people may write to")}
-              aria-label={t("Public email")}
+              aria-label={t("Public email")} title={t("Public email")}
               className={cn("min-h-10 rounded-control border border-line bg-card pr-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none w-full pl-10", emailTrouble && "border-[var(--bad)]")}
             />
           </div>
@@ -409,7 +409,7 @@ export function ProfessionalView({ onBack }: { onBack: () => void }) {
                         )
                       }
                       placeholder={t("What this link is (optional)")}
-                      aria-label={t("Label")}
+                      aria-label={t("Label")} title={t("Label")}
                       className="min-h-10 rounded-control border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none w-full py-1.5 text-[13px]"
                     />
                     <input
@@ -423,7 +423,7 @@ export function ProfessionalView({ onBack }: { onBack: () => void }) {
                         )
                       }
                       placeholder="example.com/you"
-                      aria-label={t("Link")}
+                      aria-label={t("Link")} title={t("Link")}
                       className="min-h-10 rounded-control border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none w-full py-1.5 text-[13px]"
                     />
                   </div>
@@ -574,14 +574,14 @@ function TradePicker({
             autoCorrect="off"
             onChange={(event) => setTyped(event.target.value)}
             placeholder={t("Search, or write your own")}
-            aria-label={t("What you do")}
+            aria-label={t("What you do")} title={t("What you do")}
             className="min-h-10 rounded-control border border-line bg-card py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none w-full pl-10 pr-10"
           />
           {typed ? (
             <button
               type="button"
               onClick={() => setTyped("")}
-              aria-label={t("Clear")}
+              aria-label={t("Clear")} title={t("Clear")}
               className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-dim transition hover:text-ink"
             >
               <X className="size-[17px]" />

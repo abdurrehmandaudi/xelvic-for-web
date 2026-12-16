@@ -1,8 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { AtSign, LoaderCircle, X } from "lucide-react";
-import { Button } from "@/components/ui/Button";
+import { AtSign, Globe, LoaderCircle, Lock, Users, X } from "lucide-react";
 import { Modal } from "@/components/overlays/Modal";
-import { cn } from "@/utils/cn";
 import { errorMessage } from "@/utils/errors";
 import { uploadAsset } from "@/utils/upload";
 import { useToast } from "@/hooks/useToast";
@@ -205,17 +203,19 @@ export function TextMoment({
         onClose={busy ? () => undefined : onClose}
         size="full"
         hideClose
-        className="bg-[var(--card)]"
+        className="md:h-[min(100dvh-48px,880px)] md:max-w-[560px] md:rounded-[20px]"
       >
-        <div className="flex h-full min-h-[100dvh] flex-col" style={{ backgroundColor: background, color: furniture }}>
-          <div className="flex items-center gap-2 px-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+        <div
+          className="flex min-h-[100dvh] flex-col md:h-full md:min-h-0"
+          style={{ backgroundColor: background, color: furniture }}
+        >
+          <header className="flex items-center gap-1.5 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] md:px-4 md:pt-3">
             <button
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="flex size-10 items-center justify-center rounded-full transition hover:bg-[color-mix(in_srgb,currentColor_12%,transparent)]"
-              aria-label="Close"
-              style={{ color: furniture }}
+              className="flex size-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150 hover:bg-[color-mix(in_srgb,currentColor_12%,transparent)]"
+              aria-label="Close" title="Close"
             >
               <X className="size-5" />
             </button>
@@ -224,21 +224,30 @@ export function TextMoment({
               type="button"
               onClick={() => setAudienceOpen(true)}
               disabled={busy}
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-[12.5px] font-semibold transition hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)]"
-              style={{ color: furniture }}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,currentColor_22%,transparent)] px-3 text-[12.5px] font-semibold transition-colors duration-150 hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)]"
+              aria-label={`Who this is for: ${audienceLabel(audience)}`}
+              title={`Who this is for: ${audienceLabel(audience)}`}
             >
-              {audience.mode === "only" ? <span aria-hidden>🔒</span> : audience.mode === "except" ? <span aria-hidden>🙈</span> : <span aria-hidden>🌐</span>}
+              {audience.mode === "only" ? (
+                <Lock className="size-[14px]" aria-hidden />
+              ) : audience.mode === "except" ? (
+                <Users className="size-[14px]" aria-hidden />
+              ) : (
+                <Globe className="size-[14px]" aria-hidden />
+              )}
               {audienceLabel(audience)}
             </button>
-            <Button
+            <button
+              type="button"
               onClick={() => void post()}
-              loading={busy}
-              size="sm"
-              className="me-2"
+              disabled={busy}
+              className="inline-flex h-9 items-center gap-2 rounded-full px-4 text-[13px] font-semibold transition-opacity duration-150 disabled:opacity-60"
+              style={{ backgroundColor: furniture, color: background }}
             >
+              {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : null}
               Put up
-            </Button>
-          </div>
+            </button>
+          </header>
 
           <div className="flex min-h-0 flex-1 items-center justify-center px-7">
             <textarea
@@ -248,42 +257,41 @@ export function TextMoment({
               maxLength={2200}
               rows={4}
               placeholder="Write it in the frame..."
-              aria-label="The words on the card"
+              aria-label="The words on the card" title="The words on the card"
               className="max-h-full w-full resize-none bg-transparent text-center text-[28px] font-semibold leading-[1.3] outline-none placeholder:opacity-40"
               style={{ color: ink, caretColor: ink }}
             />
           </div>
 
-          <button
-            type="button"
-            onClick={() => setMentionOpen(true)}
-            disabled={busy}
-            className="flex items-center gap-1.5 px-4 py-1.5 text-left text-[13px] font-semibold"
-            style={{ color: people.length ? furniture : `${furniture}99` }}
-          >
-            <AtSign className="size-[15px] shrink-0" />
-            <span className="truncate">
-              {people.length ? people.map((person) => `@${person.username}`).join(", ") : "Put somebody in it"}
-            </span>
-          </button>
+          <footer className="border-t border-[color-mix(in_srgb,currentColor_14%,transparent)] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-1.5">
+            <button
+              type="button"
+              onClick={() => setMentionOpen(true)}
+              disabled={busy}
+              className="flex max-w-full items-center gap-1.5 px-1 py-1.5 text-left text-[13px] font-semibold transition-opacity duration-150"
+              style={{ color: people.length ? "currentColor" : "color-mix(in srgb, currentColor 60%, transparent)" }}
+            >
+              <AtSign className="size-[15px] shrink-0" aria-hidden />
+              <span className="truncate">
+                {people.length ? people.map((person) => `@${person.username}`).join(", ") : "Put somebody in it"}
+              </span>
+            </button>
 
-          <Palette
-            label="Background"
-            colours={BACKGROUNDS}
-            selected={background}
-            furniture={furniture}
-            disabled={busy}
-            onPick={setBackground}
-          />
-          <Palette
-            label="Text"
-            colours={INKS}
-            selected={ink}
-            furniture={furniture}
-            disabled={busy}
-            onPick={setInk}
-          />
-          <div className="h-2" />
+            <Palette
+              label="Background"
+              colours={BACKGROUNDS}
+              selected={background}
+              disabled={busy}
+              onPick={setBackground}
+            />
+            <Palette
+              label="Text"
+              colours={INKS}
+              selected={ink}
+              disabled={busy}
+              onPick={setInk}
+            />
+          </footer>
         </div>
       </Modal>
 
@@ -307,23 +315,24 @@ function Palette({
   label,
   colours,
   selected,
-  furniture,
   disabled,
   onPick,
 }: {
   label: string;
   colours: string[];
   selected: string;
-  furniture: string;
   disabled: boolean;
   onPick: (colour: string) => void;
 }) {
   return (
-    <div className="flex items-center gap-3 px-4 py-1">
-      <span className="w-[78px] shrink-0 text-[12px] font-semibold" style={{ color: `${furniture}A6` }}>
+    <div className="flex items-center gap-3 px-1 py-1">
+      <span
+        className="w-[74px] shrink-0 text-[11.5px] font-semibold"
+        style={{ color: "color-mix(in srgb, currentColor 62%, transparent)" }}
+      >
         {label}
       </span>
-      <div className="no-scrollbar flex flex-1 gap-2 overflow-x-auto py-1">
+      <div className="no-scrollbar flex flex-1 items-center gap-2 overflow-x-auto py-0.5">
         {colours.map((colour) => {
           const chosen = colour.toLowerCase() === selected.toLowerCase();
           return (
@@ -333,11 +342,14 @@ function Palette({
               onClick={() => onPick(colour)}
               disabled={disabled}
               aria-label={`${label} ${colour}`}
+              title={`${label} ${colour}`}
               aria-pressed={chosen}
-              className={cn("size-[30px] shrink-0 rounded-full transition", chosen && "scale-105")}
+              className="size-[26px] shrink-0 rounded-full transition-transform duration-150"
               style={{
                 backgroundColor: colour,
-                border: chosen ? `3px solid ${furniture}` : `1px solid ${furniture}40`,
+                boxShadow: chosen
+                  ? "0 0 0 2px color-mix(in srgb, currentColor 92%, transparent)"
+                  : "inset 0 0 0 1px color-mix(in srgb, currentColor 26%, transparent)",
               }}
             />
           );

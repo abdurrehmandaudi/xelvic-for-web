@@ -33,7 +33,7 @@ const STORES = [
   },
   {
     label: "App Store",
-    href: "https://apps.apple.com/in/app/xelvic/id6823874635",
+    href: "https://apps.apple.com/in/xelvic/id6823874635",
   },
 ];
 

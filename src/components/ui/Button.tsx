@@ -35,7 +35,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button
       ref={ref}
       className={cn(
-        "inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em]",
+        "inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-lg px-[1.1rem] font-bold tracking-[-0.01em]",
         "transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft",
         "active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55",
         variants[variant],
@@ -53,5 +53,5 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 });
 
 export function Spinner({ className }: { className?: string }) {
-  return <LoaderCircle className={cn("size-5 animate-spin text-dim", className)} aria-label="Loading" />;
+  return <LoaderCircle className={cn("size-5 animate-spin text-dim", className)} aria-label="Loading"  />;
 }

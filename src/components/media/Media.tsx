@@ -25,6 +25,18 @@ interface AuthedImageProps {
    * has bytes.
    */
   quiet?: boolean;
+  /**
+   * How far ahead of the screen the bytes are asked for.
+   *
+   * The lead is the difference between a picture that is in hand when it is
+   * scrolled to and one that arrives after the reader has looked at an empty
+   * tile — but it is also how many cards a page asks for at once. A preview is
+   * worth three screens of lead because the card has nothing to draw without
+   * it; a full-size copy drawn *over* a preview that is already on the screen
+   * is worth almost none, because the preview is what is being looked at until
+   * it arrives.
+   */
+  lead?: string;
 }
 
 /**
@@ -56,6 +68,7 @@ export function AuthedImage({
   onClick,
   aspect,
   quiet,
+  lead = "1600px 0px",
 }: AuthedImageProps) {
   // In hand already — a `data:` address the tab made, or bytes this tab has
   // read before — is drawn on the first frame rather than a skeleton for one.
@@ -88,11 +101,11 @@ export function AuthedImage({
           watcher.disconnect();
         }
       },
-      { rootMargin: "1600px 0px" },
+      { rootMargin: lead },
     );
     watcher.observe(node);
     return () => watcher.disconnect();
-  }, [src, near]);
+  }, [src, near, lead]);
 
   if (media.failed || broken || !src) {
     // A quiet picture is an underlay: the still behind a clip, or the preview

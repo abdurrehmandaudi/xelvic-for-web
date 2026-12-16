@@ -20,12 +20,17 @@ import {
   DropPage,
   DropsPage,
   InsightsPage,
+  KidsGamePage,
+  KidsLevelsPage,
   KidsPage,
+  KidsPlayPage,
   LivePage,
   LiveWatchPage,
   MomentsPage,
   MutedPage,
   OwnQrPage,
+  PersonPostsPage,
+  PersonVibesPage,
   PlaylistPage,
   ProfilePage,
   PublicDropPage,
@@ -41,6 +46,8 @@ import {
   TagPage,
   VibeStudioPage,
   VideosPage,
+  VideoSearchPage,
+  VideoWatchPage,
   WatchLaterPage,
 } from "@/routes/lazyPages";
 import { NotFoundPage, ProtectedRoute, PublicOnly } from "@/routes/ProtectedRoute";
@@ -141,15 +148,34 @@ export default function App() {
           element={<LazyPage page={PlaylistPage} />}
         />
         <Route path="videos" element={<LazyPage page={VideosPage} />} />
+        <Route path="videos/search" element={<LazyPage page={VideoSearchPage} />} />
         <Route path="videos/watch-later" element={<LazyPage page={WatchLaterPage} />} />
+        <Route path="videos/w/:videoId" element={<LazyPage page={VideoWatchPage} />} />
         {/* The video page the upstream branch added. Live rooms keep the
             existing `/live/:roomId` page; a video of a live broadcast opens
             here. */}
         <Route path="videos/:id" element={<LazyPage page={LiveWatchPage} />} />
         <Route path="kids" element={<LazyPage page={KidsPage} />} />
+        <Route path="kids/play" element={<LazyPage page={KidsPlayPage} />} />
+        <Route path="kids/play/:game" element={<LazyPage page={KidsLevelsPage} />} />
+        <Route path="kids/play/:game/:level" element={<LazyPage page={KidsGamePage} />} />
         <Route path="live" element={<LazyPage page={LivePage} />} />
         <Route path="live/:roomId" element={<LazyPage page={RoomPage} />} />
         <Route path="profile/:username" element={<LazyPage page={ProfilePage} />} />
+        {/* A tap on a tile in a profile's grid opens the person's own posts as a
+            feed, landing on the one that was touched — the app's
+            `DropFeedScreen`, which a grid tile opens rather than the drop on its
+            own. `tab=audios` is the same feed over their sounds. */}
+        <Route
+          path="profile/:username/posts"
+          element={<LazyPage page={PersonPostsPage} />}
+        />
+        {/* A tile in the Vibes tab opens that person's clips as a walk of their
+            own, on the one that was touched — the app's solo `VibesScreen`. */}
+        <Route
+          path="profile/:username/vibes"
+          element={<LazyPage page={PersonVibesPage} />}
+        />
         {/* The two lists behind the counts on a profile, and the one place a
             Crew can be edited. The app reaches them by tapping the numbers, so
             the same two names are what the route carries. */}

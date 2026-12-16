@@ -63,3 +63,50 @@ export function releaseEar(element: HTMLMediaElement): void {
 export function holdsEar(element: HTMLMediaElement): boolean {
   return holders.has(element);
 }
+
+let mutedEverywhere = false;
+let gatesOpen = 0;
+
+const switches = new Set<() => void>();
+
+function announceSwitch(): void {
+  for (const listener of switches) listener();
+}
+
+export function subscribeSwitch(listener: () => void): () => void {
+  switches.add(listener);
+  return () => {
+    switches.delete(listener);
+  };
+}
+
+export function soundMuted(): boolean {
+  return mutedEverywhere;
+}
+
+export function setSoundMuted(next: boolean): void {
+  if (mutedEverywhere === next) return;
+  mutedEverywhere = next;
+  announceSwitch();
+}
+
+export function switchGate(): number {
+  return gatesOpen;
+}
+
+export function openGates(): void {
+  if (gatesOpen) return;
+  gatesOpen = 1;
+  announceSwitch();
+}
+
+export function listenForFirstGesture(): void {
+  if (typeof window === "undefined" || gatesOpen) return;
+  const open = () => {
+    window.removeEventListener("pointerdown", open, true);
+    window.removeEventListener("keydown", open, true);
+    openGates();
+  };
+  window.addEventListener("pointerdown", open, true);
+  window.addEventListener("keydown", open, true);
+}

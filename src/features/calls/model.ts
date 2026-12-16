@@ -1,5 +1,6 @@
 import type { SocketFrame } from "@/providers/SocketProvider";
 import type { CallParty, CallSeat } from "@/services/calls.service";
+import { duration } from "@/utils/format";
 
 /**
  * The shape of a call, with no browser in it.
@@ -178,6 +179,47 @@ export function goodbyeLine(input: {
  * and `online` is narrower: the app being open right now. A ringing seat with a
  * registered phone is ringing, not away, which is why both are read.
  */
+/**
+ * The line under the name once somebody has picked up.
+ *
+ * The phone writes the *kind* of call and how many are on it, then the clock —
+ * "Audio call", "Video call · 3 on the call", and either of those with " · 1:04"
+ * after it (see `_status` and `_line` in `call.dart`). The clock alone was what
+ * this screen used to say, which left a call of three people looking exactly
+ * like a call of two until somebody counted the faces.
+ *
+ * `here` is the people actually talking — seats that have joined — and not
+ * everybody who has been asked, because a name that is still ringing is not on
+ * the call to be counted. The count only appears past one other person, which
+ * is the phone's own rule and the reason a one-to-one call keeps the plain
+ * sentence.
+ */
+export function liveLine(input: {
+  kind: CallKind;
+  here: number;
+  seconds: number;
+}): string {
+  const what = input.kind === "video" ? "Video call" : "Audio call";
+  const head = input.here > 1 ? `${what} · ${input.here} on the call` : what;
+  return `${head} · ${duration(input.seconds)}`;
+}
+
+/**
+ * What a face that is not talking is doing, in the shortest honest words.
+ *
+ * A ring has two states that look identical from here — a phone that is
+ * ringing and a phone that is not switched on — and the server says which
+ * (`reachable`), so this does too: "Offline" is a different sentence from
+ * "Ringing…", and it is the one that stops somebody holding a phone to their
+ * ear for a minute. Ported from `_waiting` in `call.dart`, branch for branch.
+ */
+export function waitingWord(seat: CallSeat): string {
+  if (seat.state === "declined") return "Declined";
+  if (seat.state === "missed") return "No answer";
+  if (seat.state === "left") return "Left";
+  return seat.reachable === false ? "Offline" : "Ringing…";
+}
+
 export function ringLine(input: {
   phase: CallPhase;
   seat: CallSeat | null;

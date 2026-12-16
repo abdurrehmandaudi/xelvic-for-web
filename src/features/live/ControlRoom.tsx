@@ -1,14 +1,32 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Eye, Heart } from "lucide-react";
+import {
+  Eye,
+  Heart,
+  Mic,
+  MicOff,
+  Share2,
+  Smile,
+  SwitchCamera,
+  Video,
+  VideoOff,
+} from "lucide-react";
 import { ConfirmDialog } from "@/components/overlays/Modal";
 import { cn } from "@/utils/cn";
 import { count } from "@/utils/format";
 import { errorMessage } from "@/utils/errors";
 import { lockScroll } from "@/utils/scrollLock";
+import { useAuth } from "@/hooks/useAuth";
 import { useSocket, useSocketEvent } from "@/hooks/useSocket";
 import { useToast } from "@/hooks/useToast";
 import { liveService } from "@/services/live.service";
+import { fromFrame, optimistic, settle, type Felt } from "./felt";
 import type { LivePublisher } from "./publish";
 import type { GoLiveInfo } from "./GoLive";
 
@@ -33,6 +51,19 @@ function Glass({ children }: { children: ReactNode }) {
   );
 }
 
+interface TalkLine {
+  id: string;
+  name: string;
+  text: string;
+}
+
+interface Bubble {
+  id: number;
+  emoji: string;
+}
+
+const QUICK_EMOJI = ["❤️", "😂", "😮", "🔥", "👏"];
+
 export function ControlRoom({
   live,
   publisher,
@@ -47,9 +78,16 @@ export function ControlRoom({
   const queryClient = useQueryClient();
   const { status, send } = useSocket();
   const { toast } = useToast();
+  const { user } = useAuth();
   const [now, setNow] = useState(() => Date.now());
   const [askFinish, setAskFinish] = useState(false);
   const [ending, setEnding] = useState(false);
+  const [talk, setTalk] = useState<TalkLine[]>([]);
+  const [pinned, setPinned] = useState<string | null>(null);
+  const [felt, setFelt] = useState<Felt>({ likes: 0, liked: false });
+  const [bubbles, setBubbles] = useState<Bubble[]>([]);
+  const [reactOpen, setReactOpen] = useState(false);
+  const bubble = useRef(0);
 
   useEffect(() => lockScroll(), []);
 
@@ -60,10 +98,64 @@ export function ControlRoom({
     retry: false,
   });
 
+  useEffect(() => {
+    if (!row.data) return;
+    setFelt((current) => ({
+      likes: row.data.likes ?? current.likes,
+      liked: row.data.liked ?? current.liked,
+    }));
+  }, [row.data]);
+
   useSocketEvent(["room.update", "room.gone"], (frame) => {
     const data = frame.data as { room?: string } | undefined;
     if (data?.room && data.room !== live.id) return;
     void queryClient.invalidateQueries({ queryKey: ["live", live.id] });
+  });
+
+  useSocketEvent(["room.say"], (frame) => {
+    const data = frame.data as
+      | { room?: string; id?: string; name?: string; text?: string }
+      | undefined;
+    if (!data || data.room !== live.id) return;
+    const line: TalkLine = {
+      id: String(data.id ?? `${Date.now()}-${talk.length}`),
+      name: String(data.name ?? "Somebody"),
+      text: String(data.text ?? ""),
+    };
+    if (!line.text.trim()) return;
+    setTalk((current) => [...current, line].slice(-20));
+  });
+
+  useSocketEvent(["live.pin"], (frame) => {
+    const data = frame.data as { live?: string; message?: string | null } | undefined;
+    if (!data || data.live !== live.id) return;
+    setPinned(data.message ?? null);
+  });
+
+  useSocketEvent(["live.hide"], (frame) => {
+    const data = frame.data as { live?: string; message?: string } | undefined;
+    if (!data || data.live !== live.id || !data.message) return;
+    setTalk((current) => current.filter((line) => line.id !== data.message));
+  });
+
+  useSocketEvent(["room.react"], (frame) => {
+    const data = frame.data as { room?: string; emoji?: string } | undefined;
+    if (!data || data.room !== live.id || !data.emoji) return;
+    bubble.current += 1;
+    const id = bubble.current;
+    setBubbles((current) => [...current, { id, emoji: String(data.emoji) }]);
+    window.setTimeout(
+      () => setBubbles((current) => current.filter((one) => one.id !== id)),
+      2400,
+    );
+  });
+
+  useSocketEvent(["live.felt"], (frame) => {
+    const data = frame.data as
+      | { likes?: number; liked?: boolean; user?: string; live?: string }
+      | undefined;
+    if (!data || (data.live && data.live !== live.id)) return;
+    setFelt((current) => fromFrame(current, data, String(user?.id ?? "")));
   });
 
   useEffect(() => {
@@ -92,6 +184,41 @@ export function ControlRoom({
     if (video && stream) video.srcObject = stream;
   }, [publisher, state.phase]);
 
+  function react(emoji: string) {
+    setReactOpen(false);
+    if (status !== "live") return;
+    send({ action: "room.react", room: live.id, emoji });
+  }
+
+  async function toggleFelt() {
+    const on = !felt.liked;
+    setFelt(optimistic(felt, on));
+    try {
+      const answer = await liveService.felt(live.id, on);
+      setFelt((current) => settle(current, answer));
+    } catch (error) {
+      setFelt(felt);
+      toast({ title: errorMessage(error), tone: "error" });
+    }
+  }
+
+  async function share() {
+    const url = `${window.location.origin}/live/${live.id}`;
+    const text = `${user?.name || user?.username || "Somebody"} is live: ${
+      live.title || "a live"
+    }\n${url}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: live.title || "Live", text, url });
+        return;
+      }
+      await navigator.clipboard.writeText(text);
+      toast({ title: "Link copied", tone: "success" });
+    } catch {
+      return;
+    }
+  }
+
   async function finish() {
     if (ending) return;
     setAskFinish(false);
@@ -106,7 +233,8 @@ export function ControlRoom({
   }
 
   const viewers = row.data?.viewers ?? 0;
-  const likes = row.data?.likes ?? 0;
+  const lines = talk.filter((line) => line.id !== pinned).slice(-3);
+  const pinnedLine = pinned ? talk.find((line) => line.id === pinned) : undefined;
 
   return (
     <div className="fixed inset-0 z-[70] overflow-hidden bg-solid text-on-accent">
@@ -133,54 +261,149 @@ export function ControlRoom({
           </Glass>
           <Glass>
             <Heart className="size-3.5" />
-            {count(likes)}
+            {count(felt.likes)}
           </Glass>
         </span>
+      </div>
+
+      <div className="absolute right-3 top-16 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => void toggleFelt()}
+          aria-pressed={felt.liked}
+          aria-label="Felt" title="Felt"
+          className={cn(
+            "flex size-10 items-center justify-center rounded-full backdrop-blur transition",
+            felt.liked
+              ? "bg-accent text-on-accent"
+              : "bg-[color-mix(in_srgb,var(--solid)_35%,transparent)] text-on-accent",
+          )}
+        >
+          <Heart className={cn("size-[18px]", felt.liked && "fill-on-accent")} />
+        </button>
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setReactOpen((open) => !open)}
+            aria-expanded={reactOpen}
+            aria-label="React" title="React"
+            className="flex size-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_35%,transparent)] text-on-accent backdrop-blur"
+          >
+            <Smile className="size-[18px]" />
+          </button>
+          {reactOpen ? (
+            <div className="absolute right-0 top-12 flex gap-1 rounded-full bg-[color-mix(in_srgb,var(--solid)_70%,transparent)] p-1.5 backdrop-blur">
+              {QUICK_EMOJI.map((emoji) => (
+                <button
+                  key={emoji}
+                  type="button"
+                  onClick={() => react(emoji)}
+                  className="flex size-9 items-center justify-center rounded-full text-[18px] transition hover:bg-[color-mix(in_srgb,var(--on-accent)_14%,transparent)]"
+                >
+                  {emoji}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="pointer-events-none absolute bottom-40 right-4 flex flex-col-reverse items-center gap-1">
+        {bubbles.map((one) => (
+          <span
+            key={one.id}
+            className="text-[26px] motion-safe:animate-live-rise"
+            aria-hidden
+          >
+            {one.emoji}
+          </span>
+        ))}
       </div>
 
       {state.phase === "failed" ? (
         <div className="absolute inset-x-0 top-16 flex justify-center px-4">
           <span className="rounded-full bg-[color-mix(in_srgb,var(--solid)_70%,transparent)] px-3 py-1.5 text-[11.5px] font-bold text-on-accent backdrop-blur">
-            {state.error ?? "The broadcast connection dropped."}
+            Reconnecting...
           </span>
         </div>
       ) : null}
 
-      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-4">
-        {live.title ? (
-          <span className="max-w-full truncate self-start rounded-full bg-[color-mix(in_srgb,var(--solid)_45%,transparent)] px-3 py-1.5 text-[14px] font-extrabold text-on-accent backdrop-blur">
-            {live.title}
-          </span>
-        ) : null}
-        <div className="flex items-center gap-2">
+      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-2 p-3">
+        <div className="flex max-w-[72%] flex-col items-start gap-1">
+          {pinnedLine ? (
+            <p className="rounded-[12px] bg-[color-mix(in_srgb,var(--solid)_55%,transparent)] px-2.5 py-1.5 text-[11.5px] leading-[1.4] text-on-accent backdrop-blur">
+              <span className="mr-1 rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-black text-on-accent">
+                Pinned
+              </span>
+              <span className="font-bold">{pinnedLine.name}</span>{" "}
+              {pinnedLine.text}
+            </p>
+          ) : null}
+          {lines.map((line) => (
+            <p
+              key={line.id}
+              className="rounded-[12px] bg-[color-mix(in_srgb,var(--solid)_45%,transparent)] px-2.5 py-1.5 text-[11.5px] leading-[1.4] text-on-accent backdrop-blur"
+            >
+              <span className="font-bold">{line.name}</span> {line.text}
+            </p>
+          ))}
+          {!pinnedLine && !lines.length ? (
+            <p className="text-[11.5px] text-on-accent/65">No responds yet.</p>
+          ) : null}
+        </div>
+
+        <div className="flex items-center justify-end gap-2.5">
+          <button
+            type="button"
+            onClick={() => void publisher.flip()}
+            aria-label="Flip camera" title="Flip camera"
+            className="flex size-11 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_45%,transparent)] text-on-accent backdrop-blur"
+          >
+            <SwitchCamera className="size-5" />
+          </button>
           <button
             type="button"
             onClick={() => publisher.setCamera(!state.camera)}
-            className="rounded-full bg-[color-mix(in_srgb,var(--solid)_35%,transparent)] px-4 py-2.5 text-[12.5px] font-bold text-on-accent backdrop-blur"
+            aria-label={state.camera ? "Turn camera off" : "Turn camera on"}
+            title={state.camera ? "Turn camera off" : "Turn camera on"}
+            className={cn(
+              "flex size-11 items-center justify-center rounded-full backdrop-blur",
+              state.camera
+                ? "bg-[color-mix(in_srgb,var(--solid)_45%,transparent)] text-on-accent"
+                : "bg-[color-mix(in_srgb,var(--solid)_25%,transparent)] text-on-accent/70",
+            )}
           >
-            {state.camera ? "Camera off" : "Camera on"}
+            {state.camera ? <Video className="size-5" /> : <VideoOff className="size-5" />}
           </button>
           <button
             type="button"
             onClick={() => publisher.setMic(!state.mic)}
-            className="rounded-full bg-[color-mix(in_srgb,var(--solid)_35%,transparent)] px-4 py-2.5 text-[12.5px] font-bold text-on-accent backdrop-blur"
+            aria-label={state.mic ? "Mute microphone" : "Unmute microphone"}
+            title={state.mic ? "Mute microphone" : "Unmute microphone"}
+            className={cn(
+              "flex size-11 items-center justify-center rounded-full backdrop-blur",
+              state.mic
+                ? "bg-[color-mix(in_srgb,var(--solid)_45%,transparent)] text-on-accent"
+                : "bg-[color-mix(in_srgb,var(--solid)_25%,transparent)] text-on-accent/70",
+            )}
           >
-            {state.mic ? "Mute" : "Unmute"}
+            {state.mic ? <Mic className="size-5" /> : <MicOff className="size-5" />}
           </button>
           <button
             type="button"
-            onClick={() => void publisher.flip()}
-            className="rounded-full bg-[color-mix(in_srgb,var(--solid)_35%,transparent)] px-4 py-2.5 text-[12.5px] font-bold text-on-accent backdrop-blur"
+            onClick={() => void share()}
+            aria-label="Share" title="Share"
+            className="flex size-11 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_45%,transparent)] text-on-accent backdrop-blur"
           >
-            Flip
+            <Share2 className="size-5" />
           </button>
           <button
             type="button"
             onClick={() => setAskFinish(true)}
             disabled={ending}
-            className="ml-auto rounded-full bg-bad px-6 py-2.5 text-[13px] font-black tracking-[0.4px] text-on-accent transition active:scale-[0.98] disabled:opacity-60"
+            className="ml-1 inline-flex h-11 items-center rounded-full bg-[var(--bad)] px-4 text-[12px] font-black tracking-[0.06em] text-on-accent transition active:scale-[0.98] disabled:opacity-60"
           >
-            FINISH
+            End
           </button>
         </div>
       </div>
@@ -189,10 +412,10 @@ export function ControlRoom({
         open={askFinish}
         onClose={() => setAskFinish(false)}
         onConfirm={() => void finish()}
-        title="End the broadcast?"
+        title="End the live?"
         body="The broadcast stops right away and the picture comes down for everybody watching."
         note="A live is not recorded, so it cannot be brought back."
-        confirmLabel="End it"
+        confirmLabel="End live"
         cancelLabel="Keep going"
         destructive
         loading={ending}

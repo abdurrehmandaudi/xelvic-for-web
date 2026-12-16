@@ -129,7 +129,7 @@ export function LockChatView({ onDone }: { onDone: () => void }) {
               autoFocus
               autoComplete="current-password"
               placeholder={t("Account password")}
-              aria-label={t("Account password")}
+              aria-label={t("Account password")} title={t("Account password")}
               value={password}
               disabled={busy}
               onChange={(event) => setPassword(event.target.value)}
