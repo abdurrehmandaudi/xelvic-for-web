@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { loadDraft, packDraft, saveDraft, unpackDraft } from "./drafts";
+import { inspectPackedDraftAssets, loadDraft, loadDraftWithRelink, packDraft, relinkPackedDraft, saveDraft, unpackDraft } from "./drafts";
 import type { Piece, Recipe } from "./doc";
 
 const summary = { id: "draft-1", name: "My project", createdAt: 10, updatedAt: 20 };
@@ -44,10 +44,37 @@ describe("editor draft serialization", () => {
     expect(revoke).toHaveBeenCalledWith("blob:new");
   });
 
+  it("repairs a packed missing asset without changing edit metadata", async () => {
+    const row = packDraft("account-1", summary, recipe(), null);
+    const repaired = relinkPackedDraft(row, [{ asset: 0, file: new File(["replacement"], "replacement.mp4", { type: "video/mp4" }) }]);
+    const restored = unpackDraft(repaired);
+    expect(restored.recipe.pieces.map(piece => piece.file.name)).toEqual(["replacement.mp4", "replacement.mp4"]);
+    expect(restored.recipe.pieces.map(piece => piece.start)).toEqual([0, 5]);
+    restored.release();
+    expect(await repaired.assets[0].blob.text()).toBe("replacement");
+  });
+
+  it("rejects a packed relink with the wrong media kind", () => {
+    const row = packDraft("account-1", summary, recipe(), null);
+    expect(() => relinkPackedDraft(row, [{ asset: 0, file: new File(["audio"], "replacement.mp3", { type: "audio/mpeg" }) }])).toThrow("Incompatible replacement");
+  });
+
+  it("reports damaged packed drafts before inspecting replacement files", () => {
+    const row = packDraft("account-1", summary, recipe(), null);
+    expect(() => relinkPackedDraft({ ...row, pieces: undefined } as never, [])).toThrow("damaged");
+  });
+
+  it("lists packed asset availability without creating object URLs", () => {
+    const row = packDraft("account-1", summary, recipe(), null);
+    row.assets[0].blob = new Blob();
+    expect(inspectPackedDraftAssets(row)).toEqual([{ asset: 0, name: "clip.mp4", type: "video/mp4", available: false }]);
+  });
+
   it("requires an account and reports unavailable storage", async () => {
     expect(() => packDraft("", summary, recipe(), null)).toThrow("account");
     await expect(saveDraft("account-1", summary, recipe(), null)).rejects.toThrow("not available");
     await expect(loadDraft("account-1", "draft-1")).rejects.toThrow("not available");
+    await expect(loadDraftWithRelink("account-1", "draft-1", [])).rejects.toThrow("not available");
   });
 
   it("uses an owner-scoped Web Lock when the browser provides one", async () => {
@@ -83,11 +110,11 @@ describe("editor draft serialization", () => {
   });
 
   it("persists normalized track layout without retaining mutable references", () => {
-    const layout = { trackFlags: { "audio-1": { muted: true, solo: false } }, trackOrder: ["audio-1", "text-overlay"], trackHeights: { "audio-1": 64 }, clipTrackOverrides: { music: "audio-1" }, clipGroups: { music: "group-1" }, trackNames: { "audio-1": "Dialogue" }, trackCollapsed: { "audio-1": true }, extraTracks: [{ id: "custom-track-1", name: "FX", kind: "audio" as const, order: 2, hidden: false, muted: false, solo: false, locked: false }], transitions: [{ id: "transition-1", outgoingId: "one", incomingId: "two", start: 1, duration: 0.5, kind: "dissolve" as const }], exportFps: 24, exportFormat: "webm" as const, exportWidth: 1440, exportVideoBitrate: 8_000_000, exportAudioBitrate: 192_000, masterGain: 0.8, canvasRatio: 0.5625 };
+    const layout = { trackFlags: { "audio-1": { muted: true, solo: false } }, trackOrder: ["audio-1", "text-overlay"], trackHeights: { "audio-1": 64 }, clipTrackOverrides: { music: "audio-1" }, clipGroups: { music: "group-1" }, trackNames: { "audio-1": "Dialogue" }, trackCollapsed: { "audio-1": true }, extraTracks: [{ id: "custom-track-1", name: "FX", kind: "audio" as const, order: 2, hidden: false, muted: false, solo: false, locked: false }], transitions: [{ id: "transition-1", outgoingId: "one", incomingId: "two", start: 1, duration: 0.5, kind: "dissolve" as const }], exportFps: 24, exportFormat: "webm" as const, exportWidth: 1440, exportVideoBitrate: 8_000_000, exportAudioBitrate: 192_000, masterGain: 0.8, snapping: false, canvasRatio: 0.5625 };
     const row = packDraft("account-1", summary, recipe(), null, layout);
     layout.trackFlags["audio-1"].muted = false;
     layout.trackOrder.reverse();
-    expect(row.layout).toEqual({ trackFlags: { "audio-1": { muted: true, solo: false } }, trackOrder: ["audio-1", "text-overlay"], trackHeights: { "audio-1": 64 }, clipTrackOverrides: { music: "audio-1" }, clipGroups: { music: "group-1" }, trackNames: { "audio-1": "Dialogue" }, trackCollapsed: { "audio-1": true }, extraTracks: [{ id: "custom-track-1", name: "FX", kind: "audio" as const, order: 2, hidden: false, muted: false, solo: false, locked: false }], transitions: [{ id: "transition-1", outgoingId: "one", incomingId: "two", start: 1, duration: 0.5, kind: "dissolve" }], exportFps: 24, exportFormat: "webm", exportWidth: 1440, exportVideoBitrate: 8_000_000, exportAudioBitrate: 192_000, masterGain: 0.8, canvasRatio: 0.5625 });
+    expect(row.layout).toEqual({ trackFlags: { "audio-1": { muted: true, solo: false } }, trackOrder: ["audio-1", "text-overlay"], trackHeights: { "audio-1": 64 }, clipTrackOverrides: { music: "audio-1" }, clipGroups: { music: "group-1" }, trackNames: { "audio-1": "Dialogue" }, trackCollapsed: { "audio-1": true }, extraTracks: [{ id: "custom-track-1", name: "FX", kind: "audio" as const, order: 2, hidden: false, muted: false, solo: false, locked: false }], transitions: [{ id: "transition-1", outgoingId: "one", incomingId: "two", start: 1, duration: 0.5, kind: "dissolve" }], exportFps: 24, exportFormat: "webm", exportWidth: 1440, exportVideoBitrate: 8_000_000, exportAudioBitrate: 192_000, masterGain: 0.8, snapping: false, canvasRatio: 0.5625 });
     const restored = unpackDraft(row);
     expect(restored.layout).toEqual(row.layout);
     restored.release();
@@ -96,10 +123,23 @@ describe("editor draft serialization", () => {
     const current = recipe();
     current.pieces[0].transform = { x: 0.1, y: -0.05, scale: 1.3, rotation: 14, flipY: true };
     current.pieces[0].crop = { x: 0.1, y: 0.2, width: 0.7, height: 0.6 };
+    current.pieces[0].adjustmentKeyframes = { brightness: [{ time: 0, value: 0, interpolation: "linear" }, { time: 2, value: .4, interpolation: "linear" }] };
     const row = packDraft("account-1", summary, current, null);
     const restored = unpackDraft(row);
     expect(restored.recipe.pieces[0].transform).toEqual(current.pieces[0].transform);
     expect(restored.recipe.pieces[0].crop).toEqual(current.pieces[0].crop);
+    expect(restored.recipe.pieces[0].adjustmentKeyframes).toEqual(current.pieces[0].adjustmentKeyframes);
+    restored.release();
+  });
+  it("round-trips original clip audio controls", () => {
+    const current = recipe();
+    current.pieces[0].gain = 0.35;
+    current.pieces[0].pan = -0.4;
+    current.pieces[0].fadeIn = 0.8;
+    current.pieces[0].fadeOut = 1.1;
+    const row = packDraft("account-1", summary, current, null);
+    const restored = unpackDraft(row);
+    expect(restored.recipe.pieces[0]).toMatchObject({ gain: 0.35, pan: -0.4, fadeIn: 0.8, fadeOut: 1.1 });
     restored.release();
   });
 });

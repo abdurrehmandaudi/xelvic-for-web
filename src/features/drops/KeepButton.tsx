@@ -162,7 +162,7 @@ export function KeepButton({
         className,
       )}
     >
-      <span className="relative -top-[1px]">
+      <span className="relative">
         {busy ? "..." : requested ? "Requested" : followed ? "Keeping" : "Keep"}
       </span>
     </button>

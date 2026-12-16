@@ -49,3 +49,45 @@ export function applyExportTrackPolicy(recipe: Recipe, composition: CompositionP
     voice: recipe.voice && audioEnabled(recipe.voice.id) ? recipe.voice : null,
   };
 }
+
+/**
+ * Project-time edits made in the normalized timeline must reach the legacy
+ * encoder contract as well.  Visual overlays, captions, and added audio are
+ * independently timed layers, so their normalized start/duration/source
+ * window is losslessly projected back into the recipe snapshot used by both
+ * preview fallback and the deterministic exporter.
+ */
+export function applyExportTimelinePolicy(recipe: Recipe, composition: CompositionProject): Recipe {
+  const clips = new Map(composition.clips.map(clip => [clip.id, clip]));
+  const overlayTiming = (overlay: VisualOverlay): VisualOverlay => {
+    const clip = clips.get(overlay.id);
+    if (!clip) return overlay;
+    return {
+      ...overlay,
+      start: Math.max(0, clip.start),
+      end: Math.max(clip.start + 0.001, clip.start + clip.duration),
+      sourceStart: Math.max(0, clip.sourceStart),
+    };
+  };
+  const layerTiming = (layer: Recipe["music"][number]): Recipe["music"][number] => {
+    const clip = clips.get(layer.id);
+    if (!clip) return layer;
+    return {
+      ...layer,
+      at: Math.max(0, clip.start),
+      seconds: Math.max(0.001, clip.duration),
+      sourceStart: Math.max(0, clip.sourceStart),
+    };
+  };
+  const words = recipe.words.map(word => {
+    const clip = clips.get(word.id);
+    return clip ? { ...word, start: Math.max(0, clip.start), end: Math.max(clip.start + 0.001, clip.start + clip.duration) } : word;
+  });
+  return {
+    ...recipe,
+    overlays: (recipe.overlays ?? []).map(overlayTiming),
+    words,
+    music: recipe.music.map(layerTiming),
+    voice: recipe.voice ? layerTiming(recipe.voice) : null,
+  };
+}

@@ -49,6 +49,12 @@ describe("legacy Recipe migration", () => {
     expect(project.composition.clips.find(c => c.id === "pan")?.pan?.value).toBeCloseTo(-.75);
     expect(project.composition.clips.find(c => c.id === "pan")?.pan?.keyframes?.[0].interpolation).toBe("ease-in");
   });
+  it("carries audio fade envelopes into the normalized composition contract", () => {
+    const source = recipe();
+    source.music = [{ id: "fade", file: new File(["audio"], "fade.wav", { type: "audio/wav" }), url: "blob:fade", gain: 1, at: 0, seconds: 3, fadeIn: .4, fadeOut: .6 }];
+    const project = recipeToStudioProject(source, { id: "p1", name: "Draft", width: 640, height: 360 });
+    expect(project.composition.clips.find(c => c.id === "fade")).toMatchObject({ fadeIn: .4, fadeOut: .6 });
+  });
   it("carries primary canvas transforms into the normalized clip", () => {
     const source = recipe();
     source.pieces[0].transform = { x: .1, y: -.05, scale: 1.4, rotation: 12, flipX: true };
@@ -86,9 +92,13 @@ describe("legacy Recipe migration", () => {
     const source = recipe();
     source.pieces[0].adjustments = { exposure: .4, temperature: -.2, hue: 12 };
     source.overlays![0].adjustments = { highlights: .25, shadows: -.35, grain: .1 };
+    source.pieces[0].adjustmentKeyframes = { exposure: [{ time: 0, value: 0, interpolation: "linear" }, { time: 2, value: .8, interpolation: "linear" }] };
+    source.overlays![0].adjustmentKeyframes = { highlights: [{ time: 1, value: 0, interpolation: "linear" }, { time: 3, value: .5, interpolation: "linear" }] };
     const project = recipeToStudioProject(source, { id: "p1", name: "Draft", width: 640, height: 360 });
     expect(project.composition.clips.find(c => c.id === "main")?.adjustments).toEqual({ exposure: .4, temperature: -.2, hue: 12 });
     expect(project.composition.clips.find(c => c.id === "ov")?.adjustments).toEqual({ highlights: .25, shadows: -.35, grain: .1 });
+    expect(project.composition.clips.find(c => c.id === "main")?.adjustmentKeyframes?.exposure).toHaveLength(2);
+    expect(project.composition.clips.find(c => c.id === "ov")?.adjustmentKeyframes?.highlights).toHaveLength(2);
   });
   it("carries rich text styling into normalized text clips", () => {
     const source = recipe();

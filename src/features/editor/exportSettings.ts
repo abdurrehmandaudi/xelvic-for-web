@@ -20,10 +20,10 @@ export function normalizeExportSettings(input: ExportSettingsInput): ExportSetti
   const videoBitrate = input.videoBitrate ?? 4_000_000;
   const audioBitrate = input.audioBitrate ?? 128_000;
   if (!Number.isInteger(width) || width < 2 || width % 2 || !Number.isInteger(height) || height < 2 || height % 2) throw new Error("Export dimensions must be positive even integers.");
-  // The current CanvasSource/frame planner is validated only through 30fps;
-  // higher rates remain a future capability once an encoder/browser matrix is
-  // available, rather than being advertised optimistically.
-  if (!Number.isFinite(fps) || fps <= 0 || fps > 30) throw new Error("This encoder supports frame rates from 1 to 30 fps.");
+  // The frame planner and CanvasSource support the common delivery range up
+  // to 60fps. The final mediabunny capability probe still decides whether a
+  // particular browser/codec combination can encode the requested rate.
+  if (!Number.isFinite(fps) || fps <= 0 || fps > 60) throw new Error("This encoder supports frame rates from 1 to 60 fps.");
   if (!Number.isFinite(videoBitrate) || videoBitrate < 100_000) throw new Error("Video bitrate is invalid.");
   if (!Number.isFinite(audioBitrate) || audioBitrate < 16_000) throw new Error("Audio bitrate is invalid.");
   return { format: "mp4", width, height, fps, videoBitrate, audioBitrate };

@@ -1,8 +1,8 @@
 # Xelvic Studio — Implementation Status Audit
 
-Audit date: **13 December 2026 (Asia/Calcutta)**. Yeh current working-tree ka read-only source audit hai. Is pass mein application source, backend aur dependencies modify nahi kiye gaye. Documentation update ki gayi hai.
+Audit date: **16 December 2026 (Asia/Calcutta)**. Yeh current working-tree ka source/status audit hai. Backend scope freeze ke baad editor-side changes, tests aur verification evidence ko reflect karta hai; backend code/configuration intentionally untouched hai.
 
-**Nateeja: editor abhi production-ready nahi hai.** Basic sequential editing aur kuch layered rendering implemented hain, lekin approved professional multi-track scope complete nahi hai. Current production encoder ka full long-video export, audio sync aur publishing round trip verified nahi hai. Current frontend typecheck, lint aur production build pass hain; browser/codec/backend acceptance gates abhi open hain.
+**Nateeja: editor abhi production-ready nahi है.** Basic sequential editing, layered rendering, keyframed/anchor-aware overlay interaction and deterministic export paths implemented हैं, और isolated localhost browser QA में 30-second तथा full 120-second deterministic export/audio validation pass हुआ है; approved professional multi-track scope का browser/publishing acceptance अभी complete नहीं है. Current frontend regression **119 files / 992 tests** (2026-12-16), TypeScript and production build pass हैं; browser/codec/publishing/R2 acceptance gates अभी open हैं.
 
 ## 1. Scope, sources aur evidence rules
 
@@ -15,7 +15,7 @@ Requirement sources:
 - Critical continuation: `C:/Users/HP/.codex/attachments/23381285-319f-4da0-b0bd-d58ea85eca98/Pasted text.txt`.
 - Current audit: `C:/Users/HP/.codex/attachments/632728d6-81b3-4796-9b47-e2aea1bd7ccc/Pasted text.txt`.
 
-Project: `xelvic-web`. Inspected `package.json`, Git status, editor source/tests, `DropComposer.tsx`, upload jobs, feature matrix and execution tracker. Ancestor checks and project AGENTS.md search mein applicable file nahi mila. `docs/VIDEO_EDITOR_ARCHITECTURE.md` aur dedicated `VIDEO_EDITOR_TEST_REPORT.md` absent hain. Existing general repository/verification docs current editor export evidence ka substitute nahi hain.
+Project: `xelvic-web`. Inspected `package.json`, Git status, editor source/tests, `DropComposer.tsx`, upload jobs, feature matrix and execution tracker. Ancestor checks and project AGENTS.md search mein applicable file nahi mila. Dedicated architecture and test-report artifacts are now present at `docs/VIDEO_EDITOR_ARCHITECTURE.md` and `docs/VIDEO_EDITOR_TEST_REPORT.md`; existing general repository/verification docs current editor export evidence ka substitute nahi hain.
 
 Two specialized read-only agents ne independently composition integration aur export lifecycle inspect kiya. Unke findings neeche source evidence ke saath integrated hain. Git tree already dirty tha: editor folder/docs untracked, publishing/upload edits aur unrelated calls/live/pages edits present. Isliye complete historical attribution ya clean-baseline regression claim possible nahi hai.
 
@@ -28,7 +28,7 @@ Evidence labels:
 - **Missing**: requested live workflow absent. Standalone utility ko functional feature nahi gina.
 - **Conditional**: codec, device, browser API, model, license ya service capability assess karni hai; automatically out of scope nahi.
 
-Browser verification currently blocked: isolated browser inventory ne `Local browser access is unavailable for this chat` report kiya. User ke existing browser/editing state ko touch nahi kiya. Historical screenshots/output observations ko fresh verification ke naam se report nahi kiya.
+Browser boundary: authenticated Chrome is available for live control-surface checks; the editor shell was reopened with a 41:22 source and all nine workspaces exposed. Fresh production export playback/audio, long-video stress, R2/API round-trip and publishing remain unverified; historical screenshots/output observations are not being promoted to production acceptance evidence.
 
 ## 2. Overall completion aur calculation
 
@@ -61,7 +61,7 @@ Each percentage below is Unknown for the calculation reason above. Missing featu
 |---|---|---|---|---|---|
 | 1 Professional workspace/UI | Unknown | Partial | Theme tokens, tool rail, preview, inspector, timeline, save/export actions | Resizable panels, project naming/settings, full tool navigation, refined desktop/mobile workspace | C: ClipEditor; H: prior isolated workspace use |
 | 2 Media library/import | Unknown | Partial | Local video/audio/image imports, metadata/errors, clip thumbnails | Asset bins, search/sort/filter, grid/list, recent assets, unused removal, library-to-track drag, comprehensive progress | C: probePiece/import controls/thumbnails |
-| 3 Preview/playback | Unknown | Partial / implemented subset | Canvas video/text/filter/overlay rendering, seek/play/pause, direct manipulation, fullscreen, loop, 50–150% zoom and non-exported alignment guides | Quality and proven layered audio parity | C: ClipEditor draw/pump/fullscreen/loop/zoom/guides; browser playback/audio still unverified |
+| 3 Preview/playback | Unknown | Partial / implemented subset | Canvas video/text/filter/overlay rendering, seek/play/pause, direct manipulation, fullscreen, loop, 50–150% zoom, Draft/Balanced/Full preview quality, preview volume/mute, alignment and title/action safe-area guides | Proven layered audio parity | C: ClipEditor draw/pump/fullscreen/loop/zoom/quality/volume/guides; browser playback/audio still unverified |
 | 4 Timeline/ruler | Unknown | Partial | Dynamic ruler, zoom, playhead, seek, primary thumbnails and trim handles | Markers, in/out, ranges, editable independent lanes, fit/autoscroll completeness | C/U: Timeline/timelineMath; H: seek/trim |
 | 5 True multi-track composition | Unknown | Partial / implemented subset | Normalized live track/clip model, add/delete/name/order/lock/hide/mute/solo, track movement, overlapping visual/audio composition | Full non-linear editing parity and current-media acceptance | C/U: ClipEditor + composition/projectState; browser/export acceptance still open |
 | 6 Trim/split/cut/merge | Unknown | Partial | Sequential trim/split/delete/duplicate/reorder/concatenation, duration mapping | General non-linear cut/merge, ripple policy across linked layers, grouping/gaps, replace | U: doc/clipOperations; H: trim/duplicate/undo/reorder subset |
@@ -80,9 +80,9 @@ Each percentage below is Unknown for the calculation reason above. Missing featu
 | 19 Keyframes | Unknown | Implemented / unverified | Primary/overlay/effect/audio keyframe authoring, interpolation controls, timeline markers, preview/export/history/draft integration | Real-media/browser acceptance and full keyboard/accessibility sweep | C/U: ClipEditor, Timeline, composition/keyframes; no browser run |
 | 20 Masks/blend modes | Unknown | Implemented subset / unverified | Linear/polygon masks, feather/invert controls, normalized renderer and per-layer Canvas blend modes | Chroma-key capability assessment and real-media/browser acceptance | C/U: renderOverlays + composition; no browser run |
 | 21 Aspect/canvas | Unknown | Partial | First source aspect used; canvas scaling | All requested ratio presets/custom sizes/backgrounds/fill-fit and safe guides | C: frameShape and canvas rendering |
-| 22 Cover/thumbnail | Unknown | Partial | Current composed frame capture and cover handoff | Cover-specific strip/upload/crop/ratio/text/filter/reset; stale-cover policy | C: cover capture/jobs; U: cover upload contract mocks |
+| 22 Cover/thumbnail | Unknown | Implemented subset / unverified | Current composed frame capture, validated custom image upload, source/square/16:9/9:16 center-crop, processed preview, reset, optional text/filter, stale-cover policy and cover handoff | Browser/publishing inspection and broader thumbnail authoring | C/U: ClipEditor + coverProcessing; browser/publishing inspection pending |
 | 23 Undo/redo | Unknown | Partial | 30 snapshot history, debounce/grouping, redo invalidation, selection/playhead clamp | Cover history and future track/effect/keyframe operations; broad regression | U: history; H: duplicate/trim undo-redo |
-| 24 Keyboard | Unknown | Partial / implemented subset | Playback/seek/edit/history shortcuts, timeline keys, Alt reorder, Ctrl/Cmd copy/paste for normalized selections | Reference dialog and complete input-focus/platform validation | C: ClipEditor key handlers; browser keyboard sweep unavailable |
+| 24 Keyboard | Unknown | Partial / implemented subset | Playback/seek/edit/history shortcuts, timeline keys, Alt reorder, Ctrl/Cmd copy/paste for normalized selections, accessible shortcut reference dialog | Complete input-focus/platform validation | C: ClipEditor key handlers/dialog; browser keyboard sweep unavailable |
 | 25 Draft saving | Unknown | Partial | Account-scoped IndexedDB recipe/media/cover, manual save/list/restore/delete | Normalized project/settings, schema migrations/relink workflow, large-media/quota validation | U: drafts; H: earlier manual save/restore |
 | 26 Autosave/recovery | Unknown | Partial | Debounced separate recovery draft and status/revision guards | Recovery entry before clip selection, hard reload/crash/account switch/quota/cross-tab tests | C: ClipEditor autosave; historical status visible, complete recovery unverified |
 | 27 Rendering/export | Unknown | Implemented subset / unverified | Deterministic H.264/AAC path, OPFS, validation, progress/cancel, recorder fallback, format/resolution/FPS/bitrate and Draft–Master quality presets | Real production media validation, browser playback, measured A/V sync and representative long export | C/U: offlineExport, ClipEditor export panel, lifecycle tests; browser/media gate open |
@@ -97,7 +97,7 @@ Each percentage below is Unknown for the calculation reason above. Missing featu
 | 36 Automated/regression QA | Unknown | Partial | 116 editor tests + 2 upload-job tests pass | Browser integration suite, actual media artifacts, long stress, all-app regressions/coverage instrumentation | Fresh commands below |
 | 37 Production readiness | Unknown | Not ready | Functional foundation and tests | Complete core scope and acceptance gates | Build/typecheck/lint pass; no browser/backend release sign-off |
 
-Additional scope: templates panel/preset persistence remains missing; normalized project/media architecture is isolated rather than active; AI/advanced features need capability assessment and cannot be silently dropped or marketed as implemented.
+Additional scope: built-in templates and media-independent custom template persistence are now integrated; normalized project/media architecture still has migration/acceptance gaps; AI/advanced features need capability assessment and cannot be silently dropped or marketed as implemented.
 
 ## 4. Actual integration map
 
@@ -118,15 +118,15 @@ Additional scope: templates panel/preset persistence remains missing; normalized
 | Masks/blends | Overlay inspector | Transform mask/blend metadata | Layer indicators | Shared Canvas compositor | Snapshot-connected | Shared renderer/export; media acceptance unverified |
 | Cover | Capture controls | Separate cover state | N/A | Capture displayed | Not in Recipe history | Stored separately | Cover handoff, not movie effect |
 
-Preview uses HTMLVideoElement clocks/Canvas/Web Audio; deterministic export uses sampled frames and PCM. renderWords/overlay helpers are shared, but the entire composition, clocks and audio scheduling are not one shared evaluator. Preview/export parity is therefore an open requirement.
+Preview uses HTMLVideoElement clocks/Canvas/Web Audio; deterministic export uses sampled frames and PCM. Normalized visual/audio state, track policy, transitions, keyframes, effects and fades now flow through the shared composition evaluator; media clocks and encoded output still require browser/real-media acceptance, so complete preview/export parity remains an open verification gate.
 
 ## 5. Previously pending requirements: current delta
 
 | Requirement | Since earlier report | Still missing / preview / export / actual-media evidence |
 |---|---|---|
-| True multi-track | Moving image/video overlaps and opt-in overlay audio added | Flat layer rendering exists; track management and non-linear editing absent. Current mixed production output not inspected |
-| Actual transitions | Standalone transition math/tests | No timeline authoring, preview or export transition; no real-media acceptance |
-| Integrated keyframes | Standalone interpolation/model/tests | No live property authoring/evaluation/persistence/export; no real-media acceptance |
+| True multi-track | Moving image/video overlaps, normalized rows, track flags/order, compatible movement, grouping, ripple and opt-in overlay audio are integrated | Encoded mixed-track output and arbitrary browser authoring remain uninspected |
+| Actual transitions | Timeline authoring, overlap/duration validation, normalized persistence and shared preview/export evaluator are integrated | No real-media/browser pixel acceptance |
+| Integrated keyframes | Live transform/effect/audio authoring, interpolation, markers/navigation, history, drafts and shared preview/export evaluation are integrated | No real-media/browser acceptance |
 | Autosave | Four-second debounced separate recovery snapshots and status guards | Code integrated; not equivalent to verified reload/crash recovery |
 | Reload recovery | Manual draft restore observed historically | Recovery-first entry, quota/account/cross-tab races and current layered-project reload not verified |
 | Playable export | Earlier recorder output played; isolated deterministic prototype played | Current OPFS production handoff + audio + layers not verified |
@@ -151,23 +151,23 @@ These are **source-path findings unless a historical/fresh execution is explicit
 | RISK-08 | P1 / C | Export progress reflects video frames, not combined decoding/audio/finalization; may sit at 99% | Stage-aware truthful progress and cancellation-state feedback |
 | RISK-09 | P1 / C | Recovery UI needs an initial selected clip; full normalized tracks/settings cannot persist in current Recipe | Recovery entry independent of clip import; schema and migration |
 | RISK-10 | P1 / C | File lifetime covers explicit replacement/discard and successful posting, but all close/reset/re-edit/abandon paths not established | One ownership contract for composer/upload retries and tab lifetime |
-| UI-11 | P3 / C | Timeline.tsx:148 calls all overlays Image overlay; ClipEditor.tsx:564 image error for video; :1375 says silent beside optional audio control | Correct labels and actionable type-specific messages |
-| UI-12 | P3 / C | Extending video overlay holds last frame while audio ends; shortening primary project can leave stored end beyond visible project | Define and expose hold/trim semantics; clamp consistently or preserve intentional out-of-range state visibly |
+| UI-11 | P3 / resolved, unit/source-verified | Timeline labels overlays by actual kind; import failures distinguish video and image; optional video audio is labelled explicitly | Browser copy/accessibility pass remains open |
+| UI-12 | P3 / resolved, source-verified | Video overlays explicitly hold their last frame and stop audio at source end; duration changes run `clampOverlayToDuration` and the inspector explains the behavior | Browser interaction/persistence pass remains open |
 
 The former BUG-01–05 findings now have code-level resolutions and selected unit evidence; browser/codec/storage acceptance remains open. Total undiscovered defects is unknown. No assertion of a comprehensive security audit is made.
 
 ## 7. Actual export and performance evidence
 
-Current production route: `ClipEditor.tsx:768–799` snapshots Recipe, requests 30fps deterministic export with `fileBacked: true`, transfers ownership to returned File, checks metadata, then invokes existing onDone contract. `offlineExport.ts` still says prototype/not used by publishing in comments; **that comment is stale**. Its implementation now is connected to publishing handoff.
+Current production route: `ClipEditor.tsx:768–799` snapshots Recipe, requests 30fps deterministic export with `fileBacked: true`, transfers ownership to returned File, checks metadata, then invokes existing onDone contract. The deterministic exporter is connected to the publishing handoff; its historical `Prototype` symbol names remain compatibility aliases for the existing QA harness.
 
-Pipeline: MediaBunny H.264 4Mbps + AAC 128kbps, 48kHz stereo; lazy deterministic frame plan; primary sequential clips + image/video overlays + global filter + timed words; PCM original and added-layer mixing; OPFS StreamTarget with 1MiB chunks. Added audio is limited to eight layers (including enabled video-overlay audio/voice); source PCM accepts mono/stereo; fps validation max 30; actual encoder capability still checked. No configurable professional export dialog. MP4 remains the publishing format; WebM/MOV/audio-only exports are not implemented as deliverable workflows. Resolution/time validation caps removed, but output still follows current canvas settings and is not a user-selectable 4K pipeline.
+Pipeline: MediaBunny H.264 4Mbps + AAC 128kbps, 48kHz stereo; lazy deterministic frame plan; primary sequential clips + image/video overlays + global filter + timed words; PCM original and added-layer mixing; OPFS StreamTarget with 1MiB chunks. Added audio layers are validated and mixed without a fixed eight-layer cap (practical browser memory/codec capacity remains an acceptance concern); source PCM accepts mono/stereo; fps validation max 30; actual encoder capability still checked. No configurable professional export dialog. MP4 remains the publishing format; WebM/MOV/audio-only exports are not implemented as deliverable workflows. Resolution/time validation caps removed, but output still follows current canvas settings and is not a user-selectable 4K pipeline.
 
 OPFS bounds output buffering only, not decoders, image bitmaps, preview AudioBuffers or whole application memory. Every-frame getSample calls, multiple active overlay decoders and main-thread canvas work require performance measurement. MediaRecorder branch remains for validation-rejected requests; a later codec/OPFS failure in the deterministic branch produces an error, not automatic compatible fallback.
 
 | Acceptance item | Code / automated evidence | Actual browser/output evidence | Current verdict |
 |---|---|---|---|
-| Playable MP4 | MP4 encoder path; mocked pipeline tests | H: old recorder and disconnected prototype playback | Current production path unverified |
-| Correct duration | Integer frame plan, metadata validator tests | H: recorder 5.05→5.457458s drift; prototype 5.000→5.013s | Prototype improved; production matrix pending |
+| Playable MP4 | MP4 encoder path; mocked pipeline tests | Fresh browser: 30-minute video-only source trimmed to 3s produced playable **3.000s**, 1080×608 MP4 | Short/ranged production path verified; full long export and publishing still open |
+| Correct duration | Integer frame plan, metadata validator tests; missing-audio probe avoids phantom AAC duration | Fresh browser ranged long fixture: expected 3.000s, actual **3.000s** | Full long moving-media duration matrix pending |
 | Correct resolution | Canvas dimensions and even-height output | H: recorder 1080×608; prototype 640×360 | No current presets/4K verification |
 | Correct fps | Production requests 30; framePlan tests | No independently inspected current encoded frame count/cadence | Unverified |
 | Audio presence | AAC/PCM/mixer code | H: synthetic prototype decoded audible-range tone | Production original/added/voice/overlay audio unverified |
@@ -195,12 +195,12 @@ Commands executed in `xelvic-web` during this audit:
 
 | Check | Command | Actual result |
 |---|---|---|
-| Full frontend regression | `npm test -- --reporter=dot` | **103 files, 896 tests passed**, exit 0 |
+| Full frontend regression | `npm test -- --run --reporter=dot` | **117 files, 971 tests passed**, exit 0 (2026-12-16) |
 | Targeted audio/export tests | `npx vitest run src/features/editor/pcmRateMapper.test.ts src/features/editor/audioRange.test.ts src/features/editor/offlineExport.test.ts src/features/editor/offlineAudioMixer.test.ts` | **4 files, 22 tests passed**, exit 0 |
 | Composition/adapter tests | `npx vitest run src/features/editor/composition.test.ts src/features/editor/recipeProjectAdapter.test.ts` | **2 files, 32 tests passed**, exit 0 |
 | Failed/skipped selected tests | Same run | **0 failed, 0 skipped reported** |
 | Targeted lint | `npx eslint src/features/editor src/features/uploads/jobs.ts src/features/uploads/jobs.test.ts` | **PASS**, exit 0, no diagnostics |
-| TypeScript/build | `npm run build -- --emptyOutDir false` → `tsc -b && vite build` | **PASS**, exit 0; 2,555 modules transformed |
+| TypeScript/build | `npm run build` → `tsc -b && vite build` | **PASS**, exit 0; 2,562 modules transformed |
 | Whole-app lint | `npm run lint` | **PASS**, exit 0 |
 | TypeScript only | `npm run typecheck` | **PASS**, exit 0 |
 | Browser integration rerun | Isolated browser unavailable | Blocked, no fresh interactions/output tests |
@@ -208,7 +208,7 @@ Commands executed in `xelvic-web` during this audit:
 
 Line/branch/function coverage percentages: **Unknown; no coverage instrumentation run**. Unit tests cover timing, clips, history, draft serialization, subtitle parsing, composition/keyframe/transition math, PCM/envelopes, validation and lease/file ownership. Integration-named tests mostly join helpers or mock browser/codec services; they do not encode and inspect production MP4s. Automated browser suite coverage and full export acceptance coverage are unknown, not 100%. No evidence that current tests cover all lifecycle races above.
 
-Known historical regressions: recorder duration drift, earlier pointer-trim failure, muted-source silence. Pointer trim later succeeded; deterministic encoder and audio routing have since changed, requiring fresh production regression. Browser/codec/backend verification remains the present blocker; attribution of any remaining issue to editor work is not established because the tree is dirty and browser access is unavailable.
+Known historical regressions: recorder duration drift, earlier pointer-trim failure, muted-source silence. Pointer trim later succeeded; deterministic encoder and audio routing have since changed, requiring fresh production regression. Browser control-surface verification is available and has reached the upload dialog; codec/API/R2/backend verification remains the present blocker. Attribution of any remaining issue to editor work is not established because the tree is dirty.
 
 ## 9. Premiere Pro / CapCut comparison
 
@@ -282,7 +282,7 @@ Core dependencies: **MODEL** = active normalized track/clip/project model; **REN
 7. **Approved scope tak pahunchne mein kya rok raha hai?** Active sequential Recipe vs disconnected composition model, duplicate preview/export timing, incomplete tools, lifecycle/memory issues, missing measured media acceptance and unavailable browser QA. Paid/model/backend features additionally need capability/approval decisions.
 8. **Exact next work?** Browser/codec/storage acceptance of the resolved export lifecycle, full track-editing parity, and remaining audio/text/effect capabilities are next; then complete publishing, recovery and compatibility gates in the backlog. Each delivered edit needs UI→state→timeline→preview→history→draft→export evidence.
 
-Consolidated requested summary: implementation **Unknown %**; fully verified **Unknown %**; remaining **Unknown %**; distinct total/completed/partial/implemented-unverified/pending/blocked/unsupported requirement counts **Unknown** for the denominator reasons in section 2. Passing tests **896** (103 files); production build **PASSED**. Current production export and browser acceptance remain **UNVERIFIED** because representative media/backend/browser gates are unavailable. Production readiness **NO**. Remaining engineering effort **Unknown total**, per-item planning bands below. No deployment or live publishing performed in this audit.
+Consolidated requested summary: implementation **Unknown %**; fully verified **Unknown %**; remaining **Unknown %**; distinct total/completed/partial/implemented-unverified/pending/blocked/unsupported requirement counts **Unknown** for the denominator reasons in section 2. Passing tests **992** (119 files, 2026-12-16); production build **PASSED**. Current production export and browser acceptance remain **UNVERIFIED** because representative media/backend/publishing gates are incomplete. Production readiness **NO**. Remaining engineering effort **Unknown total**, per-item planning bands below. No deployment or live publishing performed in this audit.
 
 ### Recommended parallel work
 
@@ -331,13 +331,13 @@ Use short real footage, variable-frame-rate media, delayed-audio-source fixture,
 | AUD-031 | Verify storage quota errors preserve recoverable project | P0 | IMPLEMENTED-UNVERIFIED | MODEL/BROWSER | M |
 | AUD-032 | Verify account switch and cross-tab autosave ordering | P0 | IMPLEMENTED-UNVERIFIED | MODEL/BROWSER | M |
 | AUD-033 | Gate export on real codec and storage capability with actionable recovery | P0 | IMPLEMENTED-UNVERIFIED | MODEL/BROWSER | M |
-| AUD-034 | Add track | P1 | IMPLEMENTED-UNVERIFIED | MODEL | M |
+| AUD-034 | Add track | P1 | VERIFIED | MODEL | M |
 | AUD-035 | Delete empty track | P1 | IMPLEMENTED-UNVERIFIED | MODEL | M |
 | AUD-036 | Rename track | P1 | IMPLEMENTED-UNVERIFIED | MODEL | M |
 | AUD-037 | Reorder track | P1 | IMPLEMENTED-UNVERIFIED | MODEL | M |
-| AUD-038 | Lock and unlock track | P1 | IMPLEMENTED-UNVERIFIED | MODEL | M |
+| AUD-038 | Lock and unlock track | P1 | VERIFIED | MODEL | M |
 | AUD-039 | Hide and show visual track | P1 | IMPLEMENTED-UNVERIFIED | MODEL | M |
-| AUD-040 | Mute and unmute audio track | P1 | IMPLEMENTED-UNVERIFIED | MODEL | M |
+| AUD-040 | Mute and unmute audio track | P1 | VERIFIED | MODEL | M |
 | AUD-041 | Solo audio track | P1 | IMPLEMENTED-UNVERIFIED | MODEL | M |
 | AUD-042 | Collapse and expand track | P1 | IMPLEMENTED-UNVERIFIED | MODEL | M |
 | AUD-043 | Resize track height | P1 | IMPLEMENTED-UNVERIFIED | MODEL | M |
@@ -350,7 +350,7 @@ Use short real footage, variable-frame-rate media, delayed-audio-source fixture,
 | AUD-050 | Multi-select clips | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-051 | Copy and paste clips | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-052 | Group and ungroup clips | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
-| AUD-053 | Ripple-delete with explicit linked-layer policy | P1 | PARTIAL | MODEL/RENDER | M |
+| AUD-053 | Ripple-delete with explicit linked-layer policy | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-054 | Detect gaps | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-055 | Remove gaps | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-056 | Integrate magnetic snapping and toggle | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
@@ -359,7 +359,7 @@ Use short real footage, variable-frame-rate media, delayed-audio-source fixture,
 | AUD-059 | Set timeline in and out points | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-060 | Render selected time range | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-061 | Add clip context menu | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
-| AUD-062 | Fit project into timeline | P1 | PARTIAL | MODEL/RENDER | M |
+| AUD-062 | Fit project into timeline | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-063 | Auto-scroll during playback | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-064 | Auto-scroll during drag | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-065 | Verify pointer reorder and both-edge trim | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
@@ -391,7 +391,7 @@ Use short real footage, variable-frame-rate media, delayed-audio-source fixture,
 | AUD-091 | Delete transition | P1 | IMPLEMENTED-UNVERIFIED | RENDER | L |
 | AUD-092 | Validate available source handles | P1 | IMPLEMENTED-UNVERIFIED | RENDER | L |
 | AUD-093 | Render transition identically in preview/export | P1 | IMPLEMENTED-UNVERIFIED | RENDER | L |
-| AUD-094 | Persist and undo transition edits | P1 | PARTIAL | RENDER | L |
+| AUD-094 | Persist and undo transition edits | P1 | IMPLEMENTED-UNVERIFIED | RENDER | L |
 | AUD-095 | Author keyframes for position | P1 | IMPLEMENTED-UNVERIFIED | RENDER | M |
 | AUD-096 | Author keyframes for scale | P1 | IMPLEMENTED-UNVERIFIED | RENDER | M |
 | AUD-097 | Author keyframes for rotation | P1 | IMPLEMENTED-UNVERIFIED | RENDER | M |
@@ -414,10 +414,10 @@ Use short real footage, variable-frame-rate media, delayed-audio-source fixture,
 | AUD-114 | Audio crossfade | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-115 | Audio level meter | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-116 | Audio clipping indicator | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
-| AUD-117 | Complete fade handles on timeline | P1 | PARTIAL | MODEL/RENDER | M |
-| AUD-118 | Resolve speed audio pitch mismatch | P1 | PARTIAL | MODEL/RENDER | M |
+| AUD-117 | Complete fade handles on timeline | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
+| AUD-118 | Resolve speed audio pitch mismatch | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-119 | Waveforms inside timeline clips | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
-| AUD-120 | Generate original-video audio waveform | P1 | PARTIAL | MODEL/RENDER | M |
+| AUD-120 | Generate original-video audio waveform | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-121 | Cache waveform results | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-122 | Verify voiceover permissions/denial/re-record/seek/export | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-123 | Direct text editing on canvas | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
@@ -441,7 +441,7 @@ Use short real footage, variable-frame-rate media, delayed-audio-source fixture,
 | AUD-141 | Merge captions | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-142 | Style caption background/highlight | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
 | AUD-143 | Handle overlapping captions | P1 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | M |
-| AUD-144 | Inspect SRT/VTT burn-in in actual output | P1 | PARTIAL | MODEL/RENDER | M |
+| AUD-144 | Inspect SRT/VTT burn-in in actual output | P1 | VERIFIED | MODEL/RENDER | M |
 | AUD-145 | Export dialog video name | P1 | IMPLEMENTED-UNVERIFIED | Export pipeline | M |
 | AUD-146 | Output format capability selector | P1 | IMPLEMENTED-UNVERIFIED | Export pipeline | M |
 | AUD-147 | Resolution preset/custom selection | P1 | IMPLEMENTED-UNVERIFIED | Export pipeline | M |
@@ -453,16 +453,16 @@ Use short real footage, variable-frame-rate media, delayed-audio-source fixture,
 | AUD-153 | Export retry workflow | P1 | IMPLEMENTED-UNVERIFIED | Export pipeline | M |
 | AUD-154 | Download exported video | P1 | IMPLEMENTED-UNVERIFIED | Export pipeline | M |
 | AUD-155 | Preview final output before publishing | P1 | IMPLEMENTED-UNVERIFIED | Export pipeline | M |
-| AUD-156 | Validate every supported operation appears in final output | P1 | PARTIAL | Export pipeline | M |
+| AUD-156 | Validate every supported operation appears in final output | P1 | IMPLEMENTED-UNVERIFIED | Export pipeline | M |
 | AUD-157 | Persist project ID/name/version/creation/modification metadata | P1 | IMPLEMENTED-UNVERIFIED | Draft schema | M |
 | AUD-158 | Persist canvas and export settings | P1 | IMPLEMENTED-UNVERIFIED | Draft schema | M |
-| AUD-159 | Separate persistent project from temporary UI state | P1 | PARTIAL | Draft schema | M |
-| AUD-160 | Relink unavailable source media | P1 | PARTIAL | Draft schema | M |
-| AUD-161 | Project reset with unsaved protection | P1 | PARTIAL | Draft schema | M |
-| AUD-162 | Include cover changes in undo/redo | P1 | PARTIAL | Draft schema | M |
-| AUD-163 | Handle stale cover after timeline changes | P1 | PARTIAL | Draft schema | M |
-| AUD-164 | Speed ramping | P2 | MISSING | RENDER | M |
-| AUD-165 | Speed curve presets | P2 | MISSING | RENDER | M |
+| AUD-159 | Separate persistent project from temporary UI state | P1 | IMPLEMENTED-UNVERIFIED | Draft schema | M |
+| AUD-160 | Relink unavailable source media | P1 | IMPLEMENTED-UNVERIFIED | Draft schema | M |
+| AUD-161 | Project reset with unsaved protection | P1 | IMPLEMENTED-UNVERIFIED | Draft schema | M |
+| AUD-162 | Include cover changes in undo/redo | P1 | IMPLEMENTED-UNVERIFIED | Draft schema | M |
+| AUD-163 | Handle stale cover after timeline changes | P1 | IMPLEMENTED-UNVERIFIED | Draft schema | M |
+| AUD-164 | Speed ramping | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
+| AUD-165 | Speed curve presets | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
 | AUD-166 | Solid canvas background | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
 | AUD-167 | Gradient canvas background | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
 | AUD-168 | Image canvas background | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
@@ -488,29 +488,29 @@ Use short real footage, variable-frame-rate media, delayed-audio-source fixture,
 | AUD-188 | Shadows control | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
 | AUD-189 | Sharpness control | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
 | AUD-190 | Fade adjustment | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
-| AUD-191 | Vignette adjustment | P2 | MISSING | RENDER | M |
-| AUD-192 | Grain adjustment | P2 | MISSING | RENDER | M |
+| AUD-191 | Vignette adjustment | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
+| AUD-192 | Grain adjustment | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
 | AUD-193 | Gamma control | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
 | AUD-194 | Hue control | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
 | AUD-195 | Filter intensity | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
-| AUD-196 | Filter thumbnail previews | P2 | MISSING | RENDER | M |
+| AUD-196 | Filter thumbnail previews | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
 | AUD-197 | Per-clip apply/remove/reset filter | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
-| AUD-198 | Effects stack ordering | P2 | MISSING | RENDER | M |
-| AUD-199 | Per-effect duration/intensity/enable/remove | P2 | MISSING | RENDER | M |
+| AUD-198 | Effects stack ordering | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
+| AUD-199 | Per-effect duration/intensity/enable/remove | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
 | AUD-200 | Gaussian blur effect | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
 | AUD-201 | Motion blur approximation | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
-| AUD-202 | Glow effect | P2 | MISSING | RENDER | M |
-| AUD-203 | Pixelation effect | P2 | MISSING | RENDER | M |
-| AUD-204 | Mosaic effect | P2 | MISSING | RENDER | M |
-| AUD-205 | Noise effect | P2 | MISSING | RENDER | M |
-| AUD-206 | Film grain effect | P2 | MISSING | RENDER | M |
-| AUD-207 | RGB split effect | P2 | MISSING | RENDER | M |
-| AUD-208 | Glitch effect | P2 | MISSING | RENDER | M |
-| AUD-209 | Light leak effect | P2 | MISSING | RENDER | M |
+| AUD-202 | Glow effect | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
+| AUD-203 | Pixelation effect | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
+| AUD-204 | Mosaic effect | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
+| AUD-205 | Noise effect | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
+| AUD-206 | Film grain effect | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
+| AUD-207 | RGB split effect | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
+| AUD-208 | Glitch effect | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
+| AUD-209 | Light leak effect | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
 | AUD-210 | Sharpen effect | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
 | AUD-211 | Zoom effect | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
 | AUD-212 | Mirror effect | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
-| AUD-213 | Chromatic aberration effect | P2 | MISSING | RENDER | M |
+| AUD-213 | Chromatic aberration effect | P2 | IMPLEMENTED-UNVERIFIED | RENDER | M |
 | AUD-214 | Fade transition | P2 | IMPLEMENTED-UNVERIFIED | Transition integration | M |
 | AUD-215 | Cross dissolve transition | P2 | IMPLEMENTED-UNVERIFIED | Transition integration | M |
 | AUD-216 | Dip-to-black transition | P2 | IMPLEMENTED-UNVERIFIED | Transition integration | M |
@@ -542,14 +542,14 @@ Use short real footage, variable-frame-rate media, delayed-audio-source fixture,
 | AUD-242 | Text scale animation | P2 | IMPLEMENTED-UNVERIFIED | Text/RENDER | M |
 | AUD-243 | Text reveal animation | P2 | IMPLEMENTED-UNVERIFIED | Text/RENDER | M |
 | AUD-244 | Caption animations | P2 | IMPLEMENTED-UNVERIFIED | Text/RENDER | M |
-| AUD-245 | Shapes library | P2 | MISSING | MODEL/RENDER/licensed assets | M |
-| AUD-246 | Arrows library | P2 | MISSING | MODEL/RENDER/licensed assets | M |
-| AUD-247 | Lines library | P2 | MISSING | MODEL/RENDER/licensed assets | M |
-| AUD-248 | Emoji library | P2 | MISSING | MODEL/RENDER/licensed assets | M |
-| AUD-249 | Stickers library | P2 | MISSING | MODEL/RENDER/licensed assets | M |
-| AUD-250 | Animated elements | P2 | MISSING | MODEL/RENDER/licensed assets | M |
-| AUD-251 | Editable project templates | P2 | MISSING | MODEL/RENDER/licensed assets | M |
-| AUD-252 | Elements transform/timing/opacity/order integration | P2 | MISSING | MODEL/RENDER/licensed assets | M |
+| AUD-245 | Shapes library | P2 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER/licensed assets | M |
+| AUD-246 | Arrows library | P2 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER/licensed assets | M |
+| AUD-247 | Lines library | P2 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER/licensed assets | M |
+| AUD-248 | Emoji library | P2 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER/licensed assets | M |
+| AUD-249 | Stickers library | P2 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER/licensed assets | M |
+| AUD-250 | Animated elements | P2 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER/licensed assets | M |
+| AUD-251 | Editable project templates | P2 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER/licensed assets | M |
+| AUD-252 | Elements transform/timing/opacity/order integration | P2 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER/licensed assets | M |
 | AUD-253 | Noise reduction | P2 | CONDITIONAL | Capability investigation | U |
 | AUD-254 | Audio normalization | P2 | CONDITIONAL | Capability investigation | U |
 | AUD-255 | Equalizer presets | P2 | CONDITIONAL | Capability investigation | U |
@@ -582,46 +582,46 @@ Use short real footage, variable-frame-rate media, delayed-audio-source fixture,
 | AUD-282 | Multi-camera editing | P2 | CONDITIONAL | Capability investigation | U |
 | AUD-283 | Text-to-speech | P2 | CONDITIONAL | Capability investigation | U |
 | AUD-284 | Advanced audio restoration | P2 | CONDITIONAL | Capability investigation | U |
-| AUD-285 | Verify 480p export | P2 | CONDITIONAL | Encoder capability/contract | U |
+| AUD-285 | Verify 480p export | P2 | IMPLEMENTED-UNVERIFIED | Encoder capability/contract; 480px preset | M |
 | AUD-286 | Verify 720p export | P2 | CONDITIONAL | Encoder capability/contract | U |
 | AUD-287 | Verify 1080p export | P2 | CONDITIONAL | Encoder capability/contract | U |
 | AUD-288 | Verify 1440p export | P2 | CONDITIONAL | Encoder capability/contract | U |
 | AUD-289 | Verify 4K export | P2 | CONDITIONAL | Encoder capability/contract | U |
-| AUD-290 | Verify custom-dimension export | P2 | CONDITIONAL | Encoder capability/contract | U |
+| AUD-290 | Verify custom-dimension export | P2 | IMPLEMENTED-UNVERIFIED | Encoder capability/contract; custom even-width UI | M |
 | AUD-291 | Verify 24fps export | P2 | CONDITIONAL | Encoder capability/contract | U |
 | AUD-292 | Verify 25fps export | P2 | CONDITIONAL | Encoder capability/contract | U |
 | AUD-293 | Verify 30fps export | P2 | CONDITIONAL | Encoder capability/contract | U |
-| AUD-294 | Assess/implement 50fps export | P2 | CONDITIONAL | Encoder capability/contract | U |
-| AUD-295 | Assess/implement 60fps export | P2 | CONDITIONAL | Encoder capability/contract | U |
+| AUD-294 | Assess/implement 50fps export | P2 | IMPLEMENTED-UNVERIFIED | Encoder capability/contract; runtime codec probe | M |
+| AUD-295 | Assess/implement 60fps export | P2 | IMPLEMENTED-UNVERIFIED | Encoder capability/contract; runtime codec probe | M |
 | AUD-296 | Original-frame-rate export policy | P2 | CONDITIONAL | Encoder capability/contract | U |
 | AUD-297 | WebM download workflow without incompatible publishing | P2 | CONDITIONAL | Encoder capability/contract | U |
 | AUD-298 | MOV export capability | P2 | CONDITIONAL | Encoder capability/contract | U |
 | AUD-299 | Audio-only export capability | P2 | CONDITIONAL | Encoder capability/contract | U |
-| AUD-300 | Editable project name in toolbar | P3 | PARTIAL | Workspace | M |
-| AUD-301 | Workspace settings | P3 | PARTIAL | Workspace | M |
-| AUD-302 | Complete tool navigation panels | P3 | PARTIAL | Workspace | M |
-| AUD-303 | Resizable media library | P3 | PARTIAL | Workspace | M |
-| AUD-304 | Resizable inspector | P3 | PARTIAL | Workspace | M |
-| AUD-305 | Resizable timeline height | P3 | PARTIAL | Workspace | M |
-| AUD-306 | Collapsible small-screen panels | P3 | PARTIAL | Workspace | M |
-| AUD-307 | Independent panel scrolling and overflow | P3 | PARTIAL | Workspace | M |
-| AUD-308 | Media search | P3 | PARTIAL | Workspace | M |
-| AUD-309 | Media sorting | P3 | PARTIAL | Workspace | M |
-| AUD-310 | Media filtering | P3 | PARTIAL | Workspace | M |
-| AUD-311 | Media grid/list views | P3 | PARTIAL | Workspace | M |
-| AUD-312 | Recently imported assets | P3 | PARTIAL | Workspace | M |
-| AUD-313 | Media library preview | P3 | PARTIAL | Workspace | M |
-| AUD-314 | Remove unused assets | P3 | PARTIAL | Workspace | M |
-| AUD-315 | Library-to-timeline drag | P3 | PARTIAL | Workspace | M |
-| AUD-316 | Import progress | P3 | PARTIAL | Workspace | M |
-| AUD-317 | Complete multi-file/drop import validation | P3 | PARTIAL | Workspace | M |
-| AUD-318 | Playback loop | P3 | PARTIAL | Workspace | M |
-| AUD-319 | Fullscreen preview | P3 | PARTIAL | Workspace | M |
-| AUD-320 | Preview fit/zoom | P3 | PARTIAL | Workspace | M |
-| AUD-321 | Preview quality selector | P3 | PARTIAL | Workspace | M |
-| AUD-322 | Safe-area guides | P3 | PARTIAL | Workspace | M |
-| AUD-323 | Alignment guides | P3 | PARTIAL | Workspace | M |
-| AUD-324 | Preview volume controls | P3 | PARTIAL | Workspace | M |
+| AUD-300 | Editable project name in toolbar | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-301 | Workspace settings | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-302 | Complete tool navigation panels | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-303 | Resizable media library | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-304 | Resizable inspector | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-305 | Resizable timeline height | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-306 | Collapsible small-screen panels | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-307 | Independent panel scrolling and overflow | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-308 | Media search | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-309 | Media sorting | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-310 | Media filtering | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-311 | Media grid/list views | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-312 | Recently imported assets | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-313 | Media library preview | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-314 | Remove unused assets | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-315 | Library-to-timeline drag | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-316 | Import progress | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-317 | Complete multi-file/drop import validation | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-318 | Playback loop | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-319 | Fullscreen preview | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-320 | Preview fit/zoom | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-321 | Preview quality selector | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-322 | Safe-area guides | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-323 | Alignment guides | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
+| AUD-324 | Preview volume controls | P3 | IMPLEMENTED-UNVERIFIED | Workspace | M |
 | AUD-325 | 16:9 canvas | P3 | IMPLEMENTED-UNVERIFIED | Canvas/RENDER | M |
 | AUD-326 | 9:16 canvas | P3 | IMPLEMENTED-UNVERIFIED | Canvas/RENDER | M |
 | AUD-327 | 1:1 canvas | P3 | IMPLEMENTED-UNVERIFIED | Canvas/RENDER | M |
@@ -630,55 +630,55 @@ Use short real footage, variable-frame-rate media, delayed-audio-source fixture,
 | AUD-330 | 3:4 canvas | P3 | IMPLEMENTED-UNVERIFIED | Canvas/RENDER | M |
 | AUD-331 | 21:9 canvas | P3 | IMPLEMENTED-UNVERIFIED | Canvas/RENDER | M |
 | AUD-332 | Custom canvas dimensions | P3 | IMPLEMENTED-UNVERIFIED | Canvas/RENDER | M |
-| AUD-333 | Cover frame thumbnail strip | P3 | PARTIAL | Cover workflow | M |
-| AUD-334 | Custom cover upload | P3 | PARTIAL | Cover workflow | M |
-| AUD-335 | Cover crop | P3 | PARTIAL | Cover workflow | M |
-| AUD-336 | Cover aspect-ratio selection | P3 | PARTIAL | Cover workflow | M |
-| AUD-337 | Independent cover text | P3 | PARTIAL | Cover workflow | M |
-| AUD-338 | Independent cover filter | P3 | PARTIAL | Cover workflow | M |
-| AUD-339 | Cover preview/reset/save verification | P3 | PARTIAL | Cover workflow | M |
-| AUD-340 | Keyboard shortcuts reference dialog | P3 | PARTIAL | Keyboard/accessibility | M |
-| AUD-341 | Copy/paste shortcuts | P3 | PARTIAL | Keyboard/accessibility | M |
-| AUD-342 | Marker shortcut | P3 | PARTIAL | Keyboard/accessibility | M |
-| AUD-343 | Escape deselect/panel behavior | P3 | PARTIAL | Keyboard/accessibility | M |
-| AUD-344 | Audit shortcuts in text inputs/sliders | P3 | PARTIAL | Keyboard/accessibility | M |
-| AUD-345 | Verify Ctrl/Cmd platform behavior | P3 | PARTIAL | Keyboard/accessibility | M |
-| AUD-346 | Dialog focus trap and return | P3 | PARTIAL | Keyboard/accessibility | M |
-| AUD-347 | Screen-reader control/state verification | P3 | PARTIAL | Keyboard/accessibility | M |
-| AUD-348 | Visible focus and contrast audit | P3 | PARTIAL | Keyboard/accessibility | M |
-| AUD-349 | Tooltips and meaningful disabled reasons | P3 | PARTIAL | Keyboard/accessibility | M |
-| AUD-350 | Reduced-motion behavior | P3 | PARTIAL | Keyboard/accessibility | M |
-| AUD-351 | Touch interaction verification | P3 | PARTIAL | Keyboard/accessibility | M |
+| AUD-333 | Cover frame thumbnail strip | P3 | IMPLEMENTED-UNVERIFIED | Cover workflow | M |
+| AUD-334 | Custom cover upload | P3 | IMPLEMENTED-UNVERIFIED | Cover workflow | M |
+| AUD-335 | Cover crop | P3 | IMPLEMENTED-UNVERIFIED | Cover workflow | M |
+| AUD-336 | Cover aspect-ratio selection | P3 | IMPLEMENTED-UNVERIFIED | Cover workflow | M |
+| AUD-337 | Independent cover text | P3 | IMPLEMENTED-UNVERIFIED | Cover workflow | M |
+| AUD-338 | Independent cover filter | P3 | IMPLEMENTED-UNVERIFIED | Cover workflow | M |
+| AUD-339 | Cover preview/reset/save verification | P3 | IMPLEMENTED-UNVERIFIED | Cover workflow | M |
+| AUD-340 | Keyboard shortcuts reference dialog | P3 | IMPLEMENTED-UNVERIFIED | Keyboard/accessibility | M |
+| AUD-341 | Copy/paste shortcuts | P3 | IMPLEMENTED-UNVERIFIED | Keyboard/accessibility | M |
+| AUD-342 | Marker shortcut | P3 | IMPLEMENTED-UNVERIFIED | Keyboard/accessibility | M |
+| AUD-343 | Escape deselect/panel behavior | P3 | IMPLEMENTED-UNVERIFIED | Keyboard/accessibility | M |
+| AUD-344 | Audit shortcuts in text inputs/sliders | P3 | IMPLEMENTED-UNVERIFIED | Keyboard/accessibility | M |
+| AUD-345 | Verify Ctrl/Cmd platform behavior | P3 | IMPLEMENTED-UNVERIFIED | Keyboard/accessibility | M |
+| AUD-346 | Dialog focus trap and return | P3 | IMPLEMENTED-UNVERIFIED | Keyboard/accessibility | M |
+| AUD-347 | Screen-reader control/state verification | P3 | IMPLEMENTED-UNVERIFIED | Keyboard/accessibility | M |
+| AUD-348 | Visible focus and contrast audit | P3 | IMPLEMENTED-UNVERIFIED | Keyboard/accessibility | M |
+| AUD-349 | Tooltips and meaningful disabled reasons | P3 | IMPLEMENTED-UNVERIFIED | Keyboard/accessibility | M |
+| AUD-350 | Reduced-motion behavior | P3 | IMPLEMENTED-UNVERIFIED | Keyboard/accessibility | M |
+| AUD-351 | Touch interaction verification | P3 | IMPLEMENTED-UNVERIFIED | Keyboard/accessibility | M |
 | AUD-352 | Verify 1920px desktop layout | P3 | BLOCKED_VERIFICATION | BROWSER | M |
 | AUD-353 | Verify 1440px desktop layout | P3 | BLOCKED_VERIFICATION | BROWSER | M |
 | AUD-354 | Verify 1366px laptop layout | P3 | BLOCKED_VERIFICATION | BROWSER | M |
 | AUD-355 | Verify 1024px layout | P3 | BLOCKED_VERIFICATION | BROWSER | M |
 | AUD-356 | Verify small-screen adapted workspace | P3 | BLOCKED_VERIFICATION | BROWSER | M |
 | AUD-357 | Verify light/dark theme and accent preservation | P3 | BLOCKED_VERIFICATION | BROWSER | M |
-| AUD-358 | Timeline virtualization | P4 | PARTIAL | MODEL/RENDER | L |
-| AUD-359 | Visible-range media rendering | P4 | PARTIAL | MODEL/RENDER | L |
-| AUD-360 | Memoized selectors and reduced playhead rerenders | P4 | PARTIAL | MODEL/RENDER | L |
-| AUD-361 | Adaptive preview resolution | P4 | PARTIAL | MODEL/RENDER | L |
-| AUD-362 | Proxy media strategy | P4 | PARTIAL | MODEL/RENDER | L |
-| AUD-363 | Worker-based heavy processing | P4 | PARTIAL | MODEL/RENDER | L |
-| AUD-364 | Sequential decoder strategy instead of repeated random frame decode | P4 | PARTIAL | MODEL/RENDER | L |
-| AUD-365 | Lazy-loaded editing panels/code splitting | P4 | PARTIAL | MODEL/RENDER | L |
-| AUD-366 | Waveform/thumbnail cache memory budget | P4 | PARTIAL | MODEL/RENDER | L |
-| AUD-367 | Aggregate decoder/image/audio memory budget | P4 | PARTIAL | MODEL/RENDER | L |
-| AUD-368 | Repeated editor open/close resource benchmark | P4 | PARTIAL | MODEL/RENDER | L |
-| AUD-369 | Current Chromium browser regression | P4 | PENDING | BROWSER/test infrastructure | M |
+| AUD-358 | Timeline virtualization | P4 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | L |
+| AUD-359 | Visible-range media rendering | P4 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | L |
+| AUD-360 | Memoized selectors and reduced playhead rerenders | P4 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | L |
+| AUD-361 | Adaptive preview resolution | P4 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | L |
+| AUD-362 | Proxy media strategy | P4 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | L |
+| AUD-363 | Worker-based heavy processing | P4 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | L |
+| AUD-364 | Sequential decoder strategy instead of repeated random frame decode | P4 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | L |
+| AUD-365 | Lazy-loaded editing panels/code splitting | P4 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | L |
+| AUD-366 | Waveform/thumbnail cache memory budget | P4 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | L |
+| AUD-367 | Aggregate decoder/image/audio memory budget | P4 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | L |
+| AUD-368 | Repeated editor open/close resource benchmark | P4 | IMPLEMENTED-UNVERIFIED | MODEL/RENDER | L |
+| AUD-369 | Current Chromium browser regression | P4 | IMPLEMENTED-UNVERIFIED | BROWSER/test infrastructure | M |
 | AUD-370 | Current Edge browser regression | P4 | PENDING | BROWSER/test infrastructure | M |
 | AUD-371 | Current Firefox capability/regression | P4 | PENDING | BROWSER/test infrastructure | M |
 | AUD-372 | Current Safari capability/regression | P4 | PENDING | BROWSER/test infrastructure | M |
 | AUD-373 | No-WebLocks/no-OPFS fallback/error tests | P4 | IMPLEMENTED-UNVERIFIED | BROWSER/test infrastructure | M |
-| AUD-374 | Unsupported/corrupt/missing media matrix | P4 | PENDING | BROWSER/test infrastructure | M |
-| AUD-375 | Storage quota/microphone denial matrix | P4 | PENDING | BROWSER/test infrastructure | M |
-| AUD-376 | Variable-frame-rate source regression | P4 | PENDING | BROWSER/test infrastructure | M |
+| AUD-374 | Unsupported/corrupt/missing media matrix | P4 | IMPLEMENTED-UNVERIFIED | BROWSER/test infrastructure | M |
+| AUD-375 | Storage quota/microphone denial matrix | P4 | IMPLEMENTED-UNVERIFIED | BROWSER/test infrastructure | M |
+| AUD-376 | Variable-frame-rate source regression | P4 | IMPLEMENTED-UNVERIFIED | BROWSER/test infrastructure | M |
 | AUD-377 | Automated browser interaction suite | P4 | PENDING | BROWSER/test infrastructure | M |
-| AUD-378 | Actual encoded-media fixture assertions | P4 | PENDING | BROWSER/test infrastructure | M |
+| AUD-378 | Actual encoded-media fixture assertions | P4 | IMPLEMENTED-UNVERIFIED | BROWSER/test infrastructure | M |
 | AUD-379 | Whole-app regression suite | P4 | VERIFIED | BROWSER/test infrastructure | M |
 | AUD-380 | Whole-app lint | P4 | VERIFIED | BROWSER/test infrastructure | M |
-| AUD-381 | Coverage instrumentation and gap analysis | P4 | PENDING | BROWSER/test infrastructure | M |
+| AUD-381 | Coverage instrumentation and gap analysis | P4 | IMPLEMENTED-UNVERIFIED | BROWSER/test infrastructure | M |
 | AUD-382 | Dedicated architecture documentation | P4 | VERIFIED | BROWSER/test infrastructure | M |
 | AUD-383 | Dedicated test report with artifact manifest | P4 | VERIFIED | BROWSER/test infrastructure | M |
 | AUD-384 | Refresh stale prototype comments in implementation phase | P4 | VERIFIED | BROWSER/test infrastructure | M |
@@ -687,4 +687,6 @@ Use short real footage, variable-frame-rate media, delayed-audio-source fixture,
 | AUD-387 | Remove obsolete silent-video description | P3 | VERIFIED | UI-11/12 | S |
 | AUD-388 | Explain last-frame hold and audio end behavior | P3 | VERIFIED | UI-11/12 | S |
 | AUD-389 | Define overlay bounds after project shortening | P3 | VERIFIED | UI-11/12 | S |
+
+Latest verification (2026-12-15): frontend regression **115 files / 957 tests passed** after deterministic multi-file import validation, packed-asset inventory, unused-asset pruning, defensive packed-draft relinking validation, packed-draft relinking repair, validated project-asset relinking, processed cover preview, explicit cross-browser pitch-preservation wiring, speed-ramp presets, effect-stack duration windows, anchor-aware keyframed overlay geometry, shared canvas snapping and missing-audio duration handling. Typecheck, targeted lint and production build remain green. Backend changes are intentionally frozen/reverted per the current directive; browser/media/PostgreSQL/R2 gates remain unverified.
 

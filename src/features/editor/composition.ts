@@ -1,8 +1,9 @@
 import { prepareKeyframes, type NumberKeyframe } from "./keyframes";
 import { transitionMix, type TransitionKind } from "./transitions";
-import { effectCss } from "./renderOverlays";
-import type { ColorAdjustments, EffectPreset } from "./doc";
+import { effectCss, resolveColorAdjustments } from "./renderOverlays";
+import type { ColorAdjustments, EffectLayer, EffectPreset } from "./doc";
 import { paintBackground } from "./background";
+import { audioEnvelope } from "./audioEnvelope";
 
 /** Project times are seconds; visual track order increases from back to front. */
 export type CompositionTrackKind = "visual" | "audio";
@@ -56,6 +57,9 @@ export interface CompositionClip {
   freezeSourceTime?: number;
   transform: CompositionTransform;
   volume: AnimatedNumber;
+  /** Optional audio envelope in project seconds. */
+  fadeIn?: number;
+  fadeOut?: number;
   /** Stereo pan for audio-bearing clips, -1 left through 1 right. */
   pan?: AnimatedNumber;
   text?: string;
@@ -80,7 +84,9 @@ export interface CompositionClip {
   shapeColor?: string;
   effect?: EffectPreset;
   effectAmount?: AnimatedNumber;
+  effectStack?: readonly EffectLayer[];
   adjustments?: ColorAdjustments;
+  adjustmentKeyframes?: Partial<Record<keyof ColorAdjustments, readonly NumberKeyframe[]>>;
 }
 export interface CompositionProject {
   width: number;
@@ -102,6 +108,8 @@ export interface CompositionTransition {
 export interface ResolvedCompositionClip {
   clip: CompositionClip;
   track: CompositionTrack;
+  /** Project time used for clip-relative effect windows. */
+  projectTime?: number;
   sourceTime: number;
   x: number;
   y: number;
@@ -113,6 +121,7 @@ export interface ResolvedCompositionClip {
   pan?: number;
   effect?: EffectPreset;
   effectAmount?: number;
+  effectStack?: readonly EffectLayer[];
   adjustments?: ColorAdjustments;
   transitionOverlay?: { opacity: number; color: string };
   transitionOffsetX?: number;
@@ -176,12 +185,31 @@ export function prepareComposition(project: CompositionProject): (time: number) 
     if ((input.kind === "audio") !== (track.kind === "audio")) throw new Error("Clip and track kinds are incompatible.");
     const clip = { ...input };
     for (const [name, value] of Object.entries({ start: clip.start, duration: clip.duration, sourceStart: clip.sourceStart, sourceEnd: clip.sourceEnd, speed: clip.speed })) number(value, name);
-    if (clip.freezeSourceTime != null) number(clip.freezeSourceTime, "Freeze source time");
+    for (const [name, value] of Object.entries({ fadeIn: clip.fadeIn ?? 0, fadeOut: clip.fadeOut ?? 0 })) {
+      number(value, name);
+      if (value < 0) throw new RangeError(`${name} must not be negative.`);
+    }
+    for (const layer of clip.effectStack ?? []) {
+      number(layer.amount, "Effect amount");
+      const start = layer.start ?? 0;
+      const end = layer.end ?? 1;
+      number(start, "Effect start");
+      number(end, "Effect end");
+      if (layer.amount < 0 || layer.amount > 1 || start < 0 || end > 1 || end <= start) throw new RangeError("Effect stack timing or amount is invalid.");
+    }
+    if (clip.freezeSourceTime != null) {
+      number(clip.freezeSourceTime, "Freeze source time");
+      if (clip.freezeSourceTime < clip.sourceStart || clip.freezeSourceTime >= clip.sourceEnd) {
+        throw new RangeError("Freeze source time must stay within the clip source range.");
+      }
+    }
     if (clip.start < 0 || clip.duration <= 0 || clip.sourceStart < 0 || clip.sourceEnd <= clip.sourceStart || clip.speed <= 0) throw new RangeError("Clip timing is invalid.");
     if ((clip.kind === "video" || clip.kind === "audio") && clip.freezeSourceTime == null && clip.duration * clip.speed > clip.sourceEnd - clip.sourceStart + 1e-7) throw new RangeError("Clip exceeds its source range.");
     const evaluator = (property: AnimatedNumber) => prepareKeyframes(property.keyframes ?? [], property.value);
     const pan = clip.pan ? evaluator(clip.pan) : () => 0;
-    return { clip, track, sequence, x: evaluator(clip.transform.x), y: evaluator(clip.transform.y), width: evaluator(clip.transform.width), height: evaluator(clip.transform.height), rotation: evaluator(clip.transform.rotation), opacity: evaluator(clip.transform.opacity), volume: evaluator(clip.volume), pan };
+    const volume = evaluator(clip.volume);
+    const envelope = audioEnvelope(clip.duration, 1, clip.fadeIn ?? 0, clip.fadeOut ?? 0);
+    return { clip, track, sequence, x: evaluator(clip.transform.x), y: evaluator(clip.transform.y), width: evaluator(clip.transform.width), height: evaluator(clip.transform.height), rotation: evaluator(clip.transform.rotation), opacity: evaluator(clip.transform.opacity), volume: (time: number) => volume(time) * envelope.valueAt(time - clip.start), pan };
   });
   // A visual track may carry the original audio of a video clip as well.
   const solo = [...tracks.values()].some(track => track.solo && !track.muted);
@@ -214,7 +242,7 @@ export function prepareComposition(project: CompositionProject): (time: number) 
       const effectAmount = item.clip.effectAmount ? prepareKeyframes(item.clip.effectAmount.keyframes ?? [], item.clip.effectAmount.value)(time) : 1;
       const normalizedEffectAmount = Math.max(0, Math.min(1, effectAmount));
       const zoom = item.clip.effect === "zoom" ? 1 + 0.2 * normalizedEffectAmount : 1;
-      const resolved = { clip: item.clip, track: item.track, sourceTime, x: item.x(time), y: item.y(time), width: item.width(time) * zoom, height: item.height(time) * zoom, rotation: item.rotation(time), opacity: Math.max(0, Math.min(1, item.opacity(time))) * (item.clip.effect === "fade" ? 1 - normalizedEffectAmount : 1), volume: Math.max(0, item.volume(time)), pan: Math.max(-1, Math.min(1, item.pan(time))), effect: item.clip.effect, effectAmount: normalizedEffectAmount, adjustments: item.clip.adjustments, sequence: item.sequence };
+      const resolved = { clip: item.clip, track: item.track, projectTime: time, sourceTime, x: item.x(time), y: item.y(time), width: item.width(time) * zoom, height: item.height(time) * zoom, rotation: item.rotation(time), opacity: Math.max(0, Math.min(1, item.opacity(time))) * (item.clip.effect === "fade" ? 1 - normalizedEffectAmount : 1), volume: Math.max(0, item.volume(time)), pan: Math.max(-1, Math.min(1, item.pan(time))), effect: item.clip.effect, effectAmount: normalizedEffectAmount, effectStack: item.clip.effectStack, adjustments: resolveColorAdjustments(item.clip.adjustments, item.clip.adjustmentKeyframes, time), sequence: item.sequence };
       if (item.track.kind === "visual" && !item.track.hidden) visuals.push(resolved);
       if ((item.clip.kind === "video" || item.clip.kind === "audio") && !item.track.muted && (!solo || item.track.solo)) audio.push({ ...resolved });
     }
@@ -276,7 +304,8 @@ export function renderCompositionFrame(
     try {
       context.globalAlpha = layer.opacity;
       context.globalCompositeOperation = layer.clip.transform.blendMode ?? "source-over";
-      const effectFilter = effectCss(layer.effect ?? "none", layer.effectAmount ?? 1, layer.adjustments);
+      const clipFraction = layer.clip.duration > 0 ? Math.max(0, Math.min(1, ((layer.projectTime ?? layer.clip.start) - layer.clip.start) / layer.clip.duration)) : 0;
+      const effectFilter = [effectCss(layer.effect ?? "none", layer.effectAmount ?? 1, layer.adjustments), ...(layer.effectStack ?? []).filter(effect => effect.enabled !== false && clipFraction >= (effect.start ?? 0) && clipFraction <= (effect.end ?? 1)).map(effect => effectCss(effect.effect, effect.amount))].filter(Boolean).join(" ");
       context.filter = [effectFilter, layer.transitionBlur ? `blur(${layer.transitionBlur}px)` : ""].filter(Boolean).join(" ") || "none";
       context.translate((layer.x + (layer.transitionOffsetX ?? 0)) * width, (layer.y + (layer.transitionOffsetY ?? 0)) * height);
       context.rotate((layer.rotation + (layer.transitionRotation ?? 0)) * Math.PI / 180);

@@ -242,6 +242,7 @@ export interface Asset {
   mime?: string;
   size?: number;
   original_name?: string;
+  title?: string | null;
   width?: number | null;
   height?: number | null;
   duration_ms?: number | null;
@@ -293,8 +294,10 @@ export interface Drop {
   likes: number;
   comments: number;
   shares: number;
+  reposts?: number;
   saves: number;
   liked: boolean;
+  reposted?: boolean;
   saved: boolean;
   mine: boolean;
   peek?: Comment | null;

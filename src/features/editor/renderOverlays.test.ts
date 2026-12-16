@@ -1,8 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
-import { effectCss, renderOverlays } from "./renderOverlays";
+import { effectCss, renderOverlays, resolveColorAdjustments } from "./renderOverlays";
 import type { VisualOverlay } from "./doc";
 
 describe("overlay renderer", () => {
+  it("resolves animated color adjustments at the project playhead", () => {
+    const resolved = resolveColorAdjustments(
+      { brightness: 0.1, contrast: 0 },
+      { brightness: [{ time: 0, value: 0.1, interpolation: "linear" }, { time: 2, value: 0.5, interpolation: "linear" }] },
+      1,
+    );
+    expect(resolved?.brightness).toBeCloseTo(0.3, 6);
+    expect(effectCss("none", 1, resolved)).toContain("brightness(1.3)");
+  });
+
   it("interpolates effect intensity instead of switching abruptly", () => {
     expect(effectCss("grayscale", 0)).toBe("");
     expect(effectCss("grayscale", 0.5)).toBe("grayscale(0.5)");
@@ -18,6 +28,11 @@ describe("overlay renderer", () => {
     expect(effectCss("fade", 0.5)).toBe("");
     expect(effectCss("zoom", 1)).toBe("");
     expect(effectCss("mirror", 1)).toBe("");
+    expect(effectCss("glow", 0.5)).toBe("drop-shadow(0 0 6px rgba(255,255,255,0.375))");
+    expect(effectCss("pixelation", 0.5)).toBe("contrast(1.075) saturate(1.05)");
+    expect(effectCss("mosaic", 0.5)).toBe("blur(0.5px) contrast(1.125) saturate(1.075)");
+    expect(effectCss("film-grain", 0.5)).toBe("contrast(1.09) saturate(0.95) sepia(0.025)");
+    expect(effectCss("glitch", 0.5)).toBe("contrast(1.175) saturate(1.25) hue-rotate(4deg)");
   });
 
   it("evaluates effect intensity keyframes in the shared renderer", () => {
@@ -29,6 +44,33 @@ describe("overlay renderer", () => {
     const context = { globalAlpha: 1, globalCompositeOperation: "source-over", filter: "none", save: vi.fn(), restore: vi.fn(), translate: vi.fn(), rotate: vi.fn(), scale: vi.fn(), drawImage: vi.fn() } as unknown as CanvasRenderingContext2D;
     renderOverlays(context, [overlay], 1, 100, 100, () => "image" as unknown as CanvasImageSource);
     expect(context.filter).toBe("grayscale(0.5)");
+  });
+
+  it("preserves effect-stack order and skips disabled layers", () => {
+    const overlay: VisualOverlay = {
+      id: "effect-stack", file: new File([], "still.png", { type: "image/png" }), url: "blob:effect-stack",
+      start: 0, end: 2, x: 0, y: 0, width: 1, height: 1, effectStack: [
+        { effect: "grayscale", amount: 1 },
+        { effect: "blur", amount: 0.5, enabled: false },
+        { effect: "sepia", amount: 0.5 },
+      ],
+    };
+    const context = { globalAlpha: 1, globalCompositeOperation: "source-over", filter: "none", save: vi.fn(), restore: vi.fn(), translate: vi.fn(), rotate: vi.fn(), scale: vi.fn(), drawImage: vi.fn() } as unknown as CanvasRenderingContext2D;
+    renderOverlays(context, [overlay], 1, 100, 100, () => "image" as unknown as CanvasImageSource);
+    expect(context.filter).toBe("grayscale(1) sepia(0.4)");
+  });
+
+  it("honors clip-relative effect-stack windows", () => {
+    const overlay: VisualOverlay = {
+      id: "effect-window", file: new File([], "still.png", { type: "image/png" }), url: "blob:effect-window",
+      start: 0, end: 10, x: 0, y: 0, width: 1, height: 1,
+      effectStack: [{ effect: "blur", amount: 1, start: 0.5, end: 0.8 }],
+    };
+    const context = { globalAlpha: 1, globalCompositeOperation: "source-over", filter: "none", save: vi.fn(), restore: vi.fn(), translate: vi.fn(), rotate: vi.fn(), scale: vi.fn(), drawImage: vi.fn() } as unknown as CanvasRenderingContext2D;
+    renderOverlays(context, [overlay], 2, 100, 100, () => "image" as unknown as CanvasImageSource);
+    expect(context.filter).toBe("none");
+    renderOverlays(context, [overlay], 6, 100, 100, () => "image" as unknown as CanvasImageSource);
+    expect(context.filter).toBe("blur(8px)");
   });
 
   it("evaluates transform and opacity keyframes at project time", () => {
@@ -47,6 +89,13 @@ describe("overlay renderer", () => {
     expect(context.translate).toHaveBeenCalledWith(500, 125);
     expect(context.drawImage).toHaveBeenCalledWith("image", -250, -125, 500, 250);
     expect(context.restore).toHaveBeenCalled();
+  });
+  it("uses a custom anchor when translating rotated overlays", () => {
+    const overlay: VisualOverlay = { id: "anchor", file: new File([], "anchor.png", { type: "image/png" }), url: "blob:anchor", start: 0, end: 1, x: 0.2, y: 0.3, width: 0.4, height: 0.2, anchorX: 0, anchorY: 1, rotation: 90 };
+    const context = { globalAlpha: 1, globalCompositeOperation: "source-over", filter: "none", save: vi.fn(), restore: vi.fn(), translate: vi.fn(), rotate: vi.fn(), scale: vi.fn(), drawImage: vi.fn() } as unknown as CanvasRenderingContext2D;
+    renderOverlays(context, [overlay], 0.5, 1000, 500, () => "image" as unknown as CanvasImageSource);
+    expect(context.translate).toHaveBeenCalledWith(200, 250);
+    expect(context.rotate).toHaveBeenCalledWith(Math.PI / 2);
   });
   it("applies zoom and mirror effect transforms", () => {
     const overlay: VisualOverlay = { id: "transform-effect", file: new File([], "still.png", { type: "image/png" }), url: "blob:transform-effect", start: 0, end: 1, x: 0, y: 0, width: 0.5, height: 0.5, effect: "zoom", effectAmount: 1 };

@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { useInfiniteQuery, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+  type InfiniteData,
+} from "@tanstack/react-query";
 import {
   ArrowRight,
-  Baby,
   BarChart3,
   Bell,
   BellOff,
   Bookmark,
   Clapperboard,
   ImagePlus,
-  MessageCircle,
   MoreVertical,
   Music2,
   Play,
@@ -28,6 +31,7 @@ import { PageHeader } from "@/components/layout/Page";
 import { EmptyState, ErrorState } from "@/components/ui/States";
 import { VerifiedTick } from "@/components/icons/Tick";
 import { SheetRow } from "@/features/profile/parts";
+import { setSoundMuted } from "@/utils/playback";
 import { DropCard } from "@/features/drops/DropCard";
 import { DropComposer, type ComposerMode } from "@/features/drops/DropComposer";
 import { EditDrop } from "@/features/drops/EditDrop";
@@ -73,126 +77,163 @@ function Aside() {
     queryFn: () => socialService.requestCount(),
     retry: false,
   });
-  const recent = threads.data?.threads?.slice(0, 4) ?? [];
+  const recent = threads.data?.threads?.slice(0, 5) ?? [];
   const pending = requests.data?.pending ?? 0;
 
   return (
-    <aside className="hidden self-start xl:sticky xl:top-[122px] xl:block">
-      {pending > 0 ? (
-        <Link
-          to="/app/alerts"
-          className="mb-3 flex items-center gap-3 rounded-[16px] border border-[color-mix(in_srgb,var(--accent)_30%,var(--line))] bg-[var(--accent-soft)] px-3.5 py-3 transition hover:border-accent"
-        >
-          <span className="flex size-9 items-center justify-center rounded-full bg-accent text-on-accent">
-            <Bell className="size-4" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[12px] font-extrabold">{pending} waiting</span>
-            <span className="block text-[10px] text-dim">
-              {pending === 1 ? "A request" : "Requests"} and conversations to answer
+    <aside className="hidden w-[300px] shrink-0 xl:col-start-4 xl:block">
+      <div className="sticky top-[68px]">
+        {pending > 0 ? (
+          <Link
+            to="/app/alerts"
+            className="mb-5 flex items-center gap-2.5 text-[13px] text-dim transition-colors hover:text-ink"
+          >
+            <span
+              className="size-1.5 shrink-0 rounded-full bg-accent"
+              aria-hidden
+            />
+            <span className="min-w-0 flex-1 truncate">
+              <span className="font-semibold text-ink">{pending} waiting</span>{" "}
+              in your requests
             </span>
-          </span>
-          <ArrowRight className="size-4 text-accent" />
-        </Link>
-      ) : null}
+            <ArrowRight className="size-3.5 shrink-0" />
+          </Link>
+        ) : null}
 
-      <div className="rounded-control border border-line bg-card overflow-hidden">
-        <div className="flex items-center justify-between px-4 pb-2 pt-3.5">
-          <p className="text-[12px] font-extrabold tracking-tight">Recent convos</p>
-          <Link to="/app/convo" className="text-[10px] font-bold text-accent hover:underline">Open</Link>
-        </div>
-        {threads.isLoading ? (
-          <div className="space-y-3 px-4 pb-4" aria-hidden>
-            {[0, 1, 2].map((row) => (
-              <div key={row} className="flex items-center gap-2.5">
-                <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] size-9 rounded-full" />
-                <div className="flex-1 space-y-1.5">
-                  <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] h-2.5 w-24 rounded-full" />
-                  <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] h-2 w-32 rounded-full" />
-                </div>
-              </div>
-            ))}
-          </div>
-        ) : recent.length ? (
-          <div className="pb-1">
-            {recent.map((thread) => {
-              const person = thread.member ?? thread.members?.[0]?.user;
-              const title = thread.title || person?.name || person?.username || "Convo";
-              return (
-                <Link key={thread.id} to={`/app/convo/${thread.id}`} className="flex items-center gap-2.5 px-4 py-2.5 transition hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]">
-                  <Avatar user={person} name={title} src={thread.avatar} size={32} />
-                  <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1.5">
-                      <span className="truncate text-[11.5px] font-bold">{title}</span>
-                      <span className="ml-auto shrink-0 text-[9px] text-dim">{timeAgoShort(thread.last_message?.created_at ?? thread.last_message_at)}</span>
-                    </span>
-                    <span className="mt-0.5 flex items-center gap-1.5">
-                      <span className={cn("truncate text-[10px] text-dim", (thread.unread ?? 0) > 0 && "font-semibold text-ink")}>
-                        {thread.last_message?.body || "No messages yet"}
-                      </span>
-                      {thread.unread ? (
-                        <span className="flex min-w-4 shrink-0 items-center justify-center rounded-full bg-accent px-1 text-[8px] font-bold leading-4 text-on-accent">
-                          {thread.unread > 9 ? "9+" : thread.unread}
-                        </span>
-                      ) : null}
-                    </span>
-                  </span>
-                </Link>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="px-4 pb-5 pt-1">
-            <p className="text-[11px] leading-5 text-dim">No conversations yet. Find someone and start one.</p>
-            <Link to="/app/search" className="mt-2 inline-flex items-center gap-1 text-[10.5px] font-bold text-accent">
-              <SearchIcon /> Find people
+        <section
+          aria-labelledby="drops-aside-convos"
+          className="rounded-[16px] border border-line bg-card"
+        >
+          <div className="flex items-baseline justify-between px-4 pt-4 pb-2">
+            <h2
+              id="drops-aside-convos"
+              className="text-[14px] font-semibold tracking-[-0.01em]"
+            >
+              Recent conversations
+            </h2>
+            <Link
+              to="/app/convo"
+              className="text-[12px] text-dim transition-colors hover:text-ink"
+            >
+              All
             </Link>
           </div>
-        )}
-        <Link to="/app/convo" className="flex items-center justify-center gap-1.5 border-t border-line py-2.5 text-[10.5px] font-bold text-dim transition hover:text-ink">
-          <MessageCircle className="size-3.5" /> All conversations
-        </Link>
-      </div>
+          {threads.isLoading ? (
+            <div className="space-y-3 px-4 pb-4" aria-hidden>
+              {[0, 1, 2].map((row) => (
+                <div key={row} className="flex items-center gap-2.5">
+                  <div className="relative size-8 overflow-hidden rounded-full bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']" />
+                  <div className="flex-1 space-y-2">
+                    <div className="relative h-2.5 w-24 overflow-hidden rounded-full bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']" />
+                    <div className="relative h-2 w-32 overflow-hidden rounded-full bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : recent.length ? (
+            <ul className="pb-2">
+              {recent.map((thread) => {
+                const person = thread.member ?? thread.members?.[0]?.user;
+                const title =
+                  thread.title || person?.name || person?.username || "Convo";
+                return (
+                  <li key={thread.id}>
+                    <Link
+                      to={`/app/convo/${thread.id}`}
+                      className="flex items-center gap-3 px-4 py-2 transition-colors hover:bg-ink-4"
+                    >
+                      <Avatar
+                        user={person}
+                        name={title}
+                        src={thread.avatar}
+                        size={32}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-baseline gap-2">
+                          <span className="truncate text-[13px] font-medium">
+                            {title}
+                          </span>
+                          <span className="ms-auto shrink-0 text-[11px] tabular-nums text-dim">
+                            {timeAgoShort(
+                              thread.last_message?.created_at ??
+                                thread.last_message_at,
+                            )}
+                          </span>
+                        </span>
+                        <span className="mt-0.5 flex items-center gap-2">
+                          <span
+                            className={cn(
+                              "truncate text-[12px] text-dim",
+                              (thread.unread ?? 0) > 0 && "text-ink",
+                            )}
+                          >
+                            {thread.last_message?.body || "No messages yet"}
+                          </span>
+                          {thread.unread ? (
+                            <span className="ms-auto flex min-w-4 shrink-0 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-semibold leading-4 tabular-nums text-on-accent">
+                              {thread.unread > 9 ? "9+" : thread.unread}
+                            </span>
+                          ) : null}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <div className="px-4 pb-4">
+              <p className="text-[12.5px] leading-5 text-dim">
+                No conversations yet.
+              </p>
+              <Link
+                to="/app/search"
+                className="mt-1 inline-block text-[12.5px] font-semibold text-accent hover:underline"
+              >
+                Find people
+              </Link>
+            </div>
+          )}
+        </section>
 
-      <div className="rounded-control border border-line bg-card mt-3 p-3.5">
-        <div className="flex items-center justify-between">
-          <p className="text-[11px] font-extrabold">Your shelf</p>
-          <Link to="/app/settings?section=appearance" className="text-[9.5px] font-bold text-dim hover:text-ink">Themes</Link>
-        </div>
-        <div className="mt-2.5 flex gap-2">
-          <Link to="/app/saved" className="flex min-w-0 flex-1 items-center gap-2 rounded-[12px] bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] px-2.5 py-2 transition hover:bg-[var(--accent-soft)]">
-            <Bookmark className="size-3.5 text-accent" />
-            <span className="truncate text-[10.5px] font-bold">Saved</span>
+        <div className="mt-6 border-t border-line pt-5">
+          <h2 className="mb-3 text-[14px] font-semibold tracking-[-0.01em]">
+            Your shelf
+          </h2>
+          <div className="grid grid-cols-2 gap-2">
+            <Link
+              to="/app/saved"
+              className="flex items-center gap-2 rounded-[12px] px-2.5 py-2 text-[13px] text-dim transition-colors hover:bg-ink-4 hover:text-ink"
+            >
+              <Bookmark className="size-4 shrink-0" /> Saved
+            </Link>
+            <Link
+              to="/app/sparks"
+              className="flex items-center gap-2 rounded-[12px] px-2.5 py-2 text-[13px] text-dim transition-colors hover:bg-ink-4 hover:text-ink"
+            >
+              <Sparkles className="size-4 shrink-0" /> Sparks
+            </Link>
+          </div>
+          <Link
+            to="/app/settings?section=appearance"
+            className="mt-2 flex items-center gap-3 rounded-[12px] p-2 transition-colors hover:bg-ink-4"
+          >
+            <img
+              src={design.cover}
+              alt=""
+              className="size-10 shrink-0 rounded-[10px] object-cover"
+            />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-medium">
+                {design.name}
+              </span>
+              <span className="block truncate text-[12px] text-dim">Theme</span>
+            </span>
+            <ArrowRight className="size-3.5 shrink-0 text-dim" />
           </Link>
-          <Link to="/app/sparks" className="flex min-w-0 flex-1 items-center gap-2 rounded-[12px] bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] px-2.5 py-2 transition hover:bg-[var(--accent-soft)]">
-            <Sparkles className="size-3.5 text-accent" />
-            <span className="truncate text-[10.5px] font-bold">Sparks</span>
-          </Link>
         </div>
-        <Link to="/app/settings?section=appearance" className="mt-3 flex items-center gap-2.5 rounded-[12px] border border-line p-2 transition hover:border-accent/40">
-          <img src={design.cover} alt="" className="size-10 rounded-[10px] object-cover" />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[10.5px] font-extrabold">{design.name}</span>
-            <span className="block truncate text-[9px] text-dim">Current theme · change</span>
-          </span>
-          <ArrowRight className="size-3.5 text-dim" />
-        </Link>
       </div>
-
-      <p className="mt-4 px-1 text-[9.5px] leading-4 text-dim">
-        Xelvic shows what you asked for. Hide a drop from its menu and it stays gone.
-      </p>
     </aside>
-  );
-}
-
-
-function SearchIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="size-3" aria-hidden>
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-3.5-3.5" strokeLinecap="round" />
-    </svg>
   );
 }
 
@@ -201,21 +242,25 @@ function SectionHead({
   title,
   action,
   onAction,
+  className,
 }: {
   id?: string;
   title: string;
   action?: string;
   onAction?: () => void;
+  className?: string;
 }) {
-  // `_Head` in `screens/drops.dart`: 16 all round but 8 under, the word at 15
-  // w800 with a hair of negative tracking, and the action at 13 w700 in the
-  // accent — the same head the Moments rail wears, because it is the same kind
-  // of section.
   return (
-    <div className="flex items-center justify-between pb-2 pe-4 ps-4 pt-4">
-      <h2 id={id} className="text-[15px] font-extrabold tracking-[-0.2px]">{title}</h2>
+    <div className={cn("flex items-baseline justify-between pb-1", className)}>
+      <h2 id={id} className="text-[14px] font-semibold tracking-[-0.01em]">
+        {title}
+      </h2>
       {action ? (
-        <button type="button" onClick={onAction} className="text-[13px] font-bold text-accent hover:underline">
+        <button
+          type="button"
+          onClick={onAction}
+          className="-me-2 rounded-full px-2 py-1 text-[12.5px] font-semibold text-accent transition-colors hover:bg-[var(--accent-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
           {action}
         </button>
       ) : null}
@@ -233,33 +278,17 @@ function SectionHead({
  */
 function Pill({ icon, text }: { icon: ReactNode; text: string }) {
   return (
-    <span className="inline-flex items-center gap-[4px] rounded-[20px] bg-[color-mix(in_srgb,var(--solid)_62%,transparent)] px-[7px] py-[3px] text-[11px] font-extrabold leading-[15px] text-white">
+    <span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--solid)_62%,transparent)] px-2 py-0.5 text-[11px] font-semibold leading-[15px] tabular-nums text-white">
       {icon}
       {text}
     </span>
   );
 }
 
-/**
- * One clip on the shelf, drawn as a story card: the frame, whose it is in the
- * corner, how many have watched, and the name under it — `VibeCard` in
- * `screens/drops.dart`.
- *
- * The tile is 96×144, three points bigger than the Moments rail's own tile in
- * both directions and a touch taller again, so it holds its own beside a feed
- * column narrowed to a post's width. The face is in the top corner at 2 and the
- * watchers at the foot at 2, and the two are
- * the only things over the frame — a Vibe is watched, and how often is half of
- * what somebody scanning a rail is deciding between.
- *
- * A tile with no still is two answers, and they are not the same one. A clip
- * whose bytes are on the server but which the phone cut no poster for is a
- * blank to wait on — it plays when the tile is opened — while a clip whose
- * bytes have gone has neither a still nor a content URL, and only that one is
- * drawn as gone.
- */
 function VibeCard({ vibe, onOpen }: { vibe: Drop; onOpen: () => void }) {
-  const firstName = (vibe.author.name || vibe.author.username || "").split(" ")[0];
+  const firstName = (vibe.author.name || vibe.author.username || "").split(
+    " ",
+  )[0];
   const still = vibe.asset?.thumbnail_url ?? null;
   const others = Number(vibe.collab?.count ?? 0);
 
@@ -267,13 +296,11 @@ function VibeCard({ vibe, onOpen }: { vibe: Drop; onOpen: () => void }) {
     <button
       type="button"
       onClick={onOpen}
-      className="group w-[96px] shrink-0 snap-start text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-      aria-label={`${vibe.author.name || vibe.author.username}'s Vibe, ${count(vibe.views ?? 0)} views`} title={`${vibe.author.name || vibe.author.username}'s Vibe, ${count(vibe.views ?? 0)} views`}
+      className="group w-[110px] shrink-0 snap-start rounded-[10px] text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      aria-label={`${vibe.author.name || vibe.author.username}'s Vibe, ${count(vibe.views ?? 0)} views`}
+      title={`${vibe.author.name || vibe.author.username}'s Vibe, ${count(vibe.views ?? 0)} views`}
     >
-      {/* The tile is the picture and nothing else, so the cover is the whole of
-          it: the veil is handed the clip's own thumbnail to blur behind its
-          panel rather than a frame of the clip, because a rail is scanned. */}
-      <span className="relative block h-[144px] w-[96px] overflow-hidden rounded-[16px] bg-[color-mix(in_srgb,var(--accent)_10%,var(--card))] ring-1 ring-[color-mix(in_srgb,var(--ink)_8%,transparent)] transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[0_10px_24px_rgb(19_19_26_/_0.12)] group-focus-visible:ring-2 group-focus-visible:ring-accent">
+      <span className="relative block h-[168px] w-[110px] overflow-hidden rounded-[10px] bg-[color-mix(in_srgb,var(--accent)_10%,var(--card))] ring-1 ring-[color-mix(in_srgb,var(--ink)_8%,transparent)] transition duration-200 group-hover:ring-[color-mix(in_srgb,var(--ink)_18%,transparent)] group-focus-visible:ring-2 group-focus-visible:ring-accent">
         <SensitiveVeil
           sensitive={Boolean(vibe.sensitive)}
           openable={Boolean(vibe.openable)}
@@ -284,7 +311,7 @@ function VibeCard({ vibe, onOpen }: { vibe: Drop; onOpen: () => void }) {
             <AuthedImage
               src={still}
               alt={`${firstName}'s Vibe`}
-              className="block size-full transition duration-200 group-hover:scale-[1.03]"
+              className="block size-full transition duration-200 group-hover:scale-[1.02]"
             />
           ) : vibe.asset?.content_url ? (
             // The clip is on the server and the phone cut no poster: a blank to
@@ -297,23 +324,30 @@ function VibeCard({ vibe, onOpen }: { vibe: Drop; onOpen: () => void }) {
           )}
         </SensitiveVeil>
 
-        <span className="absolute start-2 top-2 flex rounded-full bg-card p-[2px] shadow-[0_2px_8px_rgb(8_8_12_/_0.18)]">
-          <Avatar user={vibe.author} size={28} />
+        <span className="absolute start-1.5 top-1.5 block size-9 rounded-full bg-card shadow-[0_0_8px_rgb(8_8_12_/_0.22)] ring-1 ring-[color-mix(in_srgb,var(--ink)_10%,transparent)]">
+          <Avatar user={vibe.author} size={36} className="p-[3px]" />
         </span>
-        <span className="absolute bottom-2 start-2">
-          <Pill icon={<Play className="size-3 fill-current" aria-hidden />} text={count(vibe.views ?? 0)} />
+        <span className="absolute bottom-1.5 start-1.5">
+          <Pill
+            icon={<Play className="size-3 fill-current" aria-hidden />}
+            text={count(vibe.views ?? 0)}
+          />
         </span>
-        {/* The other names, as a count and nothing more: the tile is 96 wide
-            and a name on the same line would be an ellipsis. The word for it
-            is on the card this opens. */}
+        {/* The other names, as a count and nothing more: a name on the same line
+            would be an ellipsis. The word for it is on the card this opens. */}
         {others > 1 ? (
-          <span className="absolute bottom-2 end-2">
-            <Pill icon={<Users className="size-3" aria-hidden />} text={count(others)} />
+          <span className="absolute bottom-1.5 end-1.5">
+            <Pill
+              icon={<Users className="size-3" aria-hidden />}
+              text={count(others)}
+            />
           </span>
         ) : null}
       </span>
-      <span className="mt-2 flex w-[96px] items-center gap-1">
-        <span className="truncate text-[12px] font-semibold text-ink">{firstName}</span>
+      <span className="mt-1 flex w-[112px] items-center gap-1">
+        <span className="truncate text-[12.5px] font-semibold text-ink">
+          {firstName}
+        </span>
         {vibe.author.verified ? <VerifiedTick size={12} /> : null}
       </span>
     </button>
@@ -335,14 +369,16 @@ function CreateRow({
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left transition hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]"
+      className="flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]"
     >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-accent">
+      <span className="flex size-8 shrink-0 items-center justify-center text-dim">
         {icon}
       </span>
       <span className="min-w-0">
-        <span className="block text-[13px] font-extrabold">{label}</span>
-        <span className="block text-[10.5px] text-dim">{line}</span>
+        <span className="block text-[14px] font-semibold leading-5">
+          {label}
+        </span>
+        <span className="block text-[12px] leading-4 text-dim">{line}</span>
       </span>
     </button>
   );
@@ -367,6 +403,10 @@ export function DropsPage() {
     modeParam === "video"
       ? modeParam
       : "drop";
+
+  useEffect(() => {
+    setSoundMuted(false);
+  }, []);
 
   // Both shelves' options live in `features/drops/feedQueries.ts` because this
   // page is not their only reader: the prefetcher warms them by the same
@@ -408,7 +448,8 @@ export function DropsPage() {
   const shelf = useMemo(() => shelfOrder(vibeRows, salt), [vibeRows, salt]);
   const vibeParam = params.get("vibe");
   /** Where a clip stands in the walk, which is the shelf's own order. */
-  const vibeAt = (id: unknown) => shelf.findIndex((vibe) => String(vibe.id) === String(id));
+  const vibeAt = (id: unknown) =>
+    shelf.findIndex((vibe) => String(vibe.id) === String(id));
 
   /**
    * A clip the walk was opened on that the shelf has never held.
@@ -491,22 +532,27 @@ export function DropsPage() {
     // tile afterwards has to open on that tile rather than on the video somebody
     // pressed ten minutes ago. See [walk].
     setWalkLead(null);
-    setParams((current) => {
-      const copy = new URLSearchParams(current);
-      copy.delete("vibe");
-      return copy;
-    }, { replace: true });
+    setParams(
+      (current) => {
+        const copy = new URLSearchParams(current);
+        copy.delete("vibe");
+        return copy;
+      },
+      { replace: true },
+    );
   }
 
   const drops = useMemo(() => {
-    const seen = new Set<string>();
-    return (feed.data?.pages ?? [])
-      .flatMap((page) => page.results)
-      .filter((drop) => {
-        if (seen.has(drop.id)) return false;
+    const out: Drop[] = [];
+    for (const page of feed.data?.pages ?? []) {
+      const seen = new Set<string>();
+      for (const drop of page.results) {
+        if (seen.has(drop.id)) continue;
         seen.add(drop.id);
-        return true;
-      });
+        out.push(drop);
+      }
+    }
+    return out;
   }, [feed.data]);
 
   // An empty first page is two answers and the server says which: a corpus
@@ -531,7 +577,10 @@ export function DropsPage() {
   // An exhausted feed is not a sentence about having read everything: it is
   // wherever the shelf is still holding past the rail. See `filledWithVibes`.
   const filling = caughtUp && !drops.length;
-  const filled = useMemo(() => (filling ? filledWithVibes(shelf) : []), [filling, shelf]);
+  const filled = useMemo(
+    () => (filling ? filledWithVibes(shelf) : []),
+    [filling, shelf],
+  );
 
   /**
    * The feed as it is drawn: the drops the server dealt, with clips woven in.
@@ -543,9 +592,7 @@ export function DropsPage() {
    */
   const woven = useMemo(
     () =>
-      filled.length
-        ? filled
-        : mixedFeed({ drops, vibes: shelf, share, salt }),
+      filled.length ? filled : mixedFeed({ drops, vibes: shelf, share, salt }),
     [filled, drops, shelf, share, salt],
   );
 
@@ -597,7 +644,9 @@ export function DropsPage() {
   }, [woven, spots, closedShelves]);
 
   function dropShelf(spot: SuggestSpot) {
-    setClosedShelves((current) => new Set(current).add(`${spot.after}-${spot.kind}`));
+    setClosedShelves((current) =>
+      new Set(current).add(`${spot.after}-${spot.kind}`),
+    );
   }
 
   function closeShelf(spot: SuggestSpot) {
@@ -625,23 +674,29 @@ export function DropsPage() {
   // been read to its end.
   const more = filling ? vibes : feed;
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = more;
+  const fed = useRef(0);
   useEffect(() => {
     const node = foot.current;
     if (!node || !hasNextPage || isFetchingNextPage) return;
-    const watcher = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return;
-        void fetchNextPage();
-      },
-      // Two thousand pixels is roughly three cards of lead. The first byte
-      // from this server takes hundreds of milliseconds, so a margin measured
-      // in one screen arrived with the reader already at the foot — and the
-      // foot is where the spinner was. The fetch now starts while there is
-      // still something left to read.
-      { rootMargin: "2000px 0px" },
-    );
-    watcher.observe(node);
-    return () => watcher.disconnect();
+    // How far above the fold the foot starts asking. Two thousand pixels is
+    // roughly three cards of lead: the first byte from this server takes
+    // hundreds of milliseconds, so a margin measured in one screen arrived with
+    // the reader already at the foot — and the foot is where the spinner was.
+    const near = () => node.getBoundingClientRect().top - window.innerHeight < 2000;
+    const ask = () => {
+      if (near()) void fetchNextPage();
+    };
+    // The phone asks from its scroll listener and nowhere else, which is what
+    // keeps a page that deals nothing new from becoming an endless round of
+    // requests: the reader has to keep pushing for the next one. A list that
+    // grew since the last ask gets one for free, so the first screen never
+    // waits on a thumb.
+    if (woven.length > fed.current) {
+      fed.current = woven.length;
+      ask();
+    }
+    document.addEventListener("scroll", ask, { capture: true, passive: true });
+    return () => document.removeEventListener("scroll", ask, { capture: true });
   }, [hasNextPage, isFetchingNextPage, fetchNextPage, woven.length]);
 
   /**
@@ -700,18 +755,24 @@ export function DropsPage() {
   }
 
   return (
-    <div className="pb-[calc(92px+env(safe-area-inset-bottom,0px))] md:pb-24">
+    <div className="pb-[calc(88px+env(safe-area-inset-bottom,0px))] md:pb-28">
       <PageHeader
         title="Drops"
         subtitle="The room you keep"
+        width="max-w-[1240px] md:ps-[50px]"
         actions={
           <>
-            <Link to="/app/alerts" className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" aria-label="Notices" title="Notices">
-              <Bell className="size-[18px]" />
+            <Link
+              to="/app/alerts"
+              className="inline-flex size-10 flex-none items-center justify-center rounded-full text-dim transition-colors hover:bg-ink-6 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              aria-label="Notices"
+              title="Notices"
+            >
+              <Bell className="size-5" />
             </Link>
             <Button
               size="sm"
-              icon={<Plus className="size-4" />}
+              icon={<Plus className="size-5" />}
               onClick={() => setCreateOpen(true)}
               className="min-h-9"
               aria-haspopup="dialog"
@@ -721,102 +782,74 @@ export function DropsPage() {
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
-              className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
-              aria-label="More" title="More"
+              className="inline-flex size-10 flex-none items-center justify-center rounded-full text-dim transition-colors hover:bg-ink-6 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              aria-label="More"
+              title="More"
             >
-              <MoreVertical className="size-[18px]" />
+              <MoreVertical className="size-5" />
             </button>
           </>
         }
       />
 
-      {/* A feed is a column, not a page. The grid below this breakpoint was one
-          column the whole width of the window, so a card on a 1440-point screen
-          was drawn the whole width of the window with a picture inside it that had narrowed
-          itself to a third of that — the owner's report of 2026-11-06, *"width
-          bahut jyada hai"*, beside a photograph of exactly that card. The feed
-          is capped at a post's own width, so the same
-          card is the same card at every size. A post is read at 390 points on
-          the phone this is a port of, and 470 points is the closest thing to it
-          on a desktop. */}
-      <div className="mx-auto grid w-full max-w-[860px] gap-6 px-3 pt-1 sm:px-4 md:px-7 xl:grid-cols-[minmax(0,470px)_300px] xl:justify-center xl:gap-8">
-        <div className="mx-auto w-full min-w-0 max-w-[470px] space-y-3">
-          <Link
-            to="/app/kids"
-            className="flex items-center gap-3 rounded-[20px] border border-line bg-card px-4 py-3 shadow-[0_8px_24px_rgb(19_19_26_/_0.04)] transition hover:border-accent/40"
-          >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-[13px] bg-[var(--accent-soft)] text-accent">
-              <Baby className="size-5" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px] font-extrabold">
-                Kids
-              </span>
-              <span className="mt-0.5 block truncate text-[11.5px] text-dim">
-                Pictures, clips and stories picked for children.
-              </span>
-            </span>
-            <ArrowRight className="size-4 shrink-0 text-dim" />
-          </Link>
-          {rail.length ? (
-            <section
-              aria-labelledby="drops-vibe-heading"
-              className="overflow-hidden rounded-[20px] border border-line bg-card shadow-[0_8px_24px_rgb(19_19_26_/_0.04)]"
-            >
-              <SectionHead
-                id="drops-vibe-heading"
-                title="Vibe"
-                // Both or neither: a `SectionHead` draws the button when it is
-                // given a word, and a word with no handler is a button that does
-                // nothing.
-                action={rail[0] ? "See all" : undefined}
-                onAction={rail[0] ? () => openVibe(rail[0]) : undefined}
-              />
-              <div className="no-scrollbar flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-4 px-4 pb-4">
-                {/* A row and not the whole shelf: the walk is where clips are
-                    watched, and the hands it asks for as the thumb reaches
-                    them would otherwise grow this rail without end — a dozen
-                    tiles whose pictures nobody has scrolled to yet. A tile
-                    opens the walk at its place *in the shelf*, which is not its
-                    place on the strip: the strip is the shelf less the clips
-                    the feed below is already drawing. */}
-                {rail.map((vibe) => (
-                  <VibeCard key={vibe.id} vibe={vibe} onOpen={() => openVibe(vibe)} />
-                ))}
-              </div>
-            </section>
-          ) : null}
+      <div className="mx-auto w-full max-w-[1240px] px-4 md:px-7 xl:max-w-none xl:px-0">
+        <div className="flex justify-center pt-1 xl:grid xl:grid-cols-[1fr_minmax(0,540px)_1fr_300px_1fr]">
+          <div className="min-w-0 w-full max-w-[430px] xl:col-start-2 xl:max-w-[540px]">
+            {rail.length ? (
+              <section aria-labelledby="drops-vibe-heading" className="mb-2">
+                <SectionHead
+                  id="drops-vibe-heading"
+                  title="Vibes"
+                  action={rail[0] ? "See all" : undefined}
+                  onAction={rail[0] ? () => openVibe(rail[0]) : undefined}
+                />
+                <div className="no-scrollbar -mx-1 flex snap-x snap-mandatory scroll-px-1 gap-2 overflow-x-auto px-1 pb-1">
+                  {rail.map((vibe) => (
+                    <VibeCard
+                      key={vibe.id}
+                      vibe={vibe}
+                      onOpen={() => openVibe(vibe)}
+                    />
+                  ))}
+                </div>
+              </section>
+            ) : null}
 
-          <section aria-labelledby="drops-for-you-heading">
-            <SectionHead id="drops-for-you-heading" title="For you" />
-            {feed.isLoading ? (
-              <div className="space-y-3" aria-hidden>
-                {[0, 1, 2].map((row) => (
-                  <div key={row} className="rounded-control border border-line bg-card p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] size-10 rounded-full" />
-                      <div className="flex-1 space-y-2">
-                        <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] h-3 w-32 rounded-full" />
-                        <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] h-2.5 w-24 rounded-full" />
+            <section aria-labelledby="drops-for-you-heading">
+              <SectionHead
+                id="drops-for-you-heading"
+                title=""
+                className={cn(rail.length && "border-t border-line pt-2")}
+              />
+              {feed.isLoading ? (
+                <div className="space-y-4" aria-hidden>
+                  {[0, 1, 2].map((row) => (
+                    <div key={row} className="space-y-3 py-2">
+                      <div className="flex items-center gap-3">
+                        <div className="relative size-10 overflow-hidden rounded-full bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']" />
+                        <div className="flex-1 space-y-2">
+                          <div className="relative h-3 w-32 overflow-hidden rounded-full bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']" />
+                          <div className="relative h-2.5 w-24 overflow-hidden rounded-full bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']" />
+                        </div>
                       </div>
+                      <div className="space-y-2">
+                        <div className="relative h-3 w-full overflow-hidden rounded-full bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']" />
+                        <div className="relative h-3 w-3/4 overflow-hidden rounded-full bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']" />
+                      </div>
+                      <div className="relative mt-3 aspect-[4/3] w-full overflow-hidden rounded-[16px] bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']" />
                     </div>
-                    <div className="mt-4 space-y-2">
-                      <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] h-3 w-full rounded-full" />
-                      <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] h-3 w-3/4 rounded-full" />
-                    </div>
-                    <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] mt-3 h-48 w-full rounded-xl" />
-                  </div>
-                ))}
-              </div>
-            ) : feed.isError ? (
-              <div className="rounded-control border border-line bg-card">
-                <ErrorState error={feed.error} onRetry={() => void feed.refetch()} />
-              </div>
-            ) : woven.length === 0 ? (
-              <div className="rounded-control border border-line bg-card">
+                  ))}
+                </div>
+              ) : feed.isError ? (
+                <ErrorState
+                  error={feed.error}
+                  onRetry={() => void feed.refetch()}
+                />
+              ) : woven.length === 0 ? (
                 <EmptyState
-                  icon={<Sparkles className="size-6" />}
-                  title={caughtUp ? "You've seen the whole feed" : "Nothing here yet"}
+                  title={
+                    caughtUp ? "You've seen the whole feed" : "Nothing here yet"
+                  }
                   body={
                     caughtUp
                       ? "New drops land here as people post them. Pull it up again later."
@@ -824,78 +857,81 @@ export function DropsPage() {
                   }
                   action={
                     <div className="flex gap-2">
-                      <Link to="/app/search" className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-transparent bg-accent text-on-accent hover:[&:not(:disabled)]:brightness-105">Find people</Link>
-                      <Button variant="secondary" icon={<Plus className="size-4" />} onClick={() => openComposer("drop")}>Post something</Button>
+                      <Button onClick={() => navigate("/app/search")}>
+                        Find people
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        icon={<Plus className="size-4" />}
+                        onClick={() => openComposer("drop")}
+                      >
+                        Post something
+                      </Button>
                     </div>
                   }
                 />
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {feedRows.map((row) =>
-                  "spot" in row ? (
-                    <SuggestShelf
-                      key={`shelf-${row.spot.after}-${row.spot.kind}`}
-                      kind={row.spot.kind}
-                      onShown={(kind) => {
-                        rememberShown(account, kind);
-                      }}
-                      onClose={() => closeShelf(row.spot)}
-                      onEmpty={() => dropShelf(row.spot)}
-                    />
-                  ) : (
-                    <div key={row.drop.id} className="feed-item">
-                    <DropCard
-                      drop={row.drop}
-                    // Each card is its own box: a card below the fold is not laid
-                    // out or painted until the scroll nears it, which is what
-                    // keeps a fifty-drop feed's first paint as cheap as a five.
-                    // A clip in the feed has somewhere to be opened, and it is
-                    // the same place whether it is a Vibe the weave wove in or a
-                    // plain video somebody posted: the walk. The app's own rule —
-                    // `DropVideo.onOpen` is `isVibe ? openVibe : _openFrame`, and
-                    // `_openFrame` is `openClip`, which is `openVibe`. The owner's
-                    // report of 2026-11-06 is that this was missing here: *"app me
-                    // drops ke for you post me video post par click karne par ek
-                    // dusare page me wo video open hota hai waise isme nahi ho
-                    // raha hai"*.
-                    //
-                    // A picture is still left alone, which is the app's answer
-                    // too: nothing on the phone happens on a tap on a still.
-                    onOpen={dropIsClip(row.drop) ? () => openVibe(row.drop) : undefined}
-                    onRemoved={forget}
-                  />
-                  </div>
-                  ),
-                )}
-                {filling ? (
-                  vibes.hasNextPage ? (
-                    <div ref={foot} className="flex justify-center py-4">
-                      {vibes.isFetchingNextPage ? (
-                        <span className="size-5 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-label="Loading more clips"  />
+              ) : (
+                <div>
+                  {feedRows.map((row, at) =>
+                    "spot" in row ? (
+                      <SuggestShelf
+                        key={`shelf-${row.spot.after}-${row.spot.kind}`}
+                        kind={row.spot.kind}
+                        onShown={(kind) => {
+                          rememberShown(account, kind);
+                        }}
+                        onClose={() => closeShelf(row.spot)}
+                        onEmpty={() => dropShelf(row.spot)}
+                      />
+                    ) : (
+                      <div key={`${row.drop.id}:${at}`} className="feed-item">
+                        <DropCard
+                          drop={row.drop}
+                          onOpen={
+                            dropIsClip(row.drop)
+                              ? () => openVibe(row.drop)
+                              : undefined
+                          }
+                          onRemoved={forget}
+                        />
+                      </div>
+                    ),
+                  )}
+                  {filling ? (
+                    vibes.hasNextPage ? (
+                      <div ref={foot} className="flex justify-center py-6">
+                        {vibes.isFetchingNextPage ? (
+                          <span
+                            className="size-5 animate-spin rounded-full border-2 border-accent border-t-transparent"
+                            aria-label="Loading more clips"
+                          />
+                        ) : null}
+                      </div>
+                    ) : (
+                      <p className="py-6 text-center text-[12px] text-dim">
+                        That is everything for now
+                      </p>
+                    )
+                  ) : feed.hasNextPage ? (
+                    <div ref={foot} className="flex justify-center py-6">
+                      {feed.isFetchingNextPage ? (
+                        <span
+                          className="size-5 animate-spin rounded-full border-2 border-accent border-t-transparent"
+                          aria-label="Loading more drops"
+                        />
                       ) : null}
                     </div>
                   ) : (
-                    <p className="flex items-center justify-center gap-1.5 py-5 text-center text-[10.5px] font-semibold text-dim">
-                      <Sparkles className="size-3.5 text-accent" /> That&apos;s everything for now
+                    <p className="py-6 text-center text-[12px] text-dim">
+                      You have seen the whole feed
                     </p>
-                  )
-                ) : feed.hasNextPage ? (
-                  <div ref={foot} className="flex justify-center py-4">
-                    {feed.isFetchingNextPage ? (
-                      <span className="size-5 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-label="Loading more drops"  />
-                    ) : null}
-                  </div>
-                ) : (
-                  <p className="flex items-center justify-center gap-1.5 py-5 text-center text-[10.5px] font-semibold text-dim">
-                    <Sparkles className="size-3.5 text-accent" /> You&apos;ve seen the whole feed
-                  </p>
-                )}
-              </div>
-            )}
-          </section>
+                  )}
+                </div>
+              )}
+            </section>
+          </div>
+          {wide ? <Aside /> : null}
         </div>
-        {wide ? <Aside /> : null}
       </div>
 
       <Modal
@@ -909,7 +945,7 @@ export function DropsPage() {
           <CreateRow
             icon={<ImagePlus className="size-4" />}
             label="Drop"
-            line="Pictures, in a run"
+            line="A run of pictures"
             onClick={() => {
               setCreateOpen(false);
               openComposer("drop");
@@ -918,7 +954,7 @@ export function DropsPage() {
           <CreateRow
             icon={<StickyNote className="size-4" />}
             label="Note"
-            line="Words and nothing else"
+            line="Words only"
             onClick={() => {
               setCreateOpen(false);
               openComposer("note");
@@ -936,7 +972,7 @@ export function DropsPage() {
           <CreateRow
             icon={<Video className="size-4" />}
             label="Video"
-            line="A clip for the Videos tab"
+            line="Goes to the Videos tab"
             onClick={() => {
               setCreateOpen(false);
               openComposer("video");
@@ -945,7 +981,7 @@ export function DropsPage() {
           <CreateRow
             icon={<Music2 className="size-4" />}
             label="Sound"
-            line="A recording, on its own shelf"
+            line="A recording"
             onClick={() => {
               setCreateOpen(false);
               openComposer("sound");
@@ -954,7 +990,7 @@ export function DropsPage() {
           <CreateRow
             icon={<BarChart3 className="size-4" />}
             label="Poll"
-            line="Ask a question"
+            line="A question"
             onClick={() => {
               setCreateOpen(false);
               openComposer("poll");
@@ -963,7 +999,7 @@ export function DropsPage() {
           <CreateRow
             icon={<Sparkles className="size-4" />}
             label="Moment"
-            line="For a day"
+            line="Up for a day"
             onClick={() => {
               setCreateOpen(false);
               navigate("/app/moments?compose=1");
@@ -996,9 +1032,9 @@ export function DropsPage() {
         // either kind and a clip is not in the feed's own pages.
         drop={
           editId
-            ? drops.find((row) => String(row.id) === editId) ??
+            ? (drops.find((row) => String(row.id) === editId) ??
               shelf.find((row) => String(row.id) === editId) ??
-              null
+              null)
             : null
         }
         dropId={editId ?? undefined}
@@ -1045,7 +1081,8 @@ export function DropsPage() {
           // one, which is `Drops.vibeBatch` in the app: the walk never runs out
           // while the shelf has more.
           onNeedMore={() => {
-            if (vibes.hasNextPage && !vibes.isFetchingNextPage) void vibes.fetchNextPage();
+            if (vibes.hasNextPage && !vibes.isFetchingNextPage)
+              void vibes.fetchNextPage();
           }}
           // The bar's camera: the reel is where a clip is watched, so it is
           // also one of the two ways another one is put up.

@@ -51,7 +51,12 @@ export function adaptSequentialComposition(pieces: readonly Piece[], width: numb
       sourceEnd: piece.freeze ? piece.freeze.sourceTime + 0.001 : piece.end,
       speed: piece.freeze ? 1 : piece.speed, reverse: piece.reverse, freezeSourceTime: piece.freeze?.sourceTime,
       transform: { x: { value: 0.5 + (piece.transform?.x ?? 0), keyframes: offsetFrames("x", 0.5) }, y: { value: 0.5 + (piece.transform?.y ?? 0), keyframes: offsetFrames("y", 0.5) }, width: { value: size.width * (piece.transform?.scale ?? 1), keyframes: scaleFrames }, height: { value: size.height * (piece.transform?.scale ?? 1), keyframes: keyframes?.scale?.map(frame => ({ ...frame, value: frame.value * size.height })) }, rotation: { value: piece.transform?.rotation ?? 0, keyframes: keyframes?.rotation }, opacity: { value: piece.opacity ?? 1, keyframes: keyframes?.opacity }, flipX: piece.transform?.flipX, flipY: piece.transform?.flipY, crop: piece.crop, fit: piece.fit },
-      volume: fixed(piece.muted ? 0 : 1),
+      volume: fixed(piece.muted ? 0 : Math.max(0, piece.gain ?? 1)),
+      pan: fixed(Math.max(-1, Math.min(1, piece.pan ?? 0))),
+      fadeIn: Math.max(0, piece.fadeIn ?? 0),
+      fadeOut: Math.max(0, piece.fadeOut ?? 0),
+      adjustments: piece.adjustments,
+      adjustmentKeyframes: piece.adjustmentKeyframes,
     };
     time += duration;
     return clip;

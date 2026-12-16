@@ -4,6 +4,8 @@ export interface Piece {
   id: string;
   file: File;
   url: string;
+  /** Optional ingest-generated low-resolution source used only for preview. */
+  previewUrl?: string;
   span: number;
   start: number;
   end: number;
@@ -13,6 +15,11 @@ export interface Piece {
   /** Hold one decoded source frame for a fixed project duration. */
   freeze?: { sourceTime: number; duration: number };
   muted: boolean;
+  /** Original clip gain and envelope, applied by preview and deterministic export. */
+  gain?: number;
+  pan?: number;
+  fadeIn?: number;
+  fadeOut?: number;
   width: number;
   height: number;
   opacity?: number;
@@ -20,7 +27,10 @@ export interface Piece {
   /** 0..1 effect strength, optionally automated on the project clock. */
   effectAmount?: number;
   effectKeyframes?: NumberKeyframe[];
+  effectStack?: EffectLayer[];
   adjustments?: ColorAdjustments;
+  /** Optional project-time automation for individual color controls. */
+  adjustmentKeyframes?: Partial<Record<keyof ColorAdjustments, NumberKeyframe[]>>;
   /** Normalized source crop rectangle, before canvas fitting. */
   crop?: CropRect;
   fit?: "cover" | "contain";
@@ -67,6 +77,8 @@ export interface Layer {
   id: string;
   file: File;
   url: string;
+  /** Optional ingest-generated low-resolution source used only for preview. */
+  previewUrl?: string;
   gain: number;
   /** Project-time gain automation for added audio/voice layers. */
   keyframes?: NumberKeyframe[];
@@ -84,7 +96,8 @@ export interface Layer {
 }
 
 export type OverlayKeyframeField = "x" | "y" | "width" | "height" | "rotation" | "opacity";
-export type EffectPreset = "none" | "brighten" | "contrast" | "grayscale" | "sepia" | "saturate" | "blur" | "sharpen" | "sharpness" | "exposure" | "temperature" | "hue" | "highlights" | "shadows" | "gamma" | "fade" | "zoom" | "mirror";
+export type EffectPreset = "none" | "brighten" | "contrast" | "grayscale" | "sepia" | "saturate" | "blur" | "sharpen" | "sharpness" | "exposure" | "temperature" | "hue" | "highlights" | "shadows" | "gamma" | "fade" | "zoom" | "mirror" | "glow" | "pixelation" | "mosaic" | "noise" | "film-grain" | "rgb-split" | "glitch" | "light-leak" | "chromatic-aberration";
+export interface EffectLayer { effect: EffectPreset; amount: number; enabled?: boolean; /** Clip-relative active window, normalized 0..1. */ start?: number; end?: number }
 
 /** Per-clip color correction values. Zero is the neutral value. */
 export interface ColorAdjustments {
@@ -131,7 +144,10 @@ export interface VisualOverlay {
   /** 0..1 effect strength, optionally automated on the project clock. */
   effectAmount?: number;
   effectKeyframes?: NumberKeyframe[];
+  effectStack?: EffectLayer[];
   adjustments?: ColorAdjustments;
+  /** Optional project-time automation for individual color controls. */
+  adjustmentKeyframes?: Partial<Record<keyof ColorAdjustments, NumberKeyframe[]>>;
   /** Normalized source crop rectangle, before destination transforms. */
   crop?: CropRect;
   /** Preserve source aspect ratio inside the destination box when set to contain. */
@@ -150,7 +166,7 @@ export interface VisualOverlay {
   anchorX?: number;
   anchorY?: number;
   keyframes?: Partial<Record<OverlayKeyframeField, NumberKeyframe[]>>;
-  id: string; file: File; url: string;
+  id: string; file: File; url: string; /** Optional preview-only proxy source. */ previewUrl?: string;
   start: number; end: number; x: number; y: number; width: number; height: number;
 }
 
@@ -188,6 +204,16 @@ export function newId(prefix: string) {
 export function pieceRun(piece: Piece) {
   if (piece.freeze) return Math.max(0, piece.freeze.duration);
   return Math.max(0, (piece.end - piece.start) / piece.speed);
+}
+
+/** Validate source timing before export or timeline arithmetic. */
+export function validatePieceTiming(piece: Piece): void {
+  if (![piece.start, piece.end, piece.speed].every(Number.isFinite) || piece.start < 0 || piece.end <= piece.start || piece.speed <= 0) {
+    throw new RangeError("Piece timing is invalid.");
+  }
+  if (piece.freeze && (!Number.isFinite(piece.freeze.sourceTime) || !Number.isFinite(piece.freeze.duration) || piece.freeze.duration <= 0 || piece.freeze.sourceTime < piece.start || piece.freeze.sourceTime >= piece.end)) {
+    throw new RangeError("Freeze timing is invalid.");
+  }
 }
 
 export function runLength(pieces: Piece[]) {
@@ -277,6 +303,12 @@ export function probePiece(file: File): Promise<Piece | null> {
       if (settled) return;
       settled = true;
       window.clearTimeout(timer);
+      element.onloadedmetadata = null;
+      element.onerror = null;
+      // The probe element is never used for playback after metadata is read.
+      // Release its decoder and keep only the blob URL on the returned piece.
+      element.removeAttribute("src");
+      element.load();
       if (!piece) URL.revokeObjectURL(url);
       resolve(piece);
     };

@@ -1,6 +1,7 @@
 import api from "@/config/axios";
 import { UPLOAD_TIMEOUT_MS } from "@/config/env";
 import type { Asset } from "@/types/api";
+import { ApiError } from "@/utils/errors";
 
 export interface UploadCallOptions {
   signal?: AbortSignal;
@@ -57,7 +58,7 @@ export const uploadService = {
 
   begin: async (
     body: { upload_id: string; kind: string; size: number; mime: string; name: string },
-    options: { signal?: AbortSignal } = {},
+    options: { signal?: AbortSignal; onProgress?: (sent: number) => void } = {},
   ): Promise<DirectTicket> => {
     const response = await api.post<DirectTicket>("/chat/assets/upload/", body, {
       signal: options.signal,
@@ -84,8 +85,46 @@ export const uploadService = {
     return response.data.asset ?? response.data;
   },
 
-  forget: async (upload: string): Promise<void> => {
-    await api.delete(`/chat/assets/upload/${upload}/`);
+  /**
+   * Send one multipart slice through the API when the bucket does not expose
+   * browser CORS. The server-side part proxy accepts the raw bytes (not a
+   * multipart envelope), so the request stays below the API body ceiling and
+   * avoids the R2 preflight that used to reset large uploads.
+   */
+  part: async (
+    upload: string,
+    number: number,
+    bytes: Blob,
+    options: { signal?: AbortSignal } = {},
+  ): Promise<{ number: number; etag: string }> => {
+    const response = await api.post<{ number?: number; etag?: string }>(
+      `/chat/assets/upload/${upload}/part/${number}/`,
+      bytes,
+      {
+        signal: options.signal,
+        timeout: UPLOAD_TIMEOUT_MS,
+        headers: { "Content-Type": "application/octet-stream" },
+        onUploadProgress: options.onProgress
+          ? (event) => {
+              if (event.lengthComputable) options.onProgress?.(event.loaded);
+            }
+          : undefined,
+      },
+    );
+    const etag = String(response.data?.etag ?? "").replace(/"/g, "").trim();
+    if (!etag) {
+      throw new ApiError("The server did not confirm this upload part.", {
+        code: "upload_part_unconfirmed",
+      });
+    }
+    return { number, etag };
+  },
+
+  forget: async (upload: string, options: { signal?: AbortSignal } = {}): Promise<void> => {
+    await api.delete(`/chat/assets/upload/${upload}/`, {
+      signal: options.signal,
+      timeout: UPLOAD_TIMEOUT_MS,
+    });
   },
 };
 export default uploadService;

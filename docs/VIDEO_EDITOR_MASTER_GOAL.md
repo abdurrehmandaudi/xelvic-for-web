@@ -4,6 +4,8 @@ Master goal ID: `XELVIC-VIDEO-EDITOR-MASTER`
 Status: **ACTIVE / IN_PROGRESS**  
 Created: 11 December 2026 (Asia/Calcutta)
 
+Latest QA note (2026-12-16): browser verification reached the Videos → Create → New video flow and opened the native picker successfully. No file was submitted; production API/R2 upload and publishing remain deployment-gated. Backend is explicitly frozen and its working tree is clean.
+
 ## Objective
 
 Complete, integrate, test, optimize and verify the approved Xelvic Studio professional video editor specification, including the original master brief, subsequent continuation directives and all 389 audit backlog items.
@@ -27,7 +29,7 @@ The original requirements have repeated variants and acceptance gates without a 
 
 Current evidence:
 
-- Full automated suite: **103 test files / 896 tests passed** (latest full regression).
+- Full automated suite: **119 test files / 987 tests passed** (latest full regression, 2026-12-16).
 - TypeScript: **pass**.
 - Production build: **pass**; Vite emits only large-chunk warnings.
 - Targeted editor/VibeSlide lint: **pass**.
@@ -57,6 +59,10 @@ Current evidence:
 | GOAL-17 | Independent audit/gap closure | IN_PROGRESS | Audit artifacts exist; actionable gaps remain and must be fixed |
 | GOAL-18 | Final production verification | BLOCKED | Browser/media access required for final gates |
 
+Latest verification (2026-12-16): frontend regression **119 files / 987 tests passed** after deterministic import/export, same-origin multipart upload proxy fallback, upload retry metadata, unavailable-error normalization, caption, autosave, multi-track, keyframed/anchor-aware overlay geometry, keyframed drag editing, rotation-aware canvas selection, shared canvas snapping for overlays/text, keyframe-safe keyboard nudging, original-clip gain/fade/pan parity with draft round-trip, color/effect/audio timeline automation markers, multi-file audio/overlay import, missing-audio duration handling, normalized layer timing projection into export snapshots, metadata-probe lifecycle coverage, offset video-overlay audio-window correction and long-media QA work. PostgreSQL/R2 publishing and some browser accessibility/memory gates remain unverified.
+
+Latest implementation increment (2026-12-14): creative effect presets now include deterministic intensity-scaled pixelation, mosaic, noise, film grain, RGB split, glitch, light leak and chromatic aberration in the shared preview/export path, with inspector controls and renderer assertions. Browser pixel and real-media acceptance remain unverified.
+
 ## Active work queue
 
 1. Keep `StudioProject` authoritative across timeline, state, preview, persistence and export rather than validation-only; active Timeline now consumes normalized rows, while mutation/state ownership still migrates.
@@ -74,3 +80,7 @@ The active coordinator may use the available sub-agent slots for architecture, e
 ## Completion gates
 
 The goal may be marked `COMPLETE` only when no actionable implementation/integration defects remain, all original requirements and AUD-001…AUD-389 have evidence-backed dispositions, the normalized model is active, true multi-track/transition/keyframe workflows work through preview and export, build/tests/lint pass, and applicable browser/media/publishing gates are evaluated. Until then the native goal status remains active.
+
+## Scope constraint (2026-12-15)
+
+Per the user’s explicit instruction, backend code and backend configuration are out of scope for the remaining editor work. Do not modify `xelvic/backend`; continue implementation, testing, and documentation on the frontend/editor side only. Existing backend limitations or environment failures should be recorded as evidence, not “fixed” through new backend changes.

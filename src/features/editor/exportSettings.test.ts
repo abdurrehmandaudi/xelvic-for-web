@@ -5,8 +5,9 @@ describe("export settings", () => {
   it("supplies publishing defaults for valid canvas dimensions", () => {
     expect(normalizeExportSettings({ width: 640, height: 358, fps: 30 })).toEqual({ format: "mp4", width: 640, height: 358, fps: 30, videoBitrate: 4_000_000, audioBitrate: 128_000 });
   });
-  it("rejects invalid bitrate and unsupported frame rate", () => {
-    expect(() => normalizeExportSettings({ width: 640, height: 360, fps: 60 })).toThrow(/frame rates/);
+  it("accepts common high-frame-rate delivery and rejects unsupported rates", () => {
+    expect(normalizeExportSettings({ width: 640, height: 360, fps: 60 }).fps).toBe(60);
+    expect(() => normalizeExportSettings({ width: 640, height: 360, fps: 61 })).toThrow(/frame rates/);
     expect(() => normalizeExportSettings({ width: 640, height: 360, fps: 30, videoBitrate: 1 })).toThrow(/bitrate/);
   });
   it("reports video and audio capabilities independently", async () => {

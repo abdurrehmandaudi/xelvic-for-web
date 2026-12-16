@@ -68,6 +68,8 @@ export function moveTimelineSelection(state: MultiTrackTimelineState, trackId: s
   let next = project;
   for (const clip of selected) {
     const source = next.composition.tracks.find(track => track.id === clip.trackId);
+    const expectedKind = clip.kind === "audio" ? "audio" : "visual";
+    if (target.kind !== expectedKind) throw new Error("Clip cannot move to an incompatible track.");
     if (source?.locked || target.locked) throw new Error("Unlock both tracks first.");
     next = moveProjectClip(next, clip.id, trackId, Math.max(0, clip.start + appliedDelta));
   }
@@ -105,6 +107,9 @@ export function rippleDeleteTimelineSelection(state: MultiTrackTimelineState, po
   const all = state.project.composition.clips;
   const selectedClips = all.filter(clip => selected.has(clip.id));
   if (selectedClips.length !== selected.size) throw new Error("A selected clip does not exist.");
+  if (selectedClips.some(clip => state.project.composition.tracks.find(track => track.id === clip.trackId)?.locked)) {
+    throw new Error("Unlock the selected tracks first.");
+  }
   const ids = new Set(selected);
   if (policy === "linked-group") {
     const groups = new Set(selectedClips.map(clip => clip.groupId).filter((group): group is string => Boolean(group)));

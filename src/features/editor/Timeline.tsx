@@ -2,22 +2,28 @@ import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Minus, Plus, Maximize2 } from "lucide-react";
 import { clock, pieceRun, runBefore, type Layer, type Piece } from "./doc";
 import { rulerStep, rulerTicks, timeAtPixel, timelineTime } from "./timelineMath";
-import { requestThumbnail } from "./thumbnails";
+import { releaseThumbnailDecoder, requestThumbnail } from "./thumbnails";
 import { trimPieceByTimelineDelta, type TrimEdge } from "./clipOperations";
 import { snapTimelineTime, timelineRows, type MultiTrackTimelineState } from "./multiTrackTimeline";
 import type { CompositionTrack } from "./composition";
 import type { TransitionKind } from "./transitions";
 import { AudioWaveform } from "./AudioWaveform";
+import { canContainVideoAudio } from "./mediaKinds";
+import { previewMediaUrl } from "./previewSource";
+import { audioKeyframeTimes, compositionKeyframeTimes, overlayKeyframeTimes } from "./timelineKeyframes";
 
 /** A small, cancellable preview: never decode the full file into memory. */
 function useClipThumbnail(piece: Piece, visible: boolean) {
   const [image, setImage] = useState<string | null>(null);
+  const source = previewMediaUrl(piece);
+  const start = piece.start;
   useEffect(() => {
     if (!visible) return;
-    return requestThumbnail(piece.url, piece.start, setImage);
-  }, [piece.url, piece.start, visible]);
+    return requestThumbnail(source, start, setImage);
+  }, [source, start, visible]);
   return image;
 }
+
 
 function TimelineClip({ piece, selected, width, pixelsPerSecond, onSelect, onTrim, onMove, onDropClip }: {
   piece: Piece; selected: boolean; width: number; pixelsPerSecond: number; onSelect: () => void;
@@ -97,11 +103,12 @@ function TimelineClip({ piece, selected, width, pixelsPerSecond, onSelect, onTri
       onKeyDown={event => { if (!onMove || !event.altKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return; event.preventDefault(); event.stopPropagation(); onMove(event.key === "ArrowLeft" ? -1 : 1); }}>
       <span className="absolute inset-x-3 bottom-0 truncate bg-black/70 px-1 py-0.5 text-[10px] text-white">{piece.file.name} · {clock(pieceRun(preview))} · {piece.speed}×{piece.muted ? " · muted" : ""}</span>
     </button>
+    {canContainVideoAudio(piece.file) && <span className="pointer-events-auto absolute inset-x-3 top-1"><AudioWaveform file={piece.file} compact /></span>}
     {trimHandle("start")}{trimHandle("end")}
   </div>;
 }
 
-function TrackTrimHandle({ edge, clipId, kind, duration, onTrim }: { edge: "start" | "end"; clipId: string; kind: string; duration: number; onTrim: (id: string, edge: "start" | "end", delta: number) => void }) {
+function TrackTrimHandle({ edge, clipId, kind, duration, onTrim }: { edge: "start" | "end"; clipId: string; kind: string; duration: number; onTrim: (id: string, edge: "start" | "end" | "fadeIn" | "fadeOut", delta: number) => void }) {
   const cleanupRef = useRef<(() => void) | null>(null);
   useEffect(() => () => cleanupRef.current?.(), []);
   return <span role="slider" tabIndex={0} aria-label={`Trim ${kind} ${edge}`} aria-valuetext="Use arrow keys to adjust" className={`absolute inset-y-0 z-20 w-2 touch-none cursor-ew-resize bg-ink/30 focus-visible:outline ${edge === "start" ? "left-0" : "right-0"}`} onClick={event => event.stopPropagation()} onKeyDown={event => {
@@ -134,7 +141,7 @@ function TrackTrimHandle({ edge, clipId, kind, duration, onTrim }: { edge: "star
     window.addEventListener("pointercancel", cancelPointer, true);
     window.addEventListener("blur", cancel);
     try { event.currentTarget.setPointerCapture(pointerId); } catch { /* Window listeners handle release. */ }
-  }} />;
+  }}>{kind === "audio" && edge === "end" && <span className="absolute -top-4 right-0 flex gap-0.5 whitespace-nowrap text-[9px] text-accent"><span role="button" tabIndex={0} className="rounded bg-card px-0.5" aria-label="Decrease audio fade in" title="Decrease fade in" onClick={event => { event.stopPropagation(); onTrim(clipId, "fadeIn", -0.1); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onTrim(clipId, "fadeIn", -0.1); } }}>in−</span><span role="button" tabIndex={0} className="rounded bg-card px-0.5" aria-label="Increase audio fade in" title="Increase fade in" onClick={event => { event.stopPropagation(); onTrim(clipId, "fadeIn", 0.1); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onTrim(clipId, "fadeIn", 0.1); } }}>in+</span><span role="button" tabIndex={0} className="rounded bg-card px-0.5" aria-label="Decrease audio fade out" title="Decrease fade out" onClick={event => { event.stopPropagation(); onTrim(clipId, "fadeOut", -0.1); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onTrim(clipId, "fadeOut", -0.1); } }}>out−</span><span role="button" tabIndex={0} className="rounded bg-card px-0.5" aria-label="Increase audio fade out" title="Increase fade out" onClick={event => { event.stopPropagation(); onTrim(clipId, "fadeOut", 0.1); }} onKeyDown={event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); event.stopPropagation(); onTrim(clipId, "fadeOut", 0.1); } }}>out+</span></span>}</span>;
 }
 
 export function Timeline({ pieces, audioLayers = [], overlays = [], selected, at, markers = [], onAddMarker, onRemoveMarker, inPoint, outPoint, onSetInPoint, onSetOutPoint, onClearRange, onTrackRename, trackCollapsed = {}, onTrackCollapse, onAddTrack, onTrackDelete, onTrackCloseGaps, onSelect, onSeek, onTrim, onReorder, normalizedTimeline, normalizedSelected = [], onNormalizedSelect, onNormalizedDelete, onNormalizedRippleDelete, onNormalizedDuplicate, onNormalizedCopy, onNormalizedPaste, onNormalizedGroup, onNormalizedUngroup, onNormalizedSplit, onAddTransition, onTransitionDuration, onRemoveTransition, snapping = true, onSnappingChange, trackHeights, onTrackHeightChange, onTrackFlags, onTrackReorder, onTrackClipMove, onTrackClipTrim }: {
@@ -161,7 +168,7 @@ export function Timeline({ pieces, audioLayers = [], overlays = [], selected, at
   onAddTrack?: (kind: CompositionTrack["kind"]) => void;
   onTrackDelete?: (trackId: string) => void;
   onTrackCloseGaps?: (trackId: string) => void;
-  onTrackClipTrim?: (clipId: string, edge: "start" | "end", delta: number) => void;
+  onTrackClipTrim?: (clipId: string, edge: "start" | "end" | "fadeIn" | "fadeOut", delta: number) => void;
   normalizedSelected?: readonly string[];
   onNormalizedSelect?: (clipId: string, additive: boolean) => void;
   onNormalizedDelete?: () => void;
@@ -183,11 +190,13 @@ export function Timeline({ pieces, audioLayers = [], overlays = [], selected, at
   trackHeights?: Record<string, number>;
   onTrackHeightChange?: (trackId: string, height: number) => void;
 }) {
+  useEffect(() => () => releaseThumbnailDecoder(), []);
   const [zoom, setZoom] = useState(1);
   const [ripple, setRipple] = useState(false);
   const [contextMenu, setContextMenu] = useState<{ clipId: string; x: number; y: number } | null>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const [viewportWidth, setViewportWidth] = useState(900);
+  const [scrollLeft, setScrollLeft] = useState(0);
   useEffect(() => {
     const element = viewport.current;
     if (!element) return;
@@ -199,12 +208,23 @@ export function Timeline({ pieces, audioLayers = [], overlays = [], selected, at
   }, []);
   const duration = useMemo(() => pieces.reduce((sum, p) => sum + pieceRun(p), 0), [pieces]);
   const width = Math.max(1, viewportWidth * zoom);
+  // Normalized clips are absolutely positioned, so clips outside the viewport
+  // can be omitted without changing layout. Keep a generous time overscan so
+  // fast wheel/trackpad scrolling does not reveal blank edges.
+  const visibleTime = useMemo(() => {
+    if (!duration || width <= 0) return { start: 0, end: Number.POSITIVE_INFINITY };
+    const overscanPx = Math.max(320, viewportWidth);
+    return {
+      start: Math.max(0, (scrollLeft - overscanPx) / width * duration),
+      end: Math.min(duration, (scrollLeft + viewportWidth + overscanPx) / width * duration),
+    };
+  }, [duration, scrollLeft, viewportWidth, width]);
+  const visibleClip = (start: number, end: number) => end >= visibleTime.start && start <= visibleTime.end;
   const step = rulerStep(duration, width);
   const ticks = rulerTicks(duration, width);
-  const normalizedKeyframeTimes = useMemo(() => normalizedTimeline ? [...new Set(normalizedTimeline.project.composition.clips.flatMap(clip => [
-    ...(clip.transform.x.keyframes ?? []), ...(clip.transform.y.keyframes ?? []), ...(clip.transform.width.keyframes ?? []),
-    ...(clip.transform.height.keyframes ?? []), ...(clip.transform.rotation.keyframes ?? []), ...(clip.transform.opacity.keyframes ?? []), ...(clip.volume.keyframes ?? []), ...(clip.pan?.keyframes ?? []),
-  ].map(frame => frame.time).filter(time => Number.isFinite(time))))].sort((a, b) => a - b) : [], [normalizedTimeline]);
+  const normalizedProject = normalizedTimeline?.project;
+  const normalizedRows = useMemo(() => normalizedProject ? timelineRows(normalizedProject) : [], [normalizedProject]);
+  const normalizedKeyframeTimes = useMemo(() => normalizedTimeline ? [...new Set(normalizedTimeline.project.composition.clips.flatMap(compositionKeyframeTimes))].sort((a, b) => a - b) : [], [normalizedTimeline]);
   const selectedTransition = useMemo(() => {
     if (!normalizedTimeline || normalizedSelected.length !== 2) return null;
     const [first, second] = normalizedSelected;
@@ -231,6 +251,12 @@ export function Timeline({ pieces, audioLayers = [], overlays = [], selected, at
     if (!onTrackClipMove || !normalizedTimeline) return;
     const clip = normalizedTimeline.project.composition.clips.find(item => item.id === clipId);
     if (!clip) return;
+    const sourceTrack = normalizedTimeline.project.composition.tracks.find(track => track.id === clip.trackId);
+    const targetTrack = normalizedTimeline.project.composition.tracks.find(track => track.id === trackId);
+    // A locked lane is an editing barrier: reject both moving out of it and
+    // dropping another clip into it, including drag/drop paths that bypass the
+    // visual disabled affordance.
+    if (sourceTrack?.locked || targetTrack?.locked) return;
     const start = snapping ? snapTimelineTime(normalizedTimeline.project, rawStart, 0.08) : rawStart;
     onTrackClipMove(clipId, trackId, start);
     if (!ripple || !deltaSafe(start - clip.start)) return;
@@ -249,7 +275,7 @@ export function Timeline({ pieces, audioLayers = [], overlays = [], selected, at
     if (event.clientX < rect.left + edge) element.scrollLeft = Math.max(0, element.scrollLeft - 18);
     else if (event.clientX > rect.right - edge) element.scrollLeft = Math.min(element.scrollWidth - element.clientWidth, element.scrollLeft + 18);
   }
-  return <section aria-label="Video timeline" tabIndex={0} onClick={() => setContextMenu(null)} onKeyDown={event => { const modifier = event.metaKey || event.ctrlKey; if (modifier && event.key.toLowerCase() === "c" && normalizedSelected.length && onNormalizedCopy) { event.preventDefault(); onNormalizedCopy(); } else if (modifier && event.key.toLowerCase() === "v" && onNormalizedPaste) { event.preventDefault(); onNormalizedPaste(); } else if ((event.key === "Delete" || event.key === "Backspace") && normalizedSelected.length && onNormalizedDelete) { event.preventDefault(); onNormalizedDelete(); } }} className="relative mt-3 border border-line bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
+  return <section aria-label="Video timeline" tabIndex={0} onClick={() => setContextMenu(null)} onKeyDown={event => { if (event.key === "Escape" && contextMenu) { event.preventDefault(); setContextMenu(null); return; } const modifier = event.metaKey || event.ctrlKey; if (modifier && event.key.toLowerCase() === "c" && normalizedSelected.length && onNormalizedCopy) { event.preventDefault(); onNormalizedCopy(); } else if (modifier && event.key.toLowerCase() === "v" && onNormalizedPaste) { event.preventDefault(); onNormalizedPaste(); } else if ((event.key === "Delete" || event.key === "Backspace") && normalizedSelected.length && onNormalizedDelete) { event.preventDefault(); onNormalizedDelete(); } }} className="relative mt-3 border border-line bg-card focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">
     <div className="flex items-center gap-2 border-b border-line px-2 py-1 text-xs text-dim">
       <span className="font-semibold text-ink">Timeline</span><span className="flex-1">{clock(at)} / {clock(duration)}</span>
       {onAddMarker && <button type="button" className="rounded border border-line px-2 py-0.5 text-[11px] hover:bg-line" onClick={() => onAddMarker(at)} aria-label="Add timeline marker">Marker</button>}
@@ -284,7 +310,7 @@ export function Timeline({ pieces, audioLayers = [], overlays = [], selected, at
       {onNormalizedDelete && <button type="button" role="menuitem" className="rounded px-2 py-1 text-left text-[var(--bad)] hover:bg-line" onClick={() => { onNormalizedDelete(); setContextMenu(null); }}>Delete</button>}
     </div>}
     {(onTrim || onReorder) && <p className="px-2 py-1 text-[11px] text-dim">Drag clip edges to trim or drag clips to reorder. Later video clips move; audio and captions keep their timing. Use arrow keys on an edge to trim and Alt + arrow keys on a clip to reorder.</p>}
-    <div ref={viewport} className="overflow-x-auto">
+    <div ref={viewport} onScroll={event => setScrollLeft(event.currentTarget.scrollLeft)} className="overflow-x-auto">
       <div style={{ width }} className="relative">
         <div className="relative h-7 touch-none cursor-pointer border-b border-line" role="slider" tabIndex={0} aria-label="Timeline playhead" aria-valuemin={0} aria-valuemax={duration} aria-valuenow={Math.max(0, Math.min(duration, at))} aria-valuetext={`${clock(at)} of ${clock(duration)}`}
           onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); const rect = e.currentTarget.getBoundingClientRect(); onSeek(timeAtPixel(e.clientX - rect.left, rect.width, duration)); }}
@@ -299,12 +325,12 @@ export function Timeline({ pieces, audioLayers = [], overlays = [], selected, at
           onTrim={onTrim ? (edge, delta) => onTrim(index, edge, delta) : undefined}
           onMove={onReorder ? step => { const target = index + step; if (target >= 0 && target < pieces.length) onReorder(index, target); } : undefined}
           onDropClip={onReorder ? id => { const from = pieces.findIndex(clip => clip.id === id); if (from >= 0 && from !== index) onReorder(from, index); } : undefined} />)}</div>
-        {normalizedTimeline && timelineRows(normalizedTimeline.project).map(row => { const trackHeight = trackHeights?.[row.track.id] ?? 32; const collisions = row.clips.some((clip, index) => row.clips.slice(index + 1).some(other => clip.start < other.start + other.duration && other.start < clip.start + clip.duration)); const sortedClips = [...row.clips].sort((a, b) => a.start - b.start); const gaps = sortedClips.some((clip, index) => index > 0 && clip.start > sortedClips[index - 1].start + sortedClips[index - 1].duration + 0.08); const changeHeight = (delta: number) => onTrackHeightChange?.(row.track.id, Math.max(24, Math.min(112, trackHeight + delta))); return <div key={row.track.id} style={{ minHeight: trackHeight }} className="flex border-t border-line bg-card" aria-label={`${row.track.name ?? row.track.id} track`} onDragOver={event => { if (onTrackClipMove && event.dataTransfer.types.includes("application/x-xelvic-normalized-clip")) { event.preventDefault(); autoScrollDrag(event); } }} onDrop={event => { if (!onTrackClipMove) return; const clipId = event.dataTransfer.getData("application/x-xelvic-normalized-clip"); if (!clipId) return; event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); const labelWidth = 160; const x = Math.max(0, event.clientX - rect.left - labelWidth); dropNormalizedClip(clipId, row.track.id, timeAtPixel(x, Math.max(1, rect.width - labelWidth), duration)); }}>
+        {normalizedRows.map(row => { const trackHeight = trackHeights?.[row.track.id] ?? 32; const collisions = row.clips.some((clip, index) => row.clips.slice(index + 1).some(other => clip.start < other.start + other.duration && other.start < clip.start + clip.duration)); const sortedClips = [...row.clips].sort((a, b) => a.start - b.start); const gaps = sortedClips.some((clip, index) => index > 0 && clip.start > sortedClips[index - 1].start + sortedClips[index - 1].duration + 0.08); const changeHeight = (delta: number) => onTrackHeightChange?.(row.track.id, Math.max(24, Math.min(112, trackHeight + delta))); return <div key={row.track.id} style={{ minHeight: trackHeight }} className="flex border-t border-line bg-card [content-visibility:auto]" aria-label={`${row.track.name ?? row.track.id} track`} onDragOver={event => { const types = event.dataTransfer.types; if (onTrackClipMove && (types.includes("application/x-xelvic-normalized-clip") || types.includes("application/x-xelvic-piece"))) { event.preventDefault(); autoScrollDrag(event); } }} onDrop={event => { if (!onTrackClipMove) return; const clipId = event.dataTransfer.getData("application/x-xelvic-normalized-clip") || event.dataTransfer.getData("application/x-xelvic-piece"); if (!clipId) return; event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect(); const labelWidth = 160; const x = Math.max(0, event.clientX - rect.left - labelWidth); dropNormalizedClip(clipId, row.track.id, timeAtPixel(x, Math.max(1, rect.width - labelWidth), duration)); }}>
           <div className="sticky left-0 z-10 flex w-40 shrink-0 items-center gap-1 border-r border-line bg-card px-2 text-[10px] font-semibold text-dim">
             {onTrackRename ? <input aria-label={`Rename ${row.track.name ?? row.track.id} track`} className="min-w-0 flex-1 truncate bg-transparent text-[10px] font-semibold outline-none" value={row.track.name ?? row.track.id} onChange={event => onTrackRename(row.track.id, event.target.value)} /> : <span className="truncate">{row.track.name ?? row.track.id}</span>}
             {collisions && <span className="rounded bg-[var(--bad)]/15 px-1 text-[9px] text-[var(--bad)]" title="Overlapping clips on this track">overlap</span>}
             {gaps && <span className="rounded bg-accent/15 px-1 text-[9px] text-accent" title="Gaps between clips on this track">gap</span>}
-            {gaps && onTrackCloseGaps && <button type="button" className="rounded px-1 text-[10px] text-accent hover:bg-line" aria-label={`Close gaps on ${row.track.name ?? row.track.id}`} title="Close gaps" onClick={() => onTrackCloseGaps(row.track.id)}>compact</button>}
+            {gaps && onTrackCloseGaps && !row.track.locked && <button type="button" className="rounded px-1 text-[10px] text-accent hover:bg-line" aria-label={`Close gaps on ${row.track.name ?? row.track.id}`} title="Close gaps" onClick={() => onTrackCloseGaps(row.track.id)}>compact</button>}
             <span className="ms-auto flex shrink-0 items-center gap-0.5">
               {onTrackFlags && <>
                 <button type="button" className="rounded px-1 text-[10px] hover:bg-line" aria-label={`${row.track.locked ? "Unlock" : "Lock"} ${row.track.name ?? row.track.id}`} title={row.track.locked ? "Unlock track" : "Lock track"} onClick={() => onTrackFlags(row.track.id, { locked: !row.track.locked })}>{row.track.locked ? "🔒" : "🔓"}</button>
@@ -320,27 +346,30 @@ export function Timeline({ pieces, audioLayers = [], overlays = [], selected, at
             </span>
           </div>
           {!trackCollapsed[row.track.id] && <div className="relative min-h-8 flex-1">
-            {row.clips.map(clip => { const keyframeTimes = [...new Set([...(clip.transform.x.keyframes ?? []), ...(clip.transform.y.keyframes ?? []), ...(clip.transform.width.keyframes ?? []), ...(clip.transform.height.keyframes ?? []), ...(clip.transform.rotation.keyframes ?? []), ...(clip.transform.opacity.keyframes ?? []), ...(clip.volume.keyframes ?? []), ...(clip.pan?.keyframes ?? [])].map(frame => frame.time).filter(time => Number.isFinite(time)))].sort((a, b) => a - b); return <button key={clip.id} type="button" draggable={Boolean(onTrackClipMove)} onDragStart={event => { event.dataTransfer.setData("application/x-xelvic-normalized-clip", clip.id); event.dataTransfer.effectAllowed = "move"; }} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); onNormalizedSelect?.(clip.id, false); setContextMenu({ clipId: clip.id, x: event.clientX, y: event.clientY }); }} onKeyDown={event => { if (event.altKey && onTrackClipMove && (event.key === "ArrowLeft" || event.key === "ArrowRight")) { event.preventDefault(); event.stopPropagation(); onTrackClipMove(clip.id, row.track.id, clip.start + (event.key === "ArrowLeft" ? -0.1 : 0.1)); return; } if (!onTrackClipTrim || !event.shiftKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return; event.preventDefault(); event.stopPropagation(); onTrackClipTrim(clip.id, event.key === "ArrowLeft" ? "start" : "end", event.altKey ? 1 / 30 : 1 / 10); }} className={`absolute inset-y-1 overflow-hidden rounded border px-1 text-left text-[10px] text-ink hover:bg-accent/30 ${normalizedSelected.includes(clip.id) ? "border-ink bg-accent/40 ring-1 ring-ink" : "border-accent bg-accent/20"}`} style={{ left: `${duration ? (clip.start / duration) * 100 : 0}%`, width: `${duration ? (clip.duration / duration) * 100 : 0}%` }} onClick={event => { onNormalizedSelect?.(clip.id, event.shiftKey); onSeek(clip.start); }} aria-pressed={normalizedSelected.includes(clip.id)} title={`${clip.kind} clip at ${clock(clip.start)} · Alt+arrows move, Shift+arrows trim`}>
+            {row.clips.filter(clip => visibleClip(clip.start, clip.start + clip.duration)).map(clip => { const keyframeTimes = compositionKeyframeTimes(clip); const editable = !row.track.locked; return <button key={clip.id} type="button" draggable={Boolean(onTrackClipMove && editable)} onDragStart={event => { if (!editable) { event.preventDefault(); return; } event.dataTransfer.setData("application/x-xelvic-normalized-clip", clip.id); event.dataTransfer.effectAllowed = "move"; }} onContextMenu={event => { event.preventDefault(); event.stopPropagation(); onNormalizedSelect?.(clip.id, false); setContextMenu({ clipId: clip.id, x: event.clientX, y: event.clientY }); }} onKeyDown={event => { if (!editable) return; if (event.altKey && onTrackClipMove && (event.key === "ArrowLeft" || event.key === "ArrowRight")) { event.preventDefault(); event.stopPropagation(); onTrackClipMove(clip.id, row.track.id, clip.start + (event.key === "ArrowLeft" ? -0.1 : 0.1)); return; } if (!onTrackClipTrim || !event.shiftKey || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return; event.preventDefault(); event.stopPropagation(); onTrackClipTrim(clip.id, event.key === "ArrowLeft" ? "start" : "end", event.altKey ? 1 / 30 : 1 / 10); }} className={`absolute inset-y-1 overflow-hidden rounded border px-1 text-left text-[10px] text-ink hover:bg-accent/30 ${normalizedSelected.includes(clip.id) ? "border-ink bg-accent/40 ring-1 ring-ink" : "border-accent bg-accent/20"}`} style={{ left: `${duration ? (clip.start / duration) * 100 : 0}%`, width: `${duration ? (clip.duration / duration) * 100 : 0}%` }} onClick={event => { onNormalizedSelect?.(clip.id, event.shiftKey); onSeek(clip.start); }} aria-pressed={normalizedSelected.includes(clip.id)} title={`${clip.kind} clip at ${clock(clip.start)} · ${editable ? "Alt+arrows move, Shift+arrows trim" : "Locked track"}`}>
               <span className="block truncate">{clip.text || clip.assetId}</span>
-              {onTrackClipTrim && !row.track.locked && !pieces.some(piece => piece.id === clip.id) && (["start", "end"] as const).map(edge => <TrackTrimHandle key={edge} edge={edge} clipId={clip.id} kind={clip.kind} duration={duration} onTrim={onTrackClipTrim} />)}
+              {onTrackClipTrim && editable && !pieces.some(piece => piece.id === clip.id) && (["start", "end"] as const).map(edge => <TrackTrimHandle key={edge} edge={edge} clipId={clip.id} kind={clip.kind} duration={duration} onTrim={onTrackClipTrim} />)}
               {keyframeTimes.map(time => <span key={time} className="absolute top-0 z-10 size-1.5 -translate-x-1/2 rotate-45 bg-ink" style={{ left: `${clip.duration ? Math.max(0, Math.min(100, (time - clip.start) / clip.duration * 100)) : 0}%` }} aria-label={`Keyframe at ${clock(time)}`} title={`Keyframe at ${clock(time)}`} />)}
             </button>; })}
           </div>}
         </div>; })}
-        {overlays.map(layer => {
+        {overlays.filter(layer => visibleClip(layer.start, layer.end)).map(layer => {
           const start = Math.max(0, Math.min(duration, layer.start));
           const end = Math.max(start, Math.min(duration, layer.end));
-          return <div key={layer.id} className="relative h-8 border-t border-line" aria-label={`${layer.kind === "video" ? "Video" : "Image"} overlay ${layer.file.name}, starts ${clock(start)}`}>
-            {end > start && <div className="absolute inset-y-1 overflow-hidden rounded border border-accent bg-accent/20 px-1 text-[10px] text-ink" style={{ left: `${duration ? start / duration * 100 : 0}%`, width: `${duration ? (end - start) / duration * 100 : 0}%` }}>{layer.file.name}</div>}
+          const keyframeTimes = overlayKeyframeTimes(layer);
+          return <div key={layer.id} className="relative h-8 border-t border-line [content-visibility:auto]" aria-label={`${layer.kind === "video" ? "Video" : "Image"} overlay ${layer.file.name}, starts ${clock(start)}`}>
+            {end > start && <div className="absolute inset-y-1 overflow-hidden rounded border border-accent bg-accent/20 px-1 text-[10px] text-ink" style={{ left: `${duration ? start / duration * 100 : 0}%`, width: `${duration ? (end - start) / duration * 100 : 0}%` }}>{layer.file.name}{keyframeTimes.map(time => <span key={time} className="absolute top-0 z-10 size-1.5 -translate-x-1/2 rotate-45 bg-ink" style={{ left: `${end > start ? Math.max(0, Math.min(100, (time - start) / (end - start) * 100)) : 0}%` }} aria-label={`Overlay keyframe at ${clock(time)}`} title={`Overlay keyframe at ${clock(time)}`} />)}</div>}
           </div>;
         })}
-        {audioLayers.map(layer => {
+        {audioLayers.filter(layer => visibleClip(layer.at, layer.at + layer.seconds)).map(layer => {
           const start = Math.max(0, Math.min(duration, layer.at));
           const end = Math.max(start, Math.min(duration, layer.at + layer.seconds));
-          return <div key={layer.id} className="relative h-9 border-t border-line bg-card" aria-label={`Audio track ${layer.file.name}, starts ${clock(start)}`}>
+          const keyframeTimes = audioKeyframeTimes(layer);
+          return <div key={layer.id} className="relative h-9 border-t border-line bg-card [content-visibility:auto]" aria-label={`Audio track ${layer.file.name}, starts ${clock(start)}`}>
             {end > start && <div className="absolute inset-y-1 overflow-hidden rounded border border-accent bg-accent/20 px-1 text-[10px] text-ink" style={{ left: `${duration ? start / duration * 100 : 0}%`, width: `${duration ? (end - start) / duration * 100 : 0}%` }} title={`${layer.file.name} · ${clock(layer.at)}`}>
               <span className="block truncate">♪ {layer.file.name}</span>
               <AudioWaveform file={layer.file} compact />
+              {keyframeTimes.map(time => <span key={time} className="absolute top-0 z-10 size-1.5 -translate-x-1/2 rotate-45 bg-ink" style={{ left: `${end > start ? Math.max(0, Math.min(100, (time - start) / (end - start) * 100)) : 0}%` }} aria-label={`Audio keyframe at ${clock(time)}`} title={`Audio keyframe at ${clock(time)}`} />)}
             </div>}
           </div>;
         })}

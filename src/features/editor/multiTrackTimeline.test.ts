@@ -29,6 +29,19 @@ describe("active multi-track timeline state", () => {
     const moved = moveTimelineSelection(initial, "v", 1.04);
     expect(moved.project.composition.clips[0].start).toBeCloseTo(1.04);
   });
+  it("rejects movement into a locked track", () => {
+    const base = project();
+    const lockedVisual = { ...base.composition.tracks[0], locked: true };
+    const initial = createMultiTrackTimeline({
+      ...base,
+      composition: { ...base.composition, tracks: [lockedVisual, base.composition.tracks[1]] },
+    }, { selectedClipIds: ["one"] });
+    expect(() => moveTimelineSelection(initial, "v", 1)).toThrow("Unlock both tracks first.");
+  });
+  it("rejects movement into an incompatible track kind", () => {
+    const initial = createMultiTrackTimeline(project(), { selectedClipIds: ["one"] });
+    expect(() => moveTimelineSelection(initial, "a", 1)).toThrow("incompatible track");
+  });
   it("snaps a multi-selection once and preserves relative spacing", () => {
     const base = project();
     const second = { ...base.composition.clips[0], id: "two", start: 1.95 };
@@ -87,5 +100,15 @@ describe("active multi-track timeline state", () => {
     });
     const next = rippleDeleteTimelineSelection({ ...initial, selectedClipIds: ["video"] }, "linked-group");
     expect(next.project.composition.clips.map(item => item.id)).toEqual(["unlinked"]);
+  });
+  it("rejects ripple deletion from a locked track", () => {
+    const base = project();
+    const locked = { ...base.composition.tracks[0], locked: true };
+    const initial = createMultiTrackTimeline({
+      ...base,
+      composition: { ...base.composition, tracks: [locked, base.composition.tracks[1]] },
+    }, { selectedClipIds: ["one"] });
+    expect(() => rippleDeleteTimelineSelection(initial)).toThrow("Unlock the selected tracks first.");
+    expect(initial.project.composition.clips).toHaveLength(1);
   });
 });

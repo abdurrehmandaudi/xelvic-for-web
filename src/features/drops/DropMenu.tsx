@@ -297,7 +297,17 @@ export function DropMenu({
     line?: string;
     onClick: () => void;
     danger?: boolean;
-  }) => <SheetRow {...props} dense={Boolean(anchor) || placement === "right"} />;
+  }) => (
+    <SheetRow
+      {...props}
+      icon={
+        <span className="flex size-[18px] items-center justify-center">
+          {props.icon}
+        </span>
+      }
+      dense={Boolean(anchor) || placement === "right"}
+    />
+  );
 
   const rows = (
     <>
@@ -355,8 +365,6 @@ export function DropMenu({
             />
           ) : null}
 
-          <div className="mx-2 my-1 h-px bg-line" />
-
           {drop.mine ? (
             <>
               {onStats ? (
@@ -385,7 +393,6 @@ export function DropMenu({
                 label={pinned ? "Unpin from profile" : "Pin to profile"}
                 onClick={() => void togglePin()}
               />
-              <div className="mx-2 my-1 h-px bg-line" />
               {onEdit ? (
                 <Row
                   icon={<Pencil className="size-[18px]" />}
@@ -396,7 +403,7 @@ export function DropMenu({
                   }}
                 />
               ) : null}
-              <div className="mx-2 my-1 h-px bg-line" />
+              <div className="mx-4 my-1.5 h-px bg-line" />
               <Row
                 danger
                 icon={<Trash className="size-[18px]" />}
@@ -440,7 +447,7 @@ export function DropMenu({
                 label={muted ? "Unmute" : "Mute"}
                 onClick={() => (muted ? void unmute() : mute.mutate())}
               />
-              <div className="mx-2 my-1 h-px bg-line" />
+              <div className="mx-4 my-1.5 h-px bg-line" />
               <Row
                 icon={<Flag className="size-[18px]" />}
                 label="Report"
@@ -482,6 +489,7 @@ export function DropMenu({
           title={name}
           description={`@${drop.author.username}`}
           size="sm"
+          lead={<Avatar user={drop.author} size={36} />}
         >
           <div className="py-1">{rows}</div>
         </Modal>

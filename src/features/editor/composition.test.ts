@@ -44,6 +44,18 @@ describe("composition evaluation", () => {
     expect(layer.x).toBe(.5);
     expect(layer.opacity).toBe(1);
   });
+  it("applies normalized audio fades at project time", () => {
+    const audio = { ...clip("audio", "sound", "audio"), start: 0, duration: 4, sourceStart: 0, sourceEnd: 4, speed: 1, fadeIn: 1, fadeOut: 1 };
+    const evaluate = prepareComposition(project([track("sound", 0, "audio")], [audio]));
+    expect(evaluate(0).audio[0].volume).toBeCloseTo(0);
+    expect(evaluate(0.5).audio[0].volume).toBeCloseTo(0.5);
+    expect(evaluate(2).audio[0].volume).toBeCloseTo(1);
+    expect(evaluate(3.5).audio[0].volume).toBeCloseTo(0.5);
+  });
+  it("rejects invalid normalized fade timing before evaluation", () => {
+    const audio = { ...clip("audio", "sound", "audio"), start: 0, duration: 2, sourceStart: 0, sourceEnd: 2, fadeIn: -0.1 };
+    expect(() => prepareComposition(project([track("sound", 0, "audio")], [audio]))).toThrow(/fadeIn/);
+  });
   it("carries effect intensity keyframes into normalized evaluation and rendering", () => {
     const a = { ...clip("effect", "one"), effect: "grayscale" as const, effectAmount: { value: 0, keyframes: [{ time: 2, value: 0, interpolation: "linear" as const }, { time: 6, value: 1, interpolation: "linear" as const }] } };
     const evaluated = prepareComposition(project([track("one", 0)], [a]))(4);
@@ -54,6 +66,26 @@ describe("composition evaluation", () => {
     renderCompositionFrame(context, project([track("one", 0)], [a]), evaluated, () => ({ width: 100, height: 100 } as unknown as CanvasImageSource));
     expect(observedFilter).toBe("grayscale(0.5)");
     expect(context.filter).toBe("none");
+  });
+  it("resolves color-adjustment keyframes in normalized rendering", () => {
+    const a = { ...clip("adjustment", "one"), adjustments: { brightness: 0 }, adjustmentKeyframes: { brightness: [{ time: 2, value: 0, interpolation: "linear" as const }, { time: 6, value: 0.5, interpolation: "linear" as const }] } };
+    const p = project([track("one", 0)], [a]);
+    const evaluated = prepareComposition(p)(4);
+    expect(evaluated.visuals[0].adjustments?.brightness).toBeCloseTo(0.25);
+    let observedFilter = "";
+    const context = { save: vi.fn(), restore: vi.fn(), fillRect: vi.fn(), translate: vi.fn(), rotate: vi.fn(), drawImage: vi.fn(() => { observedFilter = context.filter; }), fillText: vi.fn(), filter: "none" } as unknown as CanvasRenderingContext2D;
+    renderCompositionFrame(context, p, evaluated, () => ({ width: 100, height: 100 } as unknown as CanvasImageSource));
+    expect(observedFilter).toBe("brightness(1.25)");
+  });
+  it("applies normalized effect-stack windows in the composition renderer", () => {
+    const a = { ...clip("stack", "one"), effectStack: [{ effect: "blur" as const, amount: 1, start: 0.5, end: 0.75 }] };
+    const p = project([track("one", 0)], [a]);
+    let observedFilter = "";
+    const context = { save: vi.fn(), restore: vi.fn(), fillRect: vi.fn(), translate: vi.fn(), rotate: vi.fn(), drawImage: vi.fn(() => { observedFilter = context.filter; }), fillText: vi.fn(), filter: "none" } as unknown as CanvasRenderingContext2D;
+    renderCompositionFrame(context, p, prepareComposition(p)(1), () => ({ width: 100, height: 100 } as unknown as CanvasImageSource));
+    expect(observedFilter).toBe("");
+    renderCompositionFrame(context, p, prepareComposition(p)(4.5), () => ({ width: 100, height: 100 } as unknown as CanvasImageSource));
+    expect(observedFilter).toBe("blur(8px)");
   });
   it("applies fade effect intensity to normalized opacity", () => {
     const a = { ...clip("fade", "one"), effect: "fade" as const, effectAmount: { value: 0.4 } };
@@ -84,6 +116,8 @@ describe("composition evaluation", () => {
   it("rejects invalid timing and mismatched tracks", () => {
     expect(() => prepareComposition(project([track("a", 0)], [{ ...clip("a", "a"), duration: 10 }]))).toThrow(/source range/);
     expect(() => prepareComposition(project([track("a", 0)], [clip("a", "a", "audio")]))).toThrow(/incompatible/);
+    expect(() => prepareComposition(project([track("a", 0)], [{ ...clip("stack", "a"), effectStack: [{ effect: "blur", amount: 2 }] }]))).toThrow(/Effect stack/);
+    expect(() => prepareComposition(project([track("a", 0)], [{ ...clip("stack-window", "a"), effectStack: [{ effect: "blur", amount: 1, start: 0.8, end: 0.2 }] }]))).toThrow(/Effect stack/);
   });
   it("evaluates a real overlap transition and keeps its overlay below higher tracks", () => {
     const p = { ...project([track("a", 0), track("b", 1)], [clip("out", "a"), clip("in", "a"), clip("top", "b")]), transitions: [{ id: "t", outgoingId: "out", incomingId: "in", start: 3, duration: 2, kind: "dip-black" as const }] };
@@ -165,6 +199,16 @@ describe("composition evaluation", () => {
     const image = { width: 200, height: 100 } as unknown as CanvasImageSource;
     renderCompositionFrame(context, p, prepareComposition(p)(3), () => image);
     expect(context.drawImage).toHaveBeenCalledWith(image, -640, -320, 1280, 640);
+  });
+
+  it("rejects freeze frames outside the source range", () => {
+    const p = project([track("a", 0)], [{ ...clip("freeze-invalid", "a"), freezeSourceTime: 99, sourceStart: 0, sourceEnd: 4 }]);
+    expect(() => prepareComposition(p)).toThrow(/Freeze source time/);
+  });
+
+  it("treats the source end as exclusive for freeze frames", () => {
+    const p = project([track("a", 0)], [{ ...clip("freeze-end", "a"), freezeSourceTime: 4, sourceStart: 0, sourceEnd: 4 }]);
+    expect(() => prepareComposition(p)).toThrow(/Freeze source time/);
   });
   it("applies normalized flip metadata in the composition renderer", () => {
     const context = { save: vi.fn(), restore: vi.fn(), fillRect: vi.fn(), translate: vi.fn(), rotate: vi.fn(), scale: vi.fn(), drawImage: vi.fn(), fillText: vi.fn() } as unknown as CanvasRenderingContext2D;

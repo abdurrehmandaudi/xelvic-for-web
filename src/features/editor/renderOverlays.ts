@@ -1,4 +1,4 @@
-import type { ColorAdjustments, CropRect, EffectPreset, VisualOverlay } from "./doc";
+import type { ColorAdjustments, CropRect, EffectPreset, NumberKeyframe, VisualOverlay } from "./doc";
 import { prepareKeyframes } from "./keyframes";
 
 export const effectCssFor: Record<EffectPreset, string> = {
@@ -20,7 +20,27 @@ export const effectCssFor: Record<EffectPreset, string> = {
   fade: "",
   zoom: "",
   mirror: "",
+  glow: "drop-shadow(0 0 12px rgba(255,255,255,0.75))",
+  pixelation: "contrast(1.15) saturate(1.1)",
+  mosaic: "blur(1px) contrast(1.25) saturate(1.15)",
+  noise: "contrast(1.2) brightness(1.02)",
+  "film-grain": "contrast(1.18) saturate(0.9) sepia(0.05)",
+  "rgb-split": "saturate(1.35) hue-rotate(2deg)",
+  glitch: "contrast(1.35) saturate(1.5) hue-rotate(8deg)",
+  "light-leak": "brightness(1.12) sepia(0.18) saturate(1.35)",
+  "chromatic-aberration": "saturate(1.3) hue-rotate(4deg)",
 };
+
+/** Resolve each color-control automation lane at a project time. */
+export function resolveColorAdjustments(adjustments?: ColorAdjustments, keyframes?: Partial<Record<keyof ColorAdjustments, NumberKeyframe[]>>, time = 0): ColorAdjustments | undefined {
+  if (!adjustments && !keyframes) return undefined;
+  const result: ColorAdjustments = { ...(adjustments ?? {}) };
+  for (const field of Object.keys(keyframes ?? {}) as (keyof ColorAdjustments)[]) {
+    const frames = keyframes?.[field] ?? [];
+    if (frames.length) result[field] = prepareKeyframes(frames, adjustments?.[field] ?? 0)(time);
+  }
+  return result;
+}
 
 /** Build a filter from a normalized effect amount while preserving legacy defaults. */
 export function effectCss(effect: EffectPreset, amount = 1, adjustments?: ColorAdjustments): string {
@@ -57,6 +77,15 @@ export function effectCss(effect: EffectPreset, amount = 1, adjustments?: ColorA
   if (effect === "exposure") return withCorrection(`brightness(${1 + 0.4 * intensity})`);
   if (effect === "temperature") return withCorrection(`sepia(${0.25 * intensity}) saturate(${1 + 0.25 * intensity})`);
   if (effect === "hue") return withCorrection(`hue-rotate(${45 * intensity}deg)`);
+  if (effect === "glow") return withCorrection(`drop-shadow(0 0 ${12 * intensity}px rgba(255,255,255,${0.75 * intensity}))`);
+  if (effect === "pixelation") return withCorrection(`contrast(${1 + 0.15 * intensity}) saturate(${1 + 0.1 * intensity})`);
+  if (effect === "mosaic") return withCorrection(`blur(${1 * intensity}px) contrast(${1 + 0.25 * intensity}) saturate(${1 + 0.15 * intensity})`);
+  if (effect === "noise") return withCorrection(`contrast(${1 + 0.2 * intensity}) brightness(${1 + 0.02 * intensity})`);
+  if (effect === "film-grain") return withCorrection(`contrast(${1 + 0.18 * intensity}) saturate(${1 - 0.1 * intensity}) sepia(${0.05 * intensity})`);
+  if (effect === "rgb-split") return withCorrection(`saturate(${1 + 0.35 * intensity}) hue-rotate(${2 * intensity}deg)`);
+  if (effect === "glitch") return withCorrection(`contrast(${1 + 0.35 * intensity}) saturate(${1 + 0.5 * intensity}) hue-rotate(${8 * intensity}deg)`);
+  if (effect === "light-leak") return withCorrection(`brightness(${1 + 0.12 * intensity}) sepia(${0.18 * intensity}) saturate(${1 + 0.35 * intensity})`);
+  if (effect === "chromatic-aberration") return withCorrection(`saturate(${1 + 0.3 * intensity}) hue-rotate(${4 * intensity}deg)`);
   if (effect === "highlights") return withCorrection(`brightness(${1 + 0.1 * intensity}) contrast(${1 - 0.1 * intensity})`);
   if (effect === "shadows") return withCorrection(`brightness(${1 - 0.1 * intensity}) contrast(${1 - 0.1 * intensity})`);
   if (effect === "gamma") return withCorrection(`brightness(${1 + 0.3 * intensity})`);
@@ -79,7 +108,8 @@ export function renderOverlayFrame(context: CanvasRenderingContext2D, overlay: V
   try {
     context.globalCompositeOperation = overlay.blendMode ?? "source-over";
     const effectAmount = prepareKeyframes(overlay.effectKeyframes ?? [], overlay.effectAmount ?? 1)(time);
-    const effect = effectCss(overlay.effect ?? "none", effectAmount, overlay.adjustments);
+    const clipFraction = overlay.end > overlay.start ? Math.max(0, Math.min(1, (time - overlay.start) / (overlay.end - overlay.start))) : 0;
+    const effect = [effectCss(overlay.effect ?? "none", effectAmount, resolveColorAdjustments(overlay.adjustments, overlay.adjustmentKeyframes, time)), ...(overlay.effectStack ?? []).filter(item => item.enabled !== false && clipFraction >= (item.start ?? 0) && clipFraction <= (item.end ?? 1)).map(item => effectCss(item.effect, item.amount))].filter(Boolean).join(" ");
     if (effect) context.filter = [context.filter === "none" ? "" : context.filter, effect].filter(Boolean).join(" ");
     const fadeMultiplier = overlay.effect === "fade" ? 1 - Math.max(0, Math.min(1, effectAmount)) : 1;
     context.globalAlpha *= Math.max(0, Math.min(1, value("opacity", overlay.opacity ?? 1))) * fadeMultiplier * Math.max(0, Math.min(1, opacityMultiplier));

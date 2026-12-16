@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useEffect,
   useEffectEvent,
   useMemo,
@@ -34,18 +35,24 @@ import { SoundRecorder } from "@/features/audio/SoundRecorder";
 import { LOOKS, lookByKey } from "@/features/camera/looks";
 import { cn } from "@/utils/cn";
 import { useAuth } from "@/hooks/useAuth";
-import { deleteDraft, listDrafts, loadDraft, saveDraft, type DraftSummary, type EditorLayout } from "./drafts";
+import { deleteDraft, inspectDraftAssets, listDrafts, loadDraft, loadDraftWithRelink, saveDraft, type DraftAssetDescriptor, type DraftAssetReplacement, type DraftSummary, type EditorLayout } from "./drafts";
 import { Timeline } from "./Timeline";
 import { transferExportFile, releaseExportFile } from "./exportFiles";
+import { previewMediaUrl, shouldFallbackPreview } from "./previewSource";
 import { renderWords } from "./renderWords";
 import { clampOverlayToDuration, overlaySourceTime } from "./overlayTime";
-import { applyExportTrackPolicy, isVisualClipVisible, visibleOverlaysInTrackOrder, visibleWordsInTrackOrder } from "./exportPolicy";
+import { applyExportTimelinePolicy, applyExportTrackPolicy, isVisualClipVisible, visibleOverlaysInTrackOrder, visibleWordsInTrackOrder } from "./exportPolicy";
 import { exportOfflinePrototype, validateOfflinePrototype } from "./offlineExport";
-import { effectCss, normalizeCrop, renderOverlays } from "./renderOverlays";
+import { effectCss, normalizeCrop, renderOverlays, resolveColorAdjustments } from "./renderOverlays";
+import { nudgeOverlayAtTime, overlayGeometryAtTime, overlayLocalPoint, setOverlayGeometryAtTime } from "./overlayGeometry";
+import { snapBoxPosition, snapToGuide } from "./snapGuides";
 import { AudioWaveform } from "./AudioWaveform";
+import { setPreservesPitch } from "./mediaPitch";
 import { cachedWaveformPeakAt } from "./waveform";
+import { summedAudioPeak } from "./audioLevel";
 import { prepareKeyframes, type KeyframeInterpolation } from "./keyframes";
 import { scheduleLayerGain } from "./layerGain";
+import { pieceAudioGain } from "./pieceAudio";
 import { moveAudioLayer, moveVisualLayer, selectionMoveDelta, splitAudioLayer, trimAudioLayer } from "./moveAnimatedLayer";
 import { EditorHistory, sameRecipe } from "./history";
 import { movePiece, trimPieceByTimelineDelta, type TrimEdge } from "./clipOperations";
@@ -53,6 +60,12 @@ import { parseSubtitles, exportSubtitles, type SubtitleFormat } from "./subtitle
 import { checkExportMetadata, inspectExport } from "./validateExport";
 import { migrateLegacyDraft, recipeToStudioProject } from "./recipeProjectAdapter";
 import { validateProject } from "./projectState";
+import { deleteStudioProject, saveStudioProject } from "./projectStorage";
+import { previewDimensions, type PreviewQuality } from "./previewQuality";
+import { safeAreaRects } from "./previewGuides";
+import { cropCover, type CoverAspect, type CoverFilter } from "./coverProcessing";
+import { validateImportSelection } from "./importValidation";
+import { speedRampPieces, type SpeedRampPreset } from "./speedRamp";
 import { createMultiTrackTimeline, rippleDeleteTimelineSelection, type RippleDeletePolicy } from "./multiTrackTimeline";
 import { prepareComposition, renderCompositionFrame, type CompositionTrack, type CompositionTransition } from "./composition";
 import type { TransitionKind } from "./transitions";
@@ -60,6 +73,7 @@ import { fitTransitionWindow } from "./transitions";
 import { transitionVisualState } from "./transitionRender";
 import { paintBackground } from "./background";
 import { qualityPresetFor, settingsForQuality } from "./exportPresets";
+import { loadSavedTemplates, makeTemplateId, saveSavedTemplates, templateWordFrom, type SavedTemplate } from "./templatePresets";
 import {
   clock,
   type Recipe,
@@ -89,10 +103,14 @@ import {
 
 const STAGE_WIDTH = 1080;
 
-type Tool = "clips" | "words" | "looks" | "sound" | "cover";
+type Tool = "clips" | "words" | "captions" | "elements" | "looks" | "adjustments" | "transitions" | "sound" | "cover";
 type NormalizedClipboard = { overlays: VisualOverlay[]; music: Layer[]; words: Words[] };
-type EditorSnapshot = { recipe: Recipe; layout: EditorLayout };
+type EditorSnapshot = { recipe: Recipe; layout: EditorLayout; cover?: File | null; coverAspect?: CoverAspect; coverFilter?: CoverFilter; coverText?: string; coverSignature?: string };
 const COLOR_ADJUSTMENT_FIELDS = ["brightness", "contrast", "saturation", "hue", "exposure", "temperature", "tint", "highlights", "shadows", "sharpness", "fade", "vignette", "grain", "gamma"] as const satisfies readonly (keyof ColorAdjustments)[];
+const EMOJI_LIBRARY = ["😀", "😂", "😍", "😎", "🔥", "✨", "❤️", "🎉", "🚀", "💯"] as const;
+const STICKER_LIBRARY = [{ emoji: "🌈", label: "Rainbow" }, { emoji: "⭐", label: "Star" }, { emoji: "🌸", label: "Flower" }, { emoji: "🍀", label: "Lucky" }, { emoji: "🎈", label: "Balloon" }, { emoji: "🦄", label: "Unicorn" }] as const;
+const TEMPLATE_LIBRARY = [{ key: "clean-title", label: "Clean title", look: "clear", background: "#111827", text: "Your title" }, { key: "vivid-caption", label: "Vivid caption", look: "vivid", background: "#312e81", text: "Make it memorable" }, { key: "soft-story", label: "Soft story", look: "soft", background: "#3f2937", text: "A little story" }] as const;
+const ANIMATED_ELEMENT_LIBRARY = [{ emoji: "✨", label: "Sparkle", animation: "bounce" }, { emoji: "💥", label: "Burst", animation: "zoom" }, { emoji: "➡️", label: "Arrow", animation: "slide" }, { emoji: "🎉", label: "Celebration", animation: "reveal" }] as const;
 type ColorAdjustmentField = typeof COLOR_ADJUSTMENT_FIELDS[number];
 const colorAdjustmentBounds = (field: ColorAdjustmentField) => field === "hue" ? { min: -180, max: 180, step: 1 } : ["sharpness", "fade", "vignette", "grain"].includes(field) ? { min: 0, max: 1, step: 0.01 } : { min: -1, max: 1, step: 0.01 };
 
@@ -101,13 +119,21 @@ function emptyEditorLayout(): EditorLayout {
 }
 
 export function sameEditorSnapshot(left: EditorSnapshot, right: EditorSnapshot): boolean {
-  return sameRecipe(left.recipe, right.recipe) && JSON.stringify(left.layout) === JSON.stringify(right.layout);
+  // File metadata is not a stable identity: two different uploads can share
+  // name, size and mtime. History snapshots retain the actual File reference,
+  // so use object identity to ensure a cover replacement is undoable.
+  const sameCover = left.cover === right.cover;
+  return sameRecipe(left.recipe, right.recipe) && JSON.stringify(left.layout) === JSON.stringify(right.layout) && sameCover && left.coverAspect === right.coverAspect && left.coverFilter === right.coverFilter && left.coverText === right.coverText && left.coverSignature === right.coverSignature;
 }
 
 const TOOLS: { key: Tool; label: string; icon: typeof Wand2 }[] = [
-  { key: "clips", label: "Clips", icon: Scissors },
+  { key: "clips", label: "Media & clips", icon: Scissors },
   { key: "words", label: "Text", icon: TypeGlyph },
+  { key: "captions", label: "Captions", icon: TypeGlyph },
+  { key: "elements", label: "Stickers & elements", icon: Wand2 },
   { key: "looks", label: "Filters", icon: Wand2 },
+  { key: "adjustments", label: "Adjustments", icon: Wand2 },
+  { key: "transitions", label: "Transitions", icon: Wand2 },
   { key: "sound", label: "Audio", icon: Music2 },
   { key: "cover", label: "Cover", icon: Check },
 ];
@@ -143,6 +169,9 @@ export function ClipEditor({
   const [draftStatus, setDraftStatus] = useState("");
   const [autosaveStatus, setAutosaveStatus] = useState("");
   const [draftBusy, setDraftBusy] = useState(false);
+  const [relinkDraftId, setRelinkDraftId] = useState<string | null>(null);
+  const [relinkAssets, setRelinkAssets] = useState<DraftAssetDescriptor[]>([]);
+  const [relinkFiles, setRelinkFiles] = useState<Record<number, File>>({});
   const [pendingImports, setPendingImports] = useState(0);
   const [pieces, setPieces] = useState<Piece[]>([]);
   const [overlays, setOverlays] = useState<VisualOverlay[]>([]);
@@ -152,19 +181,68 @@ export function ClipEditor({
   const [music, setMusic] = useState<Layer[]>([]);
   const [voice, setVoice] = useState<Layer | null>(null);
   const [tool, setTool] = useState<Tool>("clips");
+  const toolPanel = tool === "captions" ? "words" : tool === "elements" ? "words" : tool === "adjustments" ? "looks" : tool;
+  const [savedTemplates, setSavedTemplates] = useState<SavedTemplate[]>([]);
+  const [templateName, setTemplateName] = useState("");
   const [chosen, setChosen] = useState(0);
   const [clipQuery, setClipQuery] = useState("");
-  const [clipSort, setClipSort] = useState<"order" | "name" | "duration">("order");
+  const [clipSort, setClipSort] = useState<"order" | "name" | "duration" | "recent">("order");
+  const [clipFilter, setClipFilter] = useState<"all" | "short" | "long">("all");
+  const [clipLibraryHeight, setClipLibraryHeight] = useState<144 | 224 | 320>(224);
   const [clipView, setClipView] = useState<"list" | "grid">("list");
   const [at, setAt] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [loopPlayback, setLoopPlayback] = useState(false);
   const [previewZoom, setPreviewZoom] = useState(1);
+  const [previewQuality, setPreviewQuality] = useState<PreviewQuality>("balanced");
+  const [previewVolume, setPreviewVolume] = useState(1);
+  const [previewMuted, setPreviewMuted] = useState(false);
+  const [inspectorWidth, setInspectorWidth] = useState<280 | 320 | 380>(320);
+  const [timelineHeight, setTimelineHeight] = useState<260 | 360 | 480>(360);
+  const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
   const [showGuides, setShowGuides] = useState(false);
+  const [showSafeArea, setShowSafeArea] = useState(false);
+  const [showShortcuts, setShowShortcuts] = useState(false);
+  useEffect(() => {
+    setSavedTemplates(loadSavedTemplates(ownerId));
+  }, [ownerId]);
+  useEffect(() => {
+    if (!showShortcuts) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const dialog = document.getElementById("studio-shortcuts-dialog");
+    if (!dialog) return;
+    const focusable = () => Array.from(dialog.querySelectorAll<HTMLElement>('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')).filter(element => !element.hasAttribute("disabled") && element.getAttribute("aria-hidden") !== "true");
+    const first = focusable()[0];
+    first?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { event.preventDefault(); setShowShortcuts(false); return; }
+      if (event.key !== "Tab") return;
+      const items = focusable();
+      if (!items.length) return;
+      const current = document.activeElement;
+      const index = items.indexOf(current as HTMLElement);
+      const next = event.shiftKey ? (index <= 0 ? items.length - 1 : index - 1) : (index === items.length - 1 ? 0 : index + 1);
+      if (index < 0 || next !== index) { event.preventDefault(); items[next].focus(); }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => { document.removeEventListener("keydown", onKeyDown); previous?.focus(); };
+  }, [showShortcuts]);
   const [loading, setLoading] = useState(true);
   const [rendering, setRendering] = useState<number | null>(null);
   const [renderStage, setRenderStage] = useState<string | null>(null);
   const [cover, setCover] = useState<File | null>(null);
+  const [coverAspect, setCoverAspect] = useState<CoverAspect>("source");
+  const [coverFilter, setCoverFilter] = useState<CoverFilter>("none");
+  const [coverText, setCoverText] = useState("");
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
+  const [coverSignature, setCoverSignature] = useState("");
+  const coverSourceRef = useRef<File | null>(null);
+  useEffect(() => {
+    if (!cover) { setCoverPreviewUrl(null); return; }
+    const url = URL.createObjectURL(cover);
+    setCoverPreviewUrl(url);
+    return () => { URL.revokeObjectURL(url); };
+  }, [cover]);
   const [recording, setRecording] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [trackFlags, setTrackFlags] = useState<Record<string, Partial<Pick<CompositionTrack, "hidden" | "muted" | "solo" | "locked">>>>({});
@@ -199,6 +277,7 @@ export function ClipEditor({
   const stages = useRef(new Map<string, HTMLVideoElement>());
   const sources = useRef(new Map<string, MediaElementAudioSourceNode>());
   const gains = useRef(new Map<string, GainNode>());
+  const panners = useRef(new Map<string, StereoPannerNode>());
   const buffers = useRef(new Map<string, AudioBuffer>());
   const bed = useRef<{
     ctx: AudioContext;
@@ -210,6 +289,7 @@ export function ClipEditor({
   const playbackGeneration = useRef(0);
   const piecesRef = useRef<Piece[]>([]);
   const wordsRef = useRef<Words[]>([]);
+  const wordEditorRefs = useRef(new Map<string, HTMLTextAreaElement>());
   const overlaysRef = useRef<VisualOverlay[]>([]);
   const overlayImages = useRef(new Map<string, HTMLImageElement>());
   const overlayVideos = useRef(new Map<string, HTMLVideoElement>());
@@ -225,6 +305,8 @@ export function ClipEditor({
   const musicRef = useRef<Layer[]>([]);
   const voiceRef = useRef<Layer | null>(null);
   const masterGainRef = useRef(1);
+  const previewVolumeRef = useRef(1);
+  const previewMutedRef = useRef(false);
   const renderingRef = useRef(false);
   const cancelRender = useRef(false);
   const offlineAbort = useRef<AbortController | null>(null);
@@ -254,11 +336,18 @@ export function ClipEditor({
   musicRef.current = music;
   voiceRef.current = voice;
   masterGainRef.current = masterGain;
+  previewVolumeRef.current = previewVolume;
+  previewMutedRef.current = previewMuted;
+
+  function liveMasterGain() {
+    return previewMutedRef.current ? 0 : masterGainRef.current * previewVolumeRef.current;
+  }
 
   const total = useMemo(() => runLength(pieces), [pieces]);
   const visiblePieces = useMemo(() => pieces.map((piece, index) => ({ piece, index }))
     .filter(({ piece }) => piece.file.name.toLocaleLowerCase().includes(clipQuery.trim().toLocaleLowerCase()))
-    .sort((a, b) => clipSort === "name" ? a.piece.file.name.localeCompare(b.piece.file.name) : clipSort === "duration" ? pieceRun(b.piece) - pieceRun(a.piece) : a.index - b.index), [pieces, clipQuery, clipSort]);
+    .filter(({ piece }) => clipFilter === "all" || (clipFilter === "short" ? pieceRun(piece) <= 60 : pieceRun(piece) > 60))
+    .sort((a, b) => clipSort === "name" ? a.piece.file.name.localeCompare(b.piece.file.name) : clipSort === "duration" ? pieceRun(b.piece) - pieceRun(a.piece) : clipSort === "recent" ? b.index - a.index : a.index - b.index), [pieces, clipQuery, clipSort, clipFilter]);
   useEffect(() => {
     setOverlays(current => {
       let changed = false;
@@ -267,9 +356,26 @@ export function ClipEditor({
     });
   }, [total]);
   const sourceShape = useMemo(() => frameShape(pieces), [pieces]);
+  const coverContextSignature = useMemo(() => JSON.stringify({
+    pieces: pieces.map(piece => ({ id: piece.id, start: piece.start, end: piece.end, speed: piece.speed, muted: piece.muted })),
+    overlays: overlays.map(overlay => ({ id: overlay.id, start: overlay.start, end: overlay.end, x: overlay.x, y: overlay.y, width: overlay.width, height: overlay.height })),
+    words: words.map(word => ({ id: word.id, text: word.text, start: word.start, end: word.end, x: word.x, y: word.y })),
+    look,
+    background,
+    canvasRatio,
+  }), [pieces, overlays, words, look, background, canvasRatio]);
+  const coverIsStale = Boolean(cover && coverSignature && coverSignature !== coverContextSignature);
+  useEffect(() => {
+    // Restored legacy drafts predate cover signatures; establish a clean
+    // baseline once their media has been applied, then future edits become
+    // detectable without rewriting the stored draft schema.
+    if (cover && draftSummary && !coverSignature) setCoverSignature(coverContextSignature);
+  }, [cover, draftSummary, coverSignature, coverContextSignature]);
   const shape = canvasRatio ?? sourceShape;
   const presetCanvasRatios = [16 / 9, 9 / 16, 1, 4 / 5, 4 / 3, 3 / 4, 21 / 9];
   const canvasRatioSelectValue = canvasRatio == null ? "source" : presetCanvasRatios.some(ratio => Math.abs(ratio - canvasRatio) < 0.000001) ? String(canvasRatio) : "custom";
+  const presetExportWidths = [480, 720, 1080, 1280, 1440, 1920, 2160, 3840];
+  const exportWidthSelectValue = presetExportWidths.includes(exportWidth) ? String(exportWidth) : "custom";
   // Keep one normalized snapshot alongside the legacy UI recipe.  The editor
   // is still incrementally migrating its controls, but every renderable
   // project now passes through the same track/asset validation contract. This
@@ -278,12 +384,17 @@ export function ClipEditor({
   const normalizedProject = useMemo(() => {
     if (!pieces.length) return null;
     try {
-      return migrateLegacyDraft({ pieces, overlays, words, look, background, music, voice }, { trackFlags, trackOrder, trackHeights, clipTrackOverrides, clipGroups, trackNames, trackCollapsed, extraTracks, transitions, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, canvasRatio: canvasRatio ?? undefined }, { id: "active-editor", name: "Untitled project", width: STAGE_WIDTH, height: Math.max(2, Math.round(STAGE_WIDTH / (shape || 16 / 9))) });
+      return migrateLegacyDraft({ pieces, overlays, words, look, background, music, voice }, { trackFlags, trackOrder, trackHeights, clipTrackOverrides, clipGroups, trackNames, trackCollapsed, extraTracks, transitions, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, snapping, canvasRatio: canvasRatio ?? undefined }, { id: "active-editor", name: "Untitled project", width: STAGE_WIDTH, height: Math.max(2, Math.round(STAGE_WIDTH / (shape || 16 / 9))) });
     } catch {
       return null;
     }
-  }, [pieces, overlays, words, look, background, music, voice, shape, trackFlags, trackOrder, trackHeights, clipTrackOverrides, clipGroups, trackNames, trackCollapsed, extraTracks, transitions, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, canvasRatio]);
+  }, [pieces, overlays, words, look, background, music, voice, shape, trackFlags, trackOrder, trackHeights, clipTrackOverrides, clipGroups, trackNames, trackCollapsed, extraTracks, transitions, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, snapping, canvasRatio]);
   const normalizedTimeline = useMemo(() => normalizedProject ? createMultiTrackTimeline(normalizedProject, { playhead: at, selectedClipIds: normalizedSelected, snapping }) : null, [normalizedProject, at, normalizedSelected, snapping]);
+  const selectedTransition = useMemo(() => {
+    if (!normalizedProject || normalizedSelected.length !== 2) return null;
+    const [first, second] = normalizedSelected;
+    return normalizedProject.composition.transitions?.find(item => (item.outgoingId === first && item.incomingId === second) || (item.outgoingId === second && item.incomingId === first)) ?? null;
+  }, [normalizedProject, normalizedSelected]);
   const normalizedEvaluator = useMemo(() => normalizedProject ? prepareComposition(normalizedProject.composition) : null, [normalizedProject]);
   useEffect(() => {
     if (!normalizedProject || !extraTracks.length) return;
@@ -315,7 +426,18 @@ export function ClipEditor({
     const next = Math.max(0, Number.isFinite(start) ? start : 0);
     const source = normalizedProject?.composition.clips.find(clip => clip.id === clipId);
     const target = normalizedProject?.composition.tracks.find(track => track.id === trackId);
-    if (!source || !target || target.kind !== (source.kind === "audio" ? "audio" : "visual") || target.locked) return;
+    if (!source || !target) {
+      setError("The selected timeline clip or track no longer exists.");
+      return;
+    }
+    if (target.kind !== (source.kind === "audio" ? "audio" : "visual")) {
+      setError("That clip cannot move to an incompatible track.");
+      return;
+    }
+    if (target.locked) {
+      setError("Unlock the destination track before moving this clip.");
+      return;
+    }
     if (pieces.some(piece => piece.id === clipId)) return;
     const project = normalizedProject;
     if (!project) return;
@@ -323,7 +445,14 @@ export function ClipEditor({
       ? projectIdsForGroup(project, source.groupId)
       : (normalizedSelected.includes(clipId) ? normalizedSelected : [clipId]));
     const selectedClips = project.composition.clips.filter(clip => ids.has(clip.id));
-    if (selectedClips.length !== ids.size || selectedClips.some(clip => pieces.some(piece => piece.id === clip.id) || project.composition.tracks.find(track => track.id === clip.trackId)?.locked)) return;
+    if (selectedClips.length !== ids.size || selectedClips.some(clip => pieces.some(piece => piece.id === clip.id))) {
+      setError("The selected clips cannot be moved together.");
+      return;
+    }
+    if (selectedClips.some(clip => project.composition.tracks.find(track => track.id === clip.trackId)?.locked)) {
+      setError("Unlock the source track before moving this clip.");
+      return;
+    }
     const delta = selectionMoveDelta(selectedClips.map(clip => clip.start), next - source.start);
     // A cross-track drop moves only clips from the source track; other tracks
     // retain their assignments and move together in time.
@@ -352,6 +481,10 @@ export function ClipEditor({
     setWords(current => current.filter(item => !selected.has(item.id)));
     setClipTrackOverrides(current => Object.fromEntries(Object.entries(current).filter(([id]) => !selected.has(id))));
     setClipGroups(current => Object.fromEntries(Object.entries(current).filter(([id]) => !selected.has(id))));
+    // Removing a clip must also remove transitions that reference it. Keeping
+    // a dangling transition makes the normalized composition invalid on the
+    // next render/export pass and can silently disable the deterministic path.
+    setTransitions(current => current.filter(item => !selected.has(item.outgoingId) && !selected.has(item.incomingId)));
     setNormalizedSelected([]);
     setSnapping(true);
   }
@@ -402,6 +535,10 @@ export function ClipEditor({
   }
   function addNormalizedTransition(kind: TransitionKind) {
     if (normalizedSelected.length !== 2 || !normalizedProject) return;
+    if (selectionTouchesLockedTrack()) {
+      setError("Unlock the selected tracks before editing transitions.");
+      return;
+    }
     const selected = normalizedSelected.map(id => normalizedProject.composition.clips.find(clip => clip.id === id)).filter(Boolean) as NonNullable<typeof normalizedProject.composition.clips[number]>[];
     if (selected.length !== 2 || selected[0].kind === "audio" || selected[1].kind === "audio" || selected[0].trackId !== selected[1].trackId) {
       setError("Transitions require two visual clips on the same track.");
@@ -433,6 +570,10 @@ export function ClipEditor({
   }
   function setNormalizedTransitionDuration(requested: number) {
     if (normalizedSelected.length !== 2 || !normalizedProject || !Number.isFinite(requested)) return;
+    if (selectionTouchesLockedTrack()) {
+      setError("Unlock the selected tracks before editing transitions.");
+      return;
+    }
     const selected = normalizedSelected
       .map(id => normalizedProject.composition.clips.find(clip => clip.id === id))
       .filter(Boolean) as NonNullable<typeof normalizedProject.composition.clips[number]>[];
@@ -460,6 +601,10 @@ export function ClipEditor({
   }
   function removeNormalizedTransitions() {
     if (!normalizedSelected.length) return;
+    if (selectionTouchesLockedTrack()) {
+      setError("Unlock the selected tracks before editing transitions.");
+      return;
+    }
     const selected = new Set(normalizedSelected);
     setTransitions(current => current.filter(item => !selected.has(item.outgoingId) && !selected.has(item.incomingId)));
   }
@@ -476,6 +621,10 @@ export function ClipEditor({
     setTrackCollapsed(current => { const next = { ...current }; delete next[trackId]; return next; });
   }
   function closeNormalizedTrackGaps(trackId: string) {
+    if (normalizedProject?.composition.tracks.find(track => track.id === trackId)?.locked) {
+      setError("Unlock the track before compacting its gaps.");
+      return;
+    }
     const clips = normalizedProject?.composition.clips.filter(clip => clip.trackId === trackId).sort((a, b) => a.start - b.start) ?? [];
     let cursor = 0;
     for (const clip of clips) {
@@ -484,7 +633,7 @@ export function ClipEditor({
       cursor = nextStart + clip.duration;
     }
   }
-  function trimNormalizedClip(clipId: string, edge: "start" | "end", delta: number) {
+  function trimNormalizedClip(clipId: string, edge: "start" | "end" | "fadeIn" | "fadeOut", delta: number) {
     const project = normalizedProject;
     const clip = project?.composition.clips.find(item => item.id === clipId);
     if (!project || !clip || pieces.some(piece => piece.id === clipId) || !Number.isFinite(delta) || delta === 0) return;
@@ -493,7 +642,12 @@ export function ClipEditor({
       return;
     }
     const minimum = 0.05;
-    if (clip.kind === "text") {
+    if (edge === "fadeIn" || edge === "fadeOut") {
+      if (clip.kind !== "audio") return;
+      const update = (layer: Layer) => ({ ...layer, [edge]: Math.max(0, Math.min(layer.seconds, (layer[edge] ?? 0) + delta)) });
+      setMusic(current => current.map(layer => layer.id === clipId ? update(layer) : layer));
+      setVoice(current => current?.id === clipId ? update(current) : current);
+    } else if (clip.kind === "text") {
       setWords(current => current.map(word => {
         if (word.id !== clipId || word.start == null || word.end == null) return word;
         return edge === "start" ? { ...word, start: Math.max(0, Math.min(word.end - minimum, word.start + delta)) } : { ...word, end: Math.min(total, Math.max(word.start + minimum, word.end + delta)) };
@@ -574,6 +728,7 @@ export function ClipEditor({
     setNormalizedSelected(created);
   }
   const height = Math.max(2, Math.round(STAGE_WIDTH / (shape || 16 / 9)));
+  const previewCanvas = previewDimensions(STAGE_WIDTH, height, previewQuality);
   const active = pieces[chosen] ?? pieces[0] ?? null;
   const [room, setRoom] = useState({ width: 720, height: 405 });
   const stageBox = useRef<HTMLDivElement | null>(null);
@@ -605,7 +760,12 @@ export function ClipEditor({
     let live = true;
     setLoading(true);
     setError(null);
+    coverSourceRef.current = null;
     setCover(null);
+    setCoverAspect("source");
+    setCoverFilter("none");
+    setCoverText("");
+    setCoverSignature("");
     setDraftSummary(null);
     setProjectName("Untitled project");
     setDraftStatus("");
@@ -661,10 +821,13 @@ export function ClipEditor({
       setPieces(made);
       if (made[0]) setExportName(made[0].file.name.replace(/\.[^.]+$/, "") + "-edit");
       if (made[0]) setProjectName(made[0].file.name.replace(/\.[^.]+$/, ""));
-      if (made.length) history.current.reset({ recipe: { pieces: made, words: [], look: "original", background: "#000000", music: [], voice: null }, layout: emptyEditorLayout() });
+      if (made.length) history.current.reset({ recipe: { pieces: made, words: [], look: "original", background: "#000000", music: [], voice: null }, layout: emptyEditorLayout(), cover: null, coverAspect: "source", coverFilter: "none", coverText: "", coverSignature: "" });
       made.forEach((piece) => ownedUrls.current.add(piece.url));
       setLoading(false);
-      if (!made.length) setError("That clip could not be read here.");
+      // An empty initial file list is intentional when opening the editor to
+      // recover a saved draft. Only report an unreadable-media error when the
+      // caller actually supplied files that all failed probing.
+      if (!made.length && files.length) setError("That clip could not be read here.");
     })();
     return () => {
       live = false;
@@ -700,7 +863,7 @@ export function ClipEditor({
       return;
     }
     unsavedChanges.current = true;
-  }, [open, loading, pieces, projectName, overlays, words, look, background, music, voice, cover, trackFlags, trackOrder, trackNames, trackCollapsed, extraTracks, transitions, trackHeights, clipTrackOverrides, clipGroups, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, canvasRatio]);
+  }, [open, loading, pieces, projectName, overlays, words, look, background, music, voice, cover, trackFlags, trackOrder, trackNames, trackCollapsed, extraTracks, transitions, trackHeights, clipTrackOverrides, clipGroups, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, snapping, canvasRatio]);
 
   useEffect(() => {
     if (open) return;
@@ -714,6 +877,7 @@ export function ClipEditor({
     for (const id of overlayVideos.current.keys()) releaseOverlayVideo(id);
     sources.current.clear();
     gains.current.clear();
+    panners.current.clear();
     buffers.current.clear();
     singing.current.forEach((source) => {
       try {
@@ -798,6 +962,13 @@ export function ClipEditor({
     setExportAudioBitrate(snapshot.layout.exportAudioBitrate ?? 128_000);
     setMasterGain(snapshot.layout.masterGain ?? 1);
     setCanvasRatio(snapshot.layout.canvasRatio ?? null);
+    setSnapping(snapshot.layout.snapping ?? true);
+    coverSourceRef.current = snapshot.cover ?? null;
+    setCover(snapshot.cover ?? null);
+    setCoverAspect(snapshot.coverAspect ?? "source");
+    setCoverFilter(snapshot.coverFilter ?? "none");
+    setCoverText(snapshot.coverText ?? "");
+    setCoverSignature(snapshot.coverSignature ?? "");
   }
 
   async function saveProject() {
@@ -809,23 +980,31 @@ export function ClipEditor({
       ? { ...draftSummary, name: projectName.trim() || draftSummary.name, updatedAt: now }
       : { id: crypto.randomUUID(), name: projectName.trim() || pieces[0].file.name, createdAt: now, updatedAt: now };
     try {
-      const layout: EditorLayout = { trackFlags, trackOrder, trackHeights, clipTrackOverrides, clipGroups, trackNames, trackCollapsed, extraTracks, transitions, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, canvasRatio: canvasRatio ?? undefined };
+      const layout: EditorLayout = { trackFlags, trackOrder, trackHeights, clipTrackOverrides, clipGroups, trackNames, trackCollapsed, extraTracks, transitions, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, snapping, canvasRatio: canvasRatio ?? undefined };
       await saveDraft(ownerId, summary, { pieces, words, look, background, music, voice }, cover, layout);
+      let normalizedSaved = true;
+      if (normalizedProject) {
+        try {
+          await saveStudioProject(ownerId, { ...normalizedProject, id: summary.id, name: summary.name, modifiedAt: now });
+        } catch {
+          normalizedSaved = false;
+        }
+      }
       setDraftSummary(summary);
       unsavedChanges.current = false;
-      setDraftStatus("Draft saved on this device.");
+      setDraftStatus(normalizedSaved ? "Draft saved on this device." : "Draft saved, but normalized project backup was unavailable.");
       void listDrafts(ownerId).then(setDrafts).catch(() => undefined);
     } catch {
       setDraftStatus("Could not save draft. Check browser storage space.");
     } finally { setDraftBusy(false); }
   }
 
-  async function restoreProject(id: string) {
+  async function restoreProject(id: string, replacements: readonly DraftAssetReplacement[] = []) {
     if (!ownerId || accountChanged || !id || draftBusy || loading || pendingImports) return;
     if (!window.confirm("Restore this draft? Current unsaved edits will be replaced.")) return;
     setDraftBusy(true);
     try {
-      const draft = await loadDraft(ownerId, id);
+      const draft = replacements.length ? await loadDraftWithRelink(ownerId, id, replacements) : await loadDraft(ownerId, id);
       if (!draft) throw new Error("Draft missing");
       if (!editorAlive.current) { draft.release(); return; }
       mediaGeneration.current += 1;
@@ -840,12 +1019,14 @@ export function ClipEditor({
       for (const element of stages.current.values()) { element.pause(); element.removeAttribute("src"); element.load(); element.remove(); }
       for (const node of sources.current.values()) node.disconnect();
       for (const node of gains.current.values()) node.disconnect();
+      for (const node of panners.current.values()) node.disconnect();
       stages.current.clear();
       sources.current.clear();
       gains.current.clear();
+      panners.current.clear();
       buffers.current.clear();
       draftReleases.current.push(draft.release);
-      history.current.reset({ recipe: draft.recipe, layout: draft.layout ?? emptyEditorLayout() });
+      history.current.reset({ recipe: draft.recipe, layout: draft.layout ?? emptyEditorLayout(), cover: draft.cover, coverAspect: "source", coverFilter: "none", coverText: "", coverSignature: "" });
       applyRecipe(draft.recipe);
       setTrackFlags(draft.layout?.trackFlags ?? {});
       setTrackOrder(draft.layout?.trackOrder ?? []);
@@ -867,15 +1048,31 @@ export function ClipEditor({
       setMasterGain(draft.layout?.masterGain ?? 1);
       setBackground(draft.recipe.background ?? "#000000");
       setCanvasRatio(draft.layout?.canvasRatio ?? null);
+      setSnapping(draft.layout?.snapping ?? true);
       setNormalizedSelected([]);
+      coverSourceRef.current = draft.cover;
       setCover(draft.cover);
+      setCoverSignature("");
+      setCoverFilter("none");
+      setCoverText("");
       setDraftSummary(draft.summary);
       setProjectName(draft.summary.name);
       setChosen(0);
       atRef.current = 0;
       setAt(0);
       setDraftStatus("Draft restored.");
-    } catch { setDraftStatus("Could not restore this draft."); }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not restore this draft.";
+      setDraftStatus(message);
+      if (ownerId && /missing|unavailable/i.test(message)) {
+        try {
+          const assets = await inspectDraftAssets(ownerId, id);
+          setRelinkDraftId(id);
+          setRelinkAssets(assets.filter(asset => !asset.available));
+          setRelinkFiles({});
+        } catch { /* keep the original restore error visible */ }
+      }
+    }
     finally { setDraftBusy(false); }
   }
 
@@ -889,6 +1086,7 @@ export function ClipEditor({
         recovery.current = null;
       }
       await deleteDraft(ownerId, draftSummary.id);
+      await deleteStudioProject(ownerId, draftSummary.id).catch(() => undefined);
       setDrafts(items => items.filter(item => item.id !== draftSummary.id));
       setDraftSummary(null);
       unsavedChanges.current = true;
@@ -914,11 +1112,19 @@ export function ClipEditor({
   function stageFor(piece: Piece) {
     let element = stages.current.get(piece.id);
     if (!element) {
-      element = document.createElement("video");
-      element.src = piece.url;
+      const created = document.createElement("video");
+      element = created;
+      created.src = previewMediaUrl(piece);
+      created.onerror = () => {
+        if (shouldFallbackPreview(piece, created.currentSrc || created.src)) {
+          created.onerror = null;
+          created.src = piece.url;
+        }
+      };
       element.preload = "auto";
       element.playsInline = true;
       element.muted = true;
+      setPreservesPitch(element, true);
       element.setAttribute("playsinline", "");
       vault.current?.append(element);
       stages.current.set(piece.id, element);
@@ -944,9 +1150,13 @@ export function ClipEditor({
         source = ctx.createMediaElementSource(stageFor(piece));
         sources.current.set(piece.id, source);
       }
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = Math.max(-1, Math.min(1, piece.pan ?? 0));
+      panners.current.set(piece.id, panner);
       gain = ctx.createGain();
       gain.gain.value = 0;
-      source.connect(gain);
+      source.connect(panner);
+      panner.connect(gain);
       gain.connect(mixed);
       gain.connect(ctx.destination);
       gains.current.set(piece.id, gain);
@@ -988,7 +1198,7 @@ export function ClipEditor({
       const starts = at0 + Math.max(0, -into);
       const duration = Math.min(layer.seconds - playOffset, buffer.duration - sourceStart - playOffset);
       if (duration <= 0) continue;
-      scheduleLayerGain(gain.gain, layer, masterGainRef.current, playOffset, starts, duration);
+      scheduleLayerGain(gain.gain, layer, liveMasterGain(), playOffset, starts, duration);
       source.connect(gain);
       const panner = bedNow.ctx.createStereoPanner();
       panner.pan.value = Math.max(-1, Math.min(1, layer.pan ?? 0));
@@ -1036,10 +1246,10 @@ export function ClipEditor({
     overlayVideos.current.delete(id);
   }
 
-  function overlayVideo(id: string, url: string) {
+  function overlayVideo(id: string, url: string, fallbackUrl = url) {
     let video = overlayVideos.current.get(id);
     if (video && video.getAttribute("src") !== url) { releaseOverlayVideo(id); video = undefined; }
-    if (!video) { video = document.createElement("video"); video.muted = true; video.playsInline = true; video.preload = "auto"; video.src = url; overlayVideos.current.set(id, video); }
+    if (!video) { video = document.createElement("video"); video.muted = true; video.playsInline = true; video.preload = "auto"; setPreservesPitch(video, true); video.onerror = () => { if (fallbackUrl !== url) { video!.onerror = null; video!.src = fallbackUrl; } }; video.src = url; overlayVideos.current.set(id, video); }
     return video;
   }
 
@@ -1072,6 +1282,43 @@ export function ClipEditor({
     finally { if (editorAlive.current) setPendingImports(count => Math.max(0, count - 1)); }
   }
 
+  async function replaceOverlay(id: string, file: File | null) {
+    if (!file || (!file.type.startsWith("video/") && !file.type.startsWith("image/"))) return;
+    const generation = mediaGeneration.current;
+    const url = URL.createObjectURL(file);
+    setPendingImports(count => count + 1);
+    try {
+      const isVideo = file.type.startsWith("video/");
+      let sourceDuration: number | undefined;
+      if (isVideo) {
+        const probed = await probePiece(file);
+        if (!probed) throw new Error("Video unavailable");
+        sourceDuration = probed.span;
+        URL.revokeObjectURL(probed.url);
+      } else await imageFor(url).decode();
+      if (!editorAlive.current || generation !== mediaGeneration.current) throw new Error("Replacement cancelled.");
+      const current = overlays.find(item => item.id === id);
+      if (!current) throw new Error("Overlay no longer exists.");
+      ownedUrls.current.add(url);
+      setOverlays(items => items.map(item => item.id !== id ? item : {
+        ...item,
+        file,
+        url,
+        kind: isVideo ? "video" : "image",
+        sourceDuration,
+        end: isVideo && sourceDuration != null ? Math.min(item.end, item.start + sourceDuration) : item.end,
+      }));
+      if (current.url) {
+        ownedUrls.current.delete(current.url);
+        URL.revokeObjectURL(current.url);
+      }
+      setError(null);
+    } catch (error) {
+      URL.revokeObjectURL(url);
+      if (editorAlive.current) setError(error instanceof Error && error.message === "Replacement cancelled." ? null : "Could not replace this overlay source.");
+    } finally { if (editorAlive.current) setPendingImports(count => Math.max(0, count - 1)); }
+  }
+
   function addShape(shape: NonNullable<VisualOverlay["shape"]>) {
     const start = Math.min(atRef.current, Math.max(0, total - 0.1));
     const file = new File([], `${shape}.xelvic-shape`, { type: "application/x-xelvic-shape" });
@@ -1091,6 +1338,77 @@ export function ClipEditor({
       reader.readAsDataURL(file);
     }).catch(error => { setError(error instanceof Error ? error.message : "Could not read the background image."); return null; });
     if (data) setBackground(data);
+  }
+
+  async function setCustomCover(file: File | null) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setError("Cover must be an image file.");
+      return;
+    }
+    if (file.size > 12 * 1024 * 1024) {
+      setError("Cover image must be smaller than 12 MB.");
+      return;
+    }
+    setPendingImports(count => count + 1);
+    try {
+      coverSourceRef.current = file;
+      setCover(await cropCover(file, coverAspect, coverFilter, coverText));
+      setCoverSignature(coverContextSignature);
+      setError(null);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not prepare the cover image.");
+    } finally {
+      if (editorAlive.current) setPendingImports(count => Math.max(0, count - 1));
+    }
+  }
+
+  async function changeCoverAspect(aspect: CoverAspect) {
+    setCoverAspect(aspect);
+    const source = coverSourceRef.current ?? cover;
+    if (!source) return;
+    setPendingImports(count => count + 1);
+    try {
+      setCover(await cropCover(source, aspect, coverFilter, coverText));
+      setCoverSignature(coverContextSignature);
+      setError(null);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not crop the cover image.");
+    } finally {
+      if (editorAlive.current) setPendingImports(count => Math.max(0, count - 1));
+    }
+  }
+
+  async function changeCoverFilter(filter: CoverFilter) {
+    setCoverFilter(filter);
+    const source = coverSourceRef.current ?? cover;
+    if (!source) return;
+    setPendingImports(count => count + 1);
+    try {
+      setCover(await cropCover(source, coverAspect, filter, coverText));
+      setCoverSignature(coverContextSignature);
+      setError(null);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not apply the cover filter.");
+    } finally {
+      if (editorAlive.current) setPendingImports(count => Math.max(0, count - 1));
+    }
+  }
+
+  async function changeCoverText(text: string) {
+    setCoverText(text);
+    const source = coverSourceRef.current ?? cover;
+    if (!source) return;
+    setPendingImports(count => count + 1);
+    try {
+      setCover(await cropCover(source, coverAspect, coverFilter, text));
+      setCoverSignature(coverContextSignature);
+      setError(null);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not apply cover text.");
+    } finally {
+      if (editorAlive.current) setPendingImports(count => Math.max(0, count - 1));
+    }
   }
 
   function draw() {
@@ -1130,7 +1448,7 @@ export function ClipEditor({
     const drawnHeight = resolvedPiece ? resolvedPiece.height * tall : cropHeight * scale;
     const transform = piece?.transform ?? {};
     const pieceEffectAmount = prepareKeyframes(piece?.effectKeyframes ?? [], piece?.effectAmount ?? 1)(atRef.current);
-    const pieceEffect = effectCss(piece?.effect ?? "none", pieceEffectAmount, piece?.adjustments);
+    const pieceEffect = effectCss(piece?.effect ?? "none", pieceEffectAmount, resolveColorAdjustments(piece?.adjustments, piece?.adjustmentKeyframes, atRef.current));
     if (pieceEffect) context.filter = [lookNow.css === "none" ? "" : lookNow.css, pieceEffect].filter(Boolean).join(" ");
     const valueAt = (field: "x" | "y" | "scale" | "rotation" | "opacity", base: number) => prepareKeyframes(piece?.keyframes?.[field] ?? [], base)(atRef.current);
     const transformX = resolvedPiece ? resolvedPiece.x - 0.5 : valueAt("x", transform.x ?? 0);
@@ -1159,7 +1477,7 @@ export function ClipEditor({
       if (![...visibleOverlays, ...hiddenAudio].some(layer => layer.id === id && overlaySourceTime(layer, atRef.current) !== null)) video.pause();
     }
     const syncOverlayVideo = (overlay: VisualOverlay) => {
-        const video = overlayVideo(overlay.id, overlay.url);
+        const video = overlayVideo(overlay.id, previewMediaUrl(overlay), overlay.url);
         const time = overlaySourceTime(overlay, atRef.current) ?? 0;
         if (playingRef.current) {
           let gain = gains.current.get(overlay.id);
@@ -1170,7 +1488,7 @@ export function ClipEditor({
             sources.current.set(overlay.id, source); gains.current.set(overlay.id, gain);
             video.muted = false;
           }
-          gain.gain.value = overlay.audio && audioTrackEnabled(overlay.id) ? masterGainRef.current : 0;
+          gain.gain.value = overlay.audio && audioTrackEnabled(overlay.id) ? liveMasterGain() : 0;
         }
         if (!video.seeking && Math.abs(video.currentTime - time) > (playingRef.current ? 0.15 : 0.02)) video.currentTime = time;
         if (playingRef.current && !video.ended) { if (video.paused) void video.play().catch(() => undefined); }
@@ -1212,18 +1530,25 @@ export function ClipEditor({
       context.fillRect(0, 0, width, tall);
       context.restore();
     }
-    const selectedOverlay = overlaysRef.current.find(item => item.id === normalizedSelected[0] && !timeOutside(item, atRef.current));
+    const selectedOverlayBase = overlaysRef.current.find(item => item.id === normalizedSelected[0] && !timeOutside(item, atRef.current));
+    const selectedOverlay = selectedOverlayBase ? { ...selectedOverlayBase, ...overlayGeometryAtTime(selectedOverlayBase, atRef.current) } : null;
     if (selectedOverlay) {
       context.save();
       context.strokeStyle = "#ff3d71";
       context.lineWidth = Math.max(1, width / 480);
       context.setLineDash([5, 4]);
-      context.strokeRect(selectedOverlay.x * width, selectedOverlay.y * tall, selectedOverlay.width * width, selectedOverlay.height * tall);
+      const overlayWidth = selectedOverlay.width * width;
+      const overlayHeight = selectedOverlay.height * tall;
+      context.translate((selectedOverlay.x + selectedOverlay.width * Math.max(0, Math.min(1, selectedOverlay.anchorX ?? 0.5))) * width, (selectedOverlay.y + selectedOverlay.height * Math.max(0, Math.min(1, selectedOverlay.anchorY ?? 0.5))) * tall);
+      context.rotate(((selectedOverlay.rotation ?? 0) * Math.PI) / 180);
+      const anchorX = Math.max(0, Math.min(1, selectedOverlay.anchorX ?? 0.5));
+      const anchorY = Math.max(0, Math.min(1, selectedOverlay.anchorY ?? 0.5));
+      context.strokeRect(-overlayWidth * anchorX, -overlayHeight * anchorY, overlayWidth, overlayHeight);
       context.setLineDash([]);
       context.fillStyle = "#ff3d71";
-      context.fillRect((selectedOverlay.x + selectedOverlay.width) * width - 5, (selectedOverlay.y + selectedOverlay.height) * tall - 5, 10, 10);
+      context.fillRect(overlayWidth * (1 - anchorX) - 5, overlayHeight * (1 - anchorY) - 5, 10, 10);
       context.beginPath();
-      context.arc((selectedOverlay.x + selectedOverlay.width) * width, selectedOverlay.y * tall, 5, 0, Math.PI * 2);
+      context.arc(overlayWidth * (1 - anchorX), -overlayHeight * anchorY, 5, 0, Math.PI * 2);
       context.fill();
       context.restore();
     }
@@ -1234,6 +1559,19 @@ export function ClipEditor({
       context.setLineDash([6, 6]);
       for (const x of [width / 3, width / 2, (width * 2) / 3]) { context.beginPath(); context.moveTo(x, 0); context.lineTo(x, tall); context.stroke(); }
       for (const y of [tall / 3, tall / 2, (tall * 2) / 3]) { context.beginPath(); context.moveTo(0, y); context.lineTo(width, y); context.stroke(); }
+      context.setLineDash([]);
+      context.restore();
+    }
+    if (showSafeArea) {
+      const areas = safeAreaRects(width, tall);
+      context.save();
+      context.strokeStyle = "rgba(255,255,255,0.72)";
+      context.lineWidth = Math.max(1, width / 900);
+      context.setLineDash([8, 6]);
+      context.strokeRect(areas.action.x, areas.action.y, areas.action.width, areas.action.height);
+      context.strokeStyle = "rgba(236,72,153,0.82)";
+      context.setLineDash([4, 5]);
+      context.strokeRect(areas.title.x, areas.title.y, areas.title.width, areas.title.height);
       context.setLineDash([]);
       context.restore();
     }
@@ -1289,7 +1627,9 @@ export function ClipEditor({
     const element = stageFor(piece);
     for (const other of stages.current.values()) if (other !== element && !other.paused) other.pause();
     try {
-      gainFor(piece).gain.value = piece.reverse || piece.freeze || piece.muted || !audioTrackEnabled(piece.id) ? 0 : masterGainRef.current;
+      const piecePanner = panners.current.get(piece.id);
+      if (piecePanner) piecePanner.pan.value = Math.max(-1, Math.min(1, piece.pan ?? 0));
+      gainFor(piece).gain.value = piece.reverse || piece.freeze || piece.muted || !audioTrackEnabled(piece.id) ? 0 : liveMasterGain() * pieceAudioGain(piece, offset);
       const seconds = piece.freeze?.sourceTime ?? (piece.reverse ? piece.end - offset * piece.speed : piece.start + offset * piece.speed);
       element.currentTime = Math.max(piece.start, Math.min(seconds, piece.end - 0.001));
       if (piece.reverse || piece.freeze) {
@@ -1391,8 +1731,11 @@ export function ClipEditor({
         }
         const live = pieceAt(list, atRef.current).index;
         const activePiece = list[live];
-        for (const [id, gain] of gains.current) gain.gain.value = id === activePiece.id && !activePiece.muted && audioTrackEnabled(activePiece.id) ? masterGainRef.current : 0;
-        gainFor(activePiece).gain.value = activePiece.reverse || activePiece.freeze || activePiece.muted || !audioTrackEnabled(activePiece.id) ? 0 : masterGainRef.current;
+        const activeFrom = pieceAt(list, atRef.current).from;
+        const activePanner = panners.current.get(activePiece.id);
+        if (activePanner) activePanner.pan.value = Math.max(-1, Math.min(1, activePiece.pan ?? 0));
+        for (const [id, gain] of gains.current) gain.gain.value = id === activePiece.id && !activePiece.muted && audioTrackEnabled(activePiece.id) ? liveMasterGain() * pieceAudioGain(activePiece, atRef.current - activeFrom) : 0;
+        gainFor(activePiece).gain.value = activePiece.reverse || activePiece.freeze || activePiece.muted || !audioTrackEnabled(activePiece.id) ? 0 : liveMasterGain() * pieceAudioGain(activePiece, atRef.current - activeFrom);
         for (const [id, element] of stages.current) if (id !== activePiece.id && !element.paused) element.pause();
         const now = performance.now();
         if (now - uiAt.current > 80) {
@@ -1418,7 +1761,9 @@ export function ClipEditor({
   }, [open]);
 
   function exportSnapshot(recipe: Recipe): Recipe {
-    return normalizedProject ? applyExportTrackPolicy(recipe, normalizedProject.composition) : recipe;
+    if (!normalizedProject) return recipe;
+    const policy = applyExportTrackPolicy(recipe, normalizedProject.composition);
+    return applyExportTimelinePolicy(policy, normalizedProject.composition);
   }
 
   function downloadExport(file: File) {
@@ -1457,6 +1802,11 @@ export function ClipEditor({
         width: exportWidth,
         height: exportHeight,
       });
+      // The legacy adapter above validates media conversion, while this
+      // snapshot is the authoritative editor state: it includes track moves,
+      // locks/mutes/solos and transition records. Validate that exact model
+      // before any encoder or temporary-file allocation can begin.
+      validateProject(normalizedProject);
     } catch (error) {
       setError(error instanceof Error ? `Project validation failed: ${error.message}` : "Project validation failed.");
       return;
@@ -1470,7 +1820,7 @@ export function ClipEditor({
     };
     const safeBase = exportName.trim().replace(/[<>:"/\\|?*]/g, "-").replace(/[. ]+$/, "") || "xelvic-edit";
     let offlineSupported = exportFormat === "mp4";
-    try { validateOfflinePrototype(snapshot, { ...exportOptions, rangeStart: exportStart, rangeEnd: exportEnd }); } catch { offlineSupported = false; }
+    try { validateOfflinePrototype(snapshot, { ...exportOptions, rangeStart: exportStart, rangeEnd: exportEnd, composition: normalizedProject.composition }); } catch { offlineSupported = false; }
     if (offlineSupported) {
       const controller = new AbortController();
       offlineAbort.current = controller;
@@ -1491,7 +1841,7 @@ export function ClipEditor({
         checkExportMetadata(metadata, exportSeconds, true, { width: exportWidth, height: exportHeight });
         if (controller.signal.aborted || !editorAlive.current) return;
         setLastExport(file);
-        onDone({ file, cover, seconds: exportSeconds, pieces: list.length, words: snapshot.words.filter(word => word.text.trim()).length, voice: Boolean(snapshot.voice), look: snapshot.look });
+        onDone({ file, cover: coverIsStale ? null : cover, seconds: exportSeconds, pieces: list.length, words: snapshot.words.filter(word => word.text.trim()).length, voice: Boolean(snapshot.voice), look: snapshot.look });
         pendingFile = null;
       } catch (error) {
         if (!controller.signal.aborted) setError(error instanceof Error ? `${error.message} Your edits are still here.` : "Export failed. Your edits are still here.");
@@ -1586,7 +1936,7 @@ export function ClipEditor({
     setLastExport(file);
     onDone({
       file,
-      cover,
+      cover: coverIsStale ? null : cover,
       seconds: runLength(list),
       pieces: list.length,
       words: wordsRef.current.filter((word) => word.text.trim()).length,
@@ -1609,12 +1959,19 @@ export function ClipEditor({
 
   function addPieces(picked: FileList | null) {
     if (!picked?.length) return;
+    if (normalizedProject?.composition.tracks.find(track => track.id === "primary-video")?.locked) {
+      setError("Unlock the primary video track before adding clips.");
+      return;
+    }
+    const selection = validateImportSelection(Array.from(picked));
+    if (selection.rejected.length) setError(`${selection.rejected.length} file${selection.rejected.length === 1 ? " was" : "s were"} skipped: choose non-empty video files.`);
+    if (!selection.accepted.length) return;
     const generation = mediaGeneration.current;
     setPendingImports(count => count + 1);
     void (async () => {
       const made: Piece[] = [];
       try {
-      for (const file of Array.from(picked)) {
+      for (const file of selection.accepted) {
         const piece = await probePiece(file);
         if (piece) made.push(piece);
       }
@@ -1635,6 +1992,10 @@ export function ClipEditor({
 
   async function replaceActivePiece(file: File | null) {
     if (!file || !active || !file.type.startsWith("video/")) return;
+    if (primaryPieceLocked(active.id)) {
+      setError("Unlock the primary video track before replacing clips.");
+      return;
+    }
     const generation = mediaGeneration.current;
     setPendingImports(count => count + 1);
     try {
@@ -1654,6 +2015,10 @@ export function ClipEditor({
 
   function retime(patch: Partial<Piece>) {
     if (!active) return;
+    if (primaryPieceLocked(active.id)) {
+      setError("Unlock the primary video track before editing this clip.");
+      return;
+    }
     setPieces((current) =>
       current.map((piece, index) =>
         index === chosen ? { ...piece, ...patch } : piece,
@@ -1662,9 +2027,96 @@ export function ClipEditor({
     window.setTimeout(() => seek(atRef.current), 0);
   }
 
+  function applySpeedRamp(preset: SpeedRampPreset) {
+    if (!active) return;
+    if (primaryPieceLocked(active.id)) {
+      setError("Unlock the primary video track before changing speed.");
+      return;
+    }
+    try {
+      const ramp = speedRampPieces(active, preset, newId);
+      setPieces(current => current.flatMap((piece, index) => index === chosen ? ramp : [piece]));
+      setChosen(chosen);
+      setError(null);
+      window.setTimeout(() => seek(runBefore(pieces, chosen)), 0);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not apply speed ramp.");
+    }
+  }
+
+  function resetProject() {
+    if (rendering !== null || draftBusy || pendingImports > 0) return;
+    if (unsavedChanges.current && !window.confirm("Start a new project? Unsaved changes will be lost.")) return;
+    stop();
+    ownedUrls.current.forEach(url => URL.revokeObjectURL(url));
+    ownedUrls.current.clear();
+    coverSourceRef.current = null;
+    setPieces([]);
+    setOverlays([]);
+    setWords([]);
+    setMusic([]);
+    setVoice(null);
+    setCover(null);
+    setCoverAspect("source");
+    setCoverFilter("none");
+    setCoverText("");
+    setCoverSignature("");
+    setLook("original");
+    setBackground("#000000");
+    setProjectName("Untitled project");
+    setDraftSummary(null);
+    setDraftStatus("");
+    setAutosaveStatus("");
+    setTrackFlags({});
+    setTrackOrder([]);
+    setTrackNames({});
+    setTrackCollapsed({});
+    setExtraTracks([]);
+    setTransitions([]);
+    setTrackHeights({});
+    setClipTrackOverrides({});
+    setClipGroups({});
+    setNormalizedSelected([]);
+    setMarkers([]);
+    setInPoint(undefined);
+    setOutPoint(undefined);
+    setChosen(0);
+    setAt(0);
+    atRef.current = 0;
+    setLastExport(null);
+    setError(null);
+    setTool("clips");
+    history.current.reset();
+    suppressDirtyChange.current = true;
+    unsavedChanges.current = false;
+  }
+
   function transformActive(patch: NonNullable<Piece["transform"]>) {
     if (!active) return;
-    retime({ transform: { ...(active.transform ?? {}), ...patch } });
+    const transform = { ...(active.transform ?? {}) };
+    const keyframes = { ...(active.keyframes ?? {}) };
+    const clipStart = runBefore(piecesRef.current, chosen);
+    const clipEnd = clipStart + pieceRun(active);
+    const time = Math.max(clipStart, Math.min(clipEnd - 0.001, atRef.current));
+    const canEditKeyframe = atRef.current >= clipStart && atRef.current < clipEnd;
+    for (const [field, value] of Object.entries(patch)) {
+      if (field === "flipX" || field === "flipY") {
+        transform[field] = value as boolean;
+        continue;
+      }
+      if (!Number.isFinite(value as number)) continue;
+      const keyframeField = field as "x" | "y" | "scale" | "rotation";
+      const frames = keyframes[keyframeField] ?? [];
+      if (canEditKeyframe && frames.length) {
+        const index = frames.findIndex(frame => Math.abs(frame.time - time) < 0.001);
+        keyframes[keyframeField] = index >= 0
+          ? frames.map((frame, frameIndex) => frameIndex === index ? { ...frame, value: value as number } : frame)
+          : [...frames, { time, value: value as number, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
+      } else {
+        transform[keyframeField] = value as number;
+      }
+    }
+    retime({ transform, keyframes: Object.keys(keyframes).length ? keyframes : undefined });
     window.setTimeout(draw, 0);
   }
 
@@ -1675,6 +2127,23 @@ export function ClipEditor({
     retime({ crop: next });
     window.setTimeout(draw, 0);
   }
+  function setActiveOpacity(value: number) {
+    if (!active || !Number.isFinite(value)) return;
+    const clipStart = runBefore(piecesRef.current, chosen);
+    const clipEnd = clipStart + pieceRun(active);
+    const time = Math.max(clipStart, Math.min(clipEnd - 0.001, atRef.current));
+    const frames = active.keyframes?.opacity ?? [];
+    if (atRef.current >= clipStart && atRef.current < clipEnd && frames.length) {
+      const keyframes = { ...(active.keyframes ?? {}) };
+      const index = frames.findIndex(frame => Math.abs(frame.time - time) < 0.001);
+      keyframes.opacity = index >= 0
+        ? frames.map((frame, frameIndex) => frameIndex === index ? { ...frame, value } : frame)
+        : [...frames, { time, value, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
+      retime({ keyframes });
+      return;
+    }
+    retime({ opacity: value });
+  }
 
   function togglePieceKeyframe(field: "x" | "y" | "scale" | "rotation" | "opacity") {
     if (!active) return;
@@ -1684,10 +2153,11 @@ export function ClipEditor({
       return;
     }
     const time = Math.max(0, Math.min(runLength(piecesRef.current) - 0.001, atRef.current));
-    const base = field === "opacity" ? (active.opacity ?? 1) : active.transform?.[field] ?? (field === "scale" ? 1 : 0);
     const existing = active.keyframes?.[field] ?? [];
     const same = existing.some(frame => Math.abs(frame.time - time) < 0.001);
-    const next = same ? existing.filter(frame => Math.abs(frame.time - time) >= 0.001) : [...existing, { time, value: base, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
+    const base = field === "opacity" ? (active.opacity ?? 1) : active.transform?.[field] ?? (field === "scale" ? 1 : 0);
+    const value = prepareKeyframes(existing, base)(time);
+    const next = same ? existing.filter(frame => Math.abs(frame.time - time) >= 0.001) : [...existing, { time, value, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
     const keyframes = { ...(active.keyframes ?? {}) };
     if (next.length) keyframes[field] = next;
     else delete keyframes[field];
@@ -1718,6 +2188,59 @@ export function ClipEditor({
     const effectKeyframes = same ? existing.filter(frame => Math.abs(frame.time - time) >= 0.001) : [...existing, { time, value, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
     retime({ effectKeyframes: effectKeyframes.length ? effectKeyframes : undefined });
   }
+  function setActiveEffectAmount(value: number) {
+    if (!active || !Number.isFinite(value)) return;
+    const clipStart = runBefore(piecesRef.current, chosen);
+    const clipEnd = clipStart + pieceRun(active);
+    const time = Math.max(clipStart, Math.min(clipEnd - 0.001, atRef.current));
+    const frames = active.effectKeyframes ?? [];
+    if (atRef.current >= clipStart && atRef.current < clipEnd && frames.length) {
+      const index = frames.findIndex(frame => Math.abs(frame.time - time) < 0.001);
+      const effectKeyframes = index >= 0
+        ? frames.map((frame, frameIndex) => frameIndex === index ? { ...frame, value } : frame)
+        : [...frames, { time, value, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
+      retime({ effectKeyframes });
+      return;
+    }
+    retime({ effectAmount: value });
+  }
+  function togglePieceAdjustmentKeyframe(field: ColorAdjustmentField) {
+    if (!active) return;
+    const clipStart = runBefore(piecesRef.current, chosen);
+    const clipEnd = clipStart + pieceRun(active);
+    if (atRef.current < clipStart || atRef.current >= clipEnd) return;
+    const time = Math.max(clipStart, Math.min(clipEnd - 0.001, atRef.current));
+    const existing = active.adjustmentKeyframes?.[field] ?? [];
+    const same = existing.some(frame => Math.abs(frame.time - time) < 0.001);
+    const value = prepareKeyframes(existing, active.adjustments?.[field] ?? 0)(time);
+    const next = same ? existing.filter(frame => Math.abs(frame.time - time) >= 0.001) : [...existing, { time, value, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
+    const adjustmentKeyframes = { ...(active.adjustmentKeyframes ?? {}) };
+    if (next.length) adjustmentKeyframes[field] = next;
+    else delete adjustmentKeyframes[field];
+    retime({ adjustmentKeyframes: Object.keys(adjustmentKeyframes).length ? adjustmentKeyframes : undefined });
+  }
+  function setPieceAdjustmentAtTime(field: ColorAdjustmentField, value: number) {
+    if (!active || !Number.isFinite(value)) return;
+    const clipStart = runBefore(piecesRef.current, chosen);
+    const clipEnd = clipStart + pieceRun(active);
+    const time = Math.max(clipStart, Math.min(clipEnd - 0.001, atRef.current));
+    const frames = active.adjustmentKeyframes?.[field] ?? [];
+    if (atRef.current >= clipStart && atRef.current < clipEnd && frames.length) {
+      const index = frames.findIndex(frame => Math.abs(frame.time - time) < 0.001);
+      const adjustmentKeyframes = { ...(active.adjustmentKeyframes ?? {}) };
+      adjustmentKeyframes[field] = index >= 0 ? frames.map((frame, frameIndex) => frameIndex === index ? { ...frame, value } : frame) : [...frames, { time, value, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
+      retime({ adjustmentKeyframes });
+      return;
+    }
+    retime({ adjustments: { ...(active.adjustments ?? {}), [field]: value } });
+  }
+  function setPieceAdjustmentKeyframeInterpolation(field: ColorAdjustmentField, interpolation: KeyframeInterpolation) {
+    if (!active) return;
+    const time = atRef.current;
+    const frames = active.adjustmentKeyframes?.[field] ?? [];
+    if (!frames.some(frame => Math.abs(frame.time - time) < 0.001)) return;
+    retime({ adjustmentKeyframes: { ...(active.adjustmentKeyframes ?? {}), [field]: frames.map(frame => Math.abs(frame.time - time) < 0.001 ? { ...frame, interpolation } : frame) } });
+  }
   function setPieceEffectKeyframeInterpolation(interpolation: KeyframeInterpolation) {
     if (!active) return;
     const time = atRef.current;
@@ -1726,7 +2249,17 @@ export function ClipEditor({
     retime({ effectKeyframes: frames.map(frame => Math.abs(frame.time - time) < 0.001 ? { ...frame, interpolation } : frame) });
   }
 
+  function primaryPieceLocked(pieceId: string) {
+    const trackId = normalizedProject?.composition.clips.find(clip => clip.id === pieceId)?.trackId;
+    return Boolean(trackId && normalizedProject?.composition.tracks.find(track => track.id === trackId)?.locked);
+  }
+
   function move(step: number) {
+    const activePiece = piecesRef.current[chosen];
+    if (activePiece && primaryPieceLocked(activePiece.id)) {
+      setError("Unlock the primary video track before reordering clips.");
+      return;
+    }
     setPieces((current) => {
       const to = chosen + step;
       if (to < 0 || to >= current.length) return current;
@@ -1742,6 +2275,10 @@ export function ClipEditor({
     const list = piecesRef.current;
     const piece = list[index];
     if (!piece || renderingRef.current) return;
+    if (primaryPieceLocked(piece.id)) {
+      setError("Unlock the primary video track before trimming clips.");
+      return;
+    }
     const trimmed = trimPieceByTimelineDelta(piece, edge, delta);
     if (trimmed === piece) return;
     const next = [...list];
@@ -1756,6 +2293,13 @@ export function ClipEditor({
   function reorderOnTimeline(from: number, to: number) {
     const list = piecesRef.current;
     if (renderingRef.current || from === to || !list[from] || !list[to]) return;
+    const locked = list.slice(Math.min(from, to), Math.max(from, to) + 1).some(piece => {
+      return primaryPieceLocked(piece.id);
+    });
+    if (locked) {
+      setError("Unlock the primary video track before reordering clips.");
+      return;
+    }
     const next = [...movePiece(list, from, to)];
     stop();
     piecesRef.current = next;
@@ -1765,6 +2309,11 @@ export function ClipEditor({
   }
 
   function drop(index: number) {
+    const piece = piecesRef.current[index];
+    if (piece && primaryPieceLocked(piece.id)) {
+      setError("Unlock the primary video track before deleting clips.");
+      return;
+    }
     setPieces((current) => {
       const gone = current[index];
       if (gone) {
@@ -1776,8 +2325,10 @@ export function ClipEditor({
         }
         stages.current.delete(gone.id);
         gains.current.get(gone.id)?.disconnect();
+        panners.current.get(gone.id)?.disconnect();
         sources.current.get(gone.id)?.disconnect();
         gains.current.delete(gone.id);
+        panners.current.delete(gone.id);
         sources.current.delete(gone.id);
         // Split clips and undo history may still reference this URL. All owned
         // URLs are released when the editor closes instead.
@@ -1789,6 +2340,11 @@ export function ClipEditor({
   }
 
   function split() {
+    const selected = piecesRef.current[chosen];
+    if (selected && primaryPieceLocked(selected.id)) {
+      setError("Unlock the primary video track before splitting clips.");
+      return;
+    }
     const next = splitPieceAt(piecesRef.current, chosen, atRef.current);
     if (!next) {
       setError("Move the playhead inside the selected clip, away from its edges, before splitting.");
@@ -1800,6 +2356,11 @@ export function ClipEditor({
 
   function freezeFrame() {
     const current = piecesRef.current;
+    const selected = current[chosen];
+    if (selected && primaryPieceLocked(selected.id)) {
+      setError("Unlock the primary video track before creating a freeze frame.");
+      return;
+    }
     const result = freezePieceAt(current, chosen, atRef.current, 2);
     if (!result) {
       setError("Move the playhead inside the selected clip before freezing a frame.");
@@ -1817,10 +2378,26 @@ export function ClipEditor({
   function duplicateClip() {
     const clip = piecesRef.current[chosen];
     if (!clip) return;
+    if (primaryPieceLocked(clip.id)) {
+      setError("Unlock the primary video track before duplicating clips.");
+      return;
+    }
     const next = [...piecesRef.current];
     next.splice(chosen + 1, 0, { ...clip, id: newId("piece") });
     setPieces(next);
     setChosen(chosen + 1);
+  }
+
+  function addPieceFromLibrary(pieceId: string) {
+    const source = piecesRef.current.find(piece => piece.id === pieceId);
+    if (!source) return;
+    const insertion = piecesRef.current.length;
+    const copy = { ...source, id: newId("piece") };
+    const next = [...piecesRef.current, copy];
+    setPieces(next);
+    setChosen(insertion);
+    seek(runBefore(next, insertion));
+    setTool("clips");
   }
 
   function addWords() {
@@ -1841,6 +2418,63 @@ export function ClipEditor({
     const end = Math.min(total, start + 3);
     if (end <= start) return;
     setWords(current => [...current, { id: newId("caption"), text: "Caption", x: 0.5, y: 0.88, size: 40, color: "#FFFFFF", start, end }]);
+  }
+
+  function addEmoji(emoji: string) {
+    const start = Math.max(0, Math.min(atRef.current, Math.max(0, total - 0.1)));
+    const end = total > start ? Math.min(total, start + 3) : undefined;
+    setWords(current => [...current, { id: newId("emoji"), text: emoji, x: 0.5, y: 0.5, size: 76, color: "#FFFFFF", ...(end !== undefined ? { start, end } : {}) }]);
+    setTool("words");
+  }
+
+  function addSticker(emoji: string) {
+    const start = Math.max(0, Math.min(atRef.current, Math.max(0, total - 0.1)));
+    const end = total > start ? Math.min(total, start + 4) : undefined;
+    setWords(current => [...current, { id: newId("sticker"), text: emoji, x: 0.5, y: 0.5, size: 96, color: "#FFFFFF", ...(end !== undefined ? { start, end } : {}) }]);
+    setTool("words");
+  }
+
+  function applyTemplate(template: (typeof TEMPLATE_LIBRARY)[number]) {
+    const start = Math.max(0, Math.min(atRef.current, Math.max(0, total - 0.1)));
+    const end = total > start ? Math.min(total, start + 4) : undefined;
+    setLook(template.look);
+    setBackground(template.background);
+    setWords(current => [...current, { id: newId("template"), text: template.text, x: 0.5, y: 0.82, size: 52, color: "#FFFFFF", fontWeight: 700, ...(end !== undefined ? { start, end } : {}) }]);
+    setTool("words");
+  }
+
+  function applySavedTemplate(template: SavedTemplate) {
+    const start = Math.max(0, Math.min(atRef.current, Math.max(0, total - 0.1)));
+    const end = total > start ? Math.min(total, start + 4) : undefined;
+    setLook(template.look);
+    setBackground(template.background);
+    setWords(current => [...current, { ...template.word, id: newId("template"), ...(end !== undefined ? { start, end } : {}) }]);
+    setTool("words");
+  }
+
+  function saveCurrentTemplate() {
+    const name = templateName.trim();
+    if (!name) { setError("Enter a template name first."); return; }
+    const next: SavedTemplate[] = [...savedTemplates.filter(item => item.name.toLowerCase() !== name.toLowerCase()), {
+      id: makeTemplateId(name), name, look, background, word: templateWordFrom(wordsRef.current[chosen]),
+    }];
+    if (!saveSavedTemplates(ownerId, next)) { setError("Could not save this template in browser storage."); return; }
+    setSavedTemplates(next);
+    setTemplateName("");
+    setDraftStatus(`Template “${name}” saved on this device.`);
+  }
+
+  function removeSavedTemplate(id: string) {
+    const next = savedTemplates.filter(item => item.id !== id);
+    if (!saveSavedTemplates(ownerId, next)) { setError("Could not update saved templates."); return; }
+    setSavedTemplates(next);
+  }
+
+  function addAnimatedElement(element: (typeof ANIMATED_ELEMENT_LIBRARY)[number]) {
+    const start = Math.max(0, Math.min(atRef.current, Math.max(0, total - 0.1)));
+    const end = total > start ? Math.min(total, start + 4) : undefined;
+    setWords(current => [...current, { id: newId("animated"), text: element.emoji, x: 0.5, y: 0.5, size: 88, color: "#FFFFFF", animation: element.animation, ...(end !== undefined ? { start, end } : {}) }]);
+    setTool("words");
   }
 
   function duplicateWord(index: number) {
@@ -1918,15 +2552,16 @@ export function ClipEditor({
     const target = event.target as HTMLElement | null;
     if (event.key === "Escape") {
       if (target?.isContentEditable || target?.matches("input, textarea, select")) {
-        target.blur();
-        return;
-      }
-      if (!target?.closest("button, [role='slider']")) {
         event.preventDefault();
-        setNormalizedSelected([]);
+        target.blur();
         setError(null);
         return;
       }
+      event.preventDefault();
+      setNormalizedSelected([]);
+      setError(null);
+      if (playingRef.current) pause();
+      return;
     }
     if (target?.isContentEditable || target?.closest("input, textarea, select, button, [role='slider']")) return;
     const modifier = event.ctrlKey || event.metaKey;
@@ -2029,18 +2664,34 @@ export function ClipEditor({
   function alignOverlay(id: string, horizontal: "left" | "center" | "right", vertical: "top" | "center" | "bottom") {
     setOverlays(current => current.map(item => {
       if (item.id !== id) return item;
-      const x = horizontal === "left" ? 0 : horizontal === "right" ? Math.max(0, 1 - item.width) : Math.max(0, (1 - item.width) / 2);
-      const y = vertical === "top" ? 0 : vertical === "bottom" ? Math.max(0, 1 - item.height) : Math.max(0, (1 - item.height) / 2);
-      return { ...item, x, y };
+      const geometry = overlayGeometryAtTime(item, atRef.current);
+      const x = horizontal === "left" ? 0 : horizontal === "right" ? Math.max(0, 1 - geometry.width) : Math.max(0, (1 - geometry.width) / 2);
+      const y = vertical === "top" ? 0 : vertical === "bottom" ? Math.max(0, 1 - geometry.height) : Math.max(0, (1 - geometry.height) / 2);
+      return setOverlayGeometryAtTime(item, atRef.current, { x, y });
+    }));
+  }
+  function updateOverlayInspectorField(id: string, field: "start" | "end" | "x" | "y" | "width" | "height" | "anchorX" | "anchorY" | "opacity" | "rotation", raw: number) {
+    if (!Number.isFinite(raw)) return;
+    setOverlays(current => current.map(item => {
+      if (item.id !== id) return item;
+      if (field === "start") return { ...item, start: Math.max(0, Math.min(item.end - 0.1, raw)) };
+      if (field === "end") return { ...item, end: Math.min(total, Math.max(item.start + 0.1, raw)) };
+      if (field === "anchorX" || field === "anchorY") return { ...item, [field]: Math.max(0, Math.min(1, raw)) };
+      const value = field === "rotation"
+        ? Math.max(-360, Math.min(360, raw))
+        : field === "width" || field === "height"
+          ? Math.max(0.01, Math.min(1, raw))
+          : Math.max(0, Math.min(1, raw));
+      return setOverlayGeometryAtTime(item, atRef.current, { [field]: value });
     }));
   }
   function toggleOverlayKeyframe(id: string, field: OverlayKeyframeField) {
     setOverlays(current => current.map(item => {
       if (item.id !== id || atRef.current < item.start || atRef.current >= item.end) return item;
       const time = Math.max(item.start, Math.min(item.end - 0.001, atRef.current));
-      const value = field === "opacity" ? (item.opacity ?? 1) : field === "rotation" ? (item.rotation ?? 0) : item[field];
       const existing = item.keyframes?.[field] ?? [];
       const same = existing.some(frame => Math.abs(frame.time - time) < 0.001);
+      const value = overlayGeometryAtTime(item, time)[field];
       const next = same ? existing.filter(frame => Math.abs(frame.time - time) >= 0.001) : [...existing, { time, value, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
       const keyframes = { ...(item.keyframes ?? {}) };
       if (next.length) keyframes[field] = next;
@@ -2068,6 +2719,55 @@ export function ClipEditor({
       return { ...item, effectKeyframes: effectKeyframes.length ? effectKeyframes : undefined };
     }));
   }
+  function setOverlayEffectAmountAtTime(id: string, value: number) {
+    if (!Number.isFinite(value)) return;
+    setOverlays(current => current.map(item => {
+      if (item.id !== id) return item;
+      const time = Math.max(item.start, Math.min(item.end - 0.001, atRef.current));
+      const frames = item.effectKeyframes ?? [];
+      if (atRef.current >= item.start && atRef.current < item.end && frames.length) {
+        const index = frames.findIndex(frame => Math.abs(frame.time - time) < 0.001);
+        const effectKeyframes = index >= 0
+          ? frames.map((frame, frameIndex) => frameIndex === index ? { ...frame, value } : frame)
+          : [...frames, { time, value, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
+        return { ...item, effectKeyframes };
+      }
+      return { ...item, effectAmount: value };
+    }));
+  }
+  function toggleOverlayAdjustmentKeyframe(id: string, field: ColorAdjustmentField) {
+    setOverlays(current => current.map(item => {
+      if (item.id !== id || atRef.current < item.start || atRef.current >= item.end) return item;
+      const time = Math.max(item.start, Math.min(item.end - 0.001, atRef.current));
+      const existing = item.adjustmentKeyframes?.[field] ?? [];
+      const same = existing.some(frame => Math.abs(frame.time - time) < 0.001);
+      const value = prepareKeyframes(existing, item.adjustments?.[field] ?? 0)(time);
+      const next = same ? existing.filter(frame => Math.abs(frame.time - time) >= 0.001) : [...existing, { time, value, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
+      const adjustmentKeyframes = { ...(item.adjustmentKeyframes ?? {}) };
+      if (next.length) adjustmentKeyframes[field] = next;
+      else delete adjustmentKeyframes[field];
+      return { ...item, adjustmentKeyframes: Object.keys(adjustmentKeyframes).length ? adjustmentKeyframes : undefined };
+    }));
+  }
+  function setOverlayAdjustmentAtTime(id: string, field: ColorAdjustmentField, value: number) {
+    if (!Number.isFinite(value)) return;
+    setOverlays(current => current.map(item => {
+      if (item.id !== id) return item;
+      const time = Math.max(item.start, Math.min(item.end - 0.001, atRef.current));
+      const frames = item.adjustmentKeyframes?.[field] ?? [];
+      if (atRef.current >= item.start && atRef.current < item.end && frames.length) {
+        const index = frames.findIndex(frame => Math.abs(frame.time - time) < 0.001);
+        const adjustmentKeyframes = { ...(item.adjustmentKeyframes ?? {}) };
+        adjustmentKeyframes[field] = index >= 0 ? frames.map((frame, frameIndex) => frameIndex === index ? { ...frame, value } : frame) : [...frames, { time, value, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
+        return { ...item, adjustmentKeyframes };
+      }
+      return { ...item, adjustments: { ...(item.adjustments ?? {}), [field]: value } };
+    }));
+  }
+  function setOverlayAdjustmentKeyframeInterpolation(id: string, field: ColorAdjustmentField, interpolation: KeyframeInterpolation) {
+    const time = atRef.current;
+    setOverlays(current => current.map(item => item.id !== id ? item : { ...item, adjustmentKeyframes: { ...(item.adjustmentKeyframes ?? {}), [field]: (item.adjustmentKeyframes?.[field] ?? []).map(frame => Math.abs(frame.time - time) < 0.001 ? { ...frame, interpolation } : frame) } }));
+  }
   function setOverlayEffectKeyframeInterpolation(id: string, interpolation: KeyframeInterpolation) {
     const time = atRef.current;
     setOverlays(current => current.map(item => item.id !== id ? item : { ...item, effectKeyframes: (item.effectKeyframes ?? []).map(frame => Math.abs(frame.time - time) < 0.001 ? { ...frame, interpolation } : frame) }));
@@ -2078,7 +2778,8 @@ export function ClipEditor({
       const time = Math.max(layer.at, Math.min(layer.at + layer.seconds - 0.001, atRef.current));
       const existing = layer.keyframes ?? [];
       const same = existing.some(frame => Math.abs(frame.time - time) < 0.001);
-      const keyframes = same ? existing.filter(frame => Math.abs(frame.time - time) >= 0.001) : [...existing, { time, value: layer.gain, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
+      const value = prepareKeyframes(existing, layer.gain)(time);
+      const keyframes = same ? existing.filter(frame => Math.abs(frame.time - time) >= 0.001) : [...existing, { time, value, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
       return keyframes.length ? { ...layer, keyframes } : { ...layer, keyframes: undefined };
     };
     setMusic(current => current.map(layer => layer.id === id ? update(layer) : layer));
@@ -2093,13 +2794,32 @@ export function ClipEditor({
     setMusic(current => current.map(update));
     setVoice(current => current ? update(current) : current);
   }
+  function setLayerGainAtTime(id: string, value: number) {
+    if (!Number.isFinite(value)) return;
+    const update = (layer: Layer): Layer => {
+      if (layer.id !== id) return layer;
+      const time = Math.max(layer.at, Math.min(layer.at + layer.seconds - 0.001, atRef.current));
+      const frames = layer.keyframes ?? [];
+      if (atRef.current >= layer.at && atRef.current < layer.at + layer.seconds && frames.length) {
+        const index = frames.findIndex(frame => Math.abs(frame.time - time) < 0.001);
+        const keyframes = index >= 0
+          ? frames.map((frame, frameIndex) => frameIndex === index ? { ...frame, value } : frame)
+          : [...frames, { time, value, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
+        return { ...layer, keyframes };
+      }
+      return { ...layer, gain: value };
+    };
+    setMusic(current => current.map(update));
+    setVoice(current => current ? update(current) : current);
+  }
   function toggleLayerPanKeyframe(id: string) {
     const update = (layer: Layer): Layer => {
       if (atRef.current < layer.at || atRef.current >= layer.at + layer.seconds) return layer;
       const time = Math.max(layer.at, Math.min(layer.at + layer.seconds - 0.001, atRef.current));
       const existing = layer.panKeyframes ?? [];
       const same = existing.some(frame => Math.abs(frame.time - time) < 0.001);
-      const keyframes = same ? existing.filter(frame => Math.abs(frame.time - time) >= 0.001) : [...existing, { time, value: layer.pan ?? 0, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
+      const value = prepareKeyframes(existing, layer.pan ?? 0)(time);
+      const keyframes = same ? existing.filter(frame => Math.abs(frame.time - time) >= 0.001) : [...existing, { time, value, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
       return keyframes.length ? { ...layer, panKeyframes: keyframes } : { ...layer, panKeyframes: undefined };
     };
     setMusic(current => current.map(layer => layer.id === id ? update(layer) : layer));
@@ -2111,11 +2831,31 @@ export function ClipEditor({
     setMusic(current => current.map(update));
     setVoice(current => current ? update(current) : current);
   }
+  function setLayerPanAtTime(id: string, value: number) {
+    if (!Number.isFinite(value)) return;
+    const update = (layer: Layer): Layer => {
+      if (layer.id !== id) return layer;
+      const time = Math.max(layer.at, Math.min(layer.at + layer.seconds - 0.001, atRef.current));
+      const frames = layer.panKeyframes ?? [];
+      if (atRef.current >= layer.at && atRef.current < layer.at + layer.seconds && frames.length) {
+        const index = frames.findIndex(frame => Math.abs(frame.time - time) < 0.001);
+        const panKeyframes = index >= 0
+          ? frames.map((frame, frameIndex) => frameIndex === index ? { ...frame, value } : frame)
+          : [...frames, { time, value, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
+        return { ...layer, panKeyframes };
+      }
+      return { ...layer, pan: value };
+    };
+    setMusic(current => current.map(update));
+    setVoice(current => current ? update(current) : current);
+  }
   function overlayAtPoint(x: number, y: number) {
     const ordered = normalizedProject ? visibleOverlaysInTrackOrder(overlaysRef.current, normalizedProject.composition) : overlaysRef.current;
     return [...ordered].reverse().find(item => {
       if (timeOutside(item, atRef.current) || trackForClip(item.id)?.hidden) return false;
-      return x >= item.x && x <= item.x + item.width && y >= item.y && y <= item.y + item.height;
+      const geometry = overlayGeometryAtTime(item, atRef.current);
+      const local = overlayLocalPoint(geometry, x, y);
+      return local.x >= geometry.x && local.x <= geometry.x + geometry.width && local.y >= geometry.y && local.y <= geometry.y + geometry.height;
     });
   }
   function timeOutside(item: VisualOverlay, time: number) {
@@ -2124,15 +2864,15 @@ export function ClipEditor({
   function nudgeSelectedOverlay(dx: number, dy: number) {
     const id = normalizedSelected[0];
     if (!id) return;
-    setOverlays(current => current.map(item => item.id !== id ? item : { ...item, x: Math.max(0, Math.min(1 - item.width, item.x + dx)), y: Math.max(0, Math.min(1 - item.height, item.y + dy)) }));
+    setOverlays(current => current.map(item => item.id === id ? nudgeOverlayAtTime(item, atRef.current, dx, dy) : item));
   }
 
   const live = useMemo(
     () => ({ pieces, overlays, words, look, background, music, voice }),
     [pieces, overlays, words, look, background, music, voice],
   );
-  const editorLayout = useMemo<EditorLayout>(() => ({ trackFlags, trackOrder, trackHeights, clipTrackOverrides, clipGroups, trackNames, trackCollapsed, extraTracks, transitions, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, canvasRatio: canvasRatio ?? undefined }), [trackFlags, trackOrder, trackHeights, clipTrackOverrides, clipGroups, trackNames, trackCollapsed, extraTracks, transitions, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, canvasRatio]);
-  const editorSnapshot = useMemo<EditorSnapshot>(() => ({ recipe: live, layout: editorLayout }), [live, editorLayout]);
+  const editorLayout = useMemo<EditorLayout>(() => ({ trackFlags, trackOrder, trackHeights, clipTrackOverrides, clipGroups, trackNames, trackCollapsed, extraTracks, transitions, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, snapping, canvasRatio: canvasRatio ?? undefined }), [trackFlags, trackOrder, trackHeights, clipTrackOverrides, clipGroups, trackNames, trackCollapsed, extraTracks, transitions, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, snapping, canvasRatio]);
+  const editorSnapshot = useMemo<EditorSnapshot>(() => ({ recipe: live, layout: editorLayout, cover, coverAspect, coverFilter, coverText, coverSignature }), [live, editorLayout, cover, coverAspect, coverFilter, coverText, coverSignature]);
   const recoveryDraft = drafts.find((draft) => draft.name.startsWith("Recovery ·"));
 
   useEffect(() => {
@@ -2151,10 +2891,22 @@ export function ClipEditor({
       if (!editorAlive.current || revision !== autosaveRevision.current) return;
       const summary = { ...entry.summary, updatedAt: Date.now() };
       setAutosaveStatus("Autosaving…");
-      void Promise.resolve().then(() => saveDraft(ownerId, summary, live, cover, editorLayout)).then(() => {
+      void Promise.resolve().then(() => saveDraft(ownerId, summary, live, cover, editorLayout)).then(async () => {
+        let normalizedSaved = true;
+        if (normalizedProject) {
+          try {
+            await saveStudioProject(ownerId, { ...normalizedProject, id: entry.summary.id, name: summary.name, modifiedAt: summary.updatedAt });
+          } catch {
+            normalizedSaved = false;
+            // The legacy recovery copy remains usable; surface the degraded
+            // normalized backup state without discarding the recoverable draft.
+          }
+        }
         if (!editorAlive.current || revision !== autosaveRevision.current || recovery.current !== entry) return;
         entry.summary = summary;
-        setAutosaveStatus("Recovery copy saved on this device.");
+        if (normalizedProject && normalizedSaved) setAutosaveStatus("Recovery copy and normalized project saved on this device.");
+        else if (normalizedProject) setAutosaveStatus("Recovery copy saved; normalized backup unavailable.");
+        else setAutosaveStatus("Recovery copy saved on this device.");
         void listDrafts(ownerId).then(items => { if (editorAlive.current && recovery.current === entry) setDrafts(items); }).catch(() => undefined);
       }).catch(() => {
         if (editorAlive.current && revision === autosaveRevision.current && recovery.current === entry) {
@@ -2163,7 +2915,7 @@ export function ClipEditor({
       });
     }, 4000);
     return () => { window.clearTimeout(timer); autosaveRevision.current += 1; };
-  }, [open, ownerId, accountChanged, loading, pieces, projectName, draftBusy, pendingImports, rendering, live, cover, editorLayout, background]);
+  }, [open, ownerId, accountChanged, loading, pieces, projectName, draftBusy, pendingImports, rendering, live, cover, editorLayout, background, normalizedProject]);
 
   useEffect(() => {
     if (!open || loading || !pieces.length) return;
@@ -2180,7 +2932,15 @@ export function ClipEditor({
 
   const exportSecondsEstimate = Math.max(0, (outPoint ?? total) - (inPoint ?? 0));
   const overlappingCaptions = useMemo(() => words.reduce((count, word, index) => count + (word.start !== undefined && word.end !== undefined && words.slice(index + 1).some(other => other.start !== undefined && other.end !== undefined && word.start! < other.end! && other.start! < word.end!) ? 1 : 0), 0), [words]);
-  const activeAudioPeak = useMemo(() => [...music, ...(voice ? [voice] : [])].filter(layer => at >= layer.at && at < layer.at + layer.seconds).reduce((sum, layer) => sum + Math.max(0, prepareKeyframes(layer.keyframes ?? [], layer.gain)(at)) * masterGain, 0), [at, music, voice, masterGain]);
+  const activeAudioPeak = useMemo(() => {
+    if (normalizedEvaluator) return summedAudioPeak(normalizedEvaluator(at).audio.map(layer => layer.volume), masterGain);
+    return summedAudioPeak(
+      [...music, ...(voice ? [voice] : [])]
+        .filter(layer => at >= layer.at && at < layer.at + layer.seconds)
+        .map(layer => prepareKeyframes(layer.keyframes ?? [], layer.gain)(at)),
+      masterGain,
+    );
+  }, [at, music, voice, masterGain, normalizedEvaluator]);
   const estimatedBytes = Math.round(exportSecondsEstimate * (exportVideoBitrate + exportAudioBitrate) / 8);
   const exportQuality = qualityPresetFor(exportVideoBitrate, exportAudioBitrate);
   const estimatedSize = estimatedBytes >= 1024 * 1024
@@ -2206,15 +2966,18 @@ export function ClipEditor({
         size="full"
         footer={
           <div className="flex items-center justify-between gap-3 py-0.5">
-            <p className="min-w-0 flex-1 truncate text-[11px] text-dim">
-              {rendering === null
+            <p role="status" aria-live="polite" className="min-w-0 flex-1 truncate text-[11px] text-dim">
+              {pendingImports > 0
+                ? `Importing ${pendingImports} file${pendingImports === 1 ? "" : "s"}…`
+                : rendering === null
                 ? total
                   ? `${clock(total)} long · ${pieces.length} ${pieces.length === 1 ? "clip" : "clips"}`
                   : "No clip in hand"
                 : `${renderStage ?? "Writing the file…"} ${Math.round(rendering * 100)}%`}
             </p>
             <div className="flex shrink-0 gap-2">
-              <Button variant="ghost" size="sm" onClick={() => void saveProject()} disabled={!ownerId || accountChanged || !pieces.length || draftBusy || !!pendingImports || rendering !== null}>Save draft</Button>
+              <Button variant="ghost" size="sm" onClick={resetProject} disabled={rendering !== null || draftBusy || !!pendingImports}>New project</Button>
+              <Button variant="ghost" size="sm" title={!ownerId ? "Sign in to save drafts" : accountChanged ? "Reopen the editor after switching accounts" : !pieces.length ? "Add a video clip first" : pendingImports ? "Wait for imports to finish" : rendering !== null ? "Wait for export to finish" : "Save this draft on the device"} onClick={() => void saveProject()} disabled={!ownerId || accountChanged || !pieces.length || draftBusy || !!pendingImports || rendering !== null}>Save draft</Button>
               <Button
                 variant="ghost"
                 size="sm"
@@ -2239,6 +3002,7 @@ export function ClipEditor({
               ) : null}
               <Button
                 size="sm"
+                title={!pieces.length ? "Add a video clip first" : pendingImports ? "Wait for imports to finish" : rendering !== null ? "Export is already running" : "Export this clip"}
                 onClick={() => void render()}
                 loading={rendering !== null}
                 disabled={!pieces.length || rendering !== null || loading || draftBusy || !!pendingImports}
@@ -2249,7 +3013,7 @@ export function ClipEditor({
           </div>
         }
       >
-        <fieldset disabled={rendering !== null || draftBusy} className="grid min-w-0 grid-cols-1 gap-0 lg:min-h-full lg:grid-cols-[78px_minmax(0,1fr)_320px] lg:content-start">
+        <fieldset disabled={rendering !== null || draftBusy} className={cn("grid min-h-0 min-w-0 grid-cols-1 gap-0 overflow-hidden lg:min-h-full lg:content-start", inspectorWidth === 280 ? "lg:grid-cols-[78px_minmax(0,1fr)_280px]" : inspectorWidth === 380 ? "lg:grid-cols-[78px_minmax(0,1fr)_380px]" : "lg:grid-cols-[78px_minmax(0,1fr)_320px]")}>
           <nav aria-label="Editing tools" className="flex gap-1 overflow-x-auto border-b border-line px-2 py-2 lg:flex-col lg:border-b-0 lg:border-r lg:px-1 lg:py-3">
             {TOOLS.map((one) => (
               <button
@@ -2271,13 +3035,44 @@ export function ClipEditor({
           <div className="min-w-0 px-3 py-3 lg:px-5">
             <div className="mb-2 flex items-center justify-between text-[11px] font-semibold text-dim">
               <span>Preview</span>
-              <div className="flex items-center gap-2">
+              <div className="relative flex items-center gap-2">
                 <div className="flex items-center gap-1 rounded border border-line px-1 text-[10px] text-dim" aria-label="Preview zoom controls">
                   <button type="button" onClick={() => setPreviewZoom(value => Math.max(0.5, Math.round((value - 0.1) * 10) / 10))} disabled={previewZoom <= 0.5} aria-label="Zoom preview out" className="px-1 hover:text-ink disabled:opacity-40">−</button>
                   <output className="min-w-9 text-center tabular-nums">{Math.round(previewZoom * 100)}%</output>
                   <button type="button" onClick={() => setPreviewZoom(value => Math.min(1.5, Math.round((value + 0.1) * 10) / 10))} disabled={previewZoom >= 1.5} aria-label="Zoom preview in" className="px-1 hover:text-ink disabled:opacity-40">+</button>
                 </div>
+                <label className="flex items-center gap-1 rounded border border-line px-1.5 py-1 text-[10px] text-dim" title="Live preview quality only">
+                  <span>Quality</span>
+                  <select value={previewQuality} onChange={event => setPreviewQuality(event.target.value as PreviewQuality)} aria-label="Preview quality" className="bg-transparent text-ink outline-none">
+                    <option value="draft">Draft</option>
+                    <option value="balanced">Balanced</option>
+                    <option value="full">Full</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-1 rounded border border-line px-1.5 py-1 text-[10px] text-dim" title="Inspector width">
+                  <span>Panel</span>
+                  <select value={inspectorWidth} onChange={event => setInspectorWidth(Number(event.target.value) as 280 | 320 | 380)} aria-label="Inspector width" className="bg-transparent text-ink outline-none"><option value={280}>Narrow</option><option value={320}>Standard</option><option value={380}>Wide</option></select>
+                </label>
+                <label className="flex items-center gap-1 rounded border border-line px-1.5 py-1 text-[10px] text-dim" title="Live preview volume only">
+                  <span>Volume</span>
+                  <input type="range" min={0} max={1} step={0.05} value={previewMuted ? 0 : previewVolume} onChange={event => { setPreviewMuted(false); setPreviewVolume(Number(event.target.value)); }} aria-label="Preview volume" className="w-16 accent-[var(--accent)]" />
+                  <output className="w-7 text-right tabular-nums">{previewMuted ? "0%" : `${Math.round(previewVolume * 100)}%`}</output>
+                </label>
+                <button type="button" onClick={() => setPreviewMuted(value => !value)} aria-pressed={previewMuted} aria-label={previewMuted ? "Unmute preview" : "Mute preview"} title={previewMuted ? "Unmute preview" : "Mute preview"} className={cn("rounded border px-2 py-1 text-[10px] text-dim hover:text-ink", previewMuted ? "border-accent bg-accent/10 text-accent" : "border-line")}>{previewMuted ? "Unmute" : "Mute"}</button>
                 <button type="button" onClick={() => setShowGuides(value => !value)} aria-pressed={showGuides} aria-label="Toggle preview guides" title="Guides" className={cn("rounded border px-2 py-1 text-[10px] text-dim hover:text-ink", showGuides ? "border-accent bg-accent/10 text-accent" : "border-line")}>Guides</button>
+                <button type="button" onClick={() => setShowSafeArea(value => !value)} aria-pressed={showSafeArea} aria-label="Toggle safe area guides" title="Safe areas" className={cn("rounded border px-2 py-1 text-[10px] text-dim hover:text-ink", showSafeArea ? "border-accent bg-accent/10 text-accent" : "border-line")}>Safe area</button>
+                <button type="button" onClick={() => setInspectorCollapsed(value => !value)} aria-expanded={!inspectorCollapsed} aria-label={inspectorCollapsed ? "Show inspector" : "Hide inspector"} title={inspectorCollapsed ? "Show inspector" : "Hide inspector"} className="rounded border border-line px-2 py-1 text-[10px] text-dim hover:text-ink">{inspectorCollapsed ? "Inspector" : "Hide panel"}</button>
+                <details className="relative">
+                  <summary className="cursor-pointer list-none rounded border border-line px-2 py-1 text-[10px] text-dim hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent">Settings</summary>
+                  <div className="absolute right-0 top-8 z-20 w-56 space-y-2 rounded-lg border border-line bg-card p-2 text-[10.5px] font-normal text-dim shadow-xl" aria-label="Workspace settings">
+                    <p className="font-semibold text-ink">Workspace settings</p>
+                    <label className="flex items-center justify-between gap-2"><span>Preview guides</span><input type="checkbox" checked={showGuides} onChange={event => setShowGuides(event.target.checked)} /></label>
+                    <label className="flex items-center justify-between gap-2"><span>Safe areas</span><input type="checkbox" checked={showSafeArea} onChange={event => setShowSafeArea(event.target.checked)} /></label>
+                    <label className="flex items-center justify-between gap-2"><span>Preview quality</span><select value={previewQuality} onChange={event => setPreviewQuality(event.target.value as PreviewQuality)} className="rounded border border-line bg-card px-1 py-0.5 text-ink"><option value="draft">Draft</option><option value="balanced">Balanced</option><option value="full">Full</option></select></label>
+                    <label className="flex items-center justify-between gap-2"><span>Panel width</span><select value={inspectorWidth} onChange={event => setInspectorWidth(Number(event.target.value) as 280 | 320 | 380)} className="rounded border border-line bg-card px-1 py-0.5 text-ink"><option value={280}>Narrow</option><option value={320}>Standard</option><option value={380}>Wide</option></select></label>
+                  </div>
+                </details>
+                <button type="button" onClick={() => setShowShortcuts(true)} aria-label="Show keyboard shortcuts" title="Keyboard shortcuts" className="rounded border border-line px-2 py-1 text-[10px] text-dim hover:text-ink">Shortcuts</button>
                 <button type="button" className="inline-flex items-center gap-1 rounded border border-line px-2 py-1 text-[10px] text-dim hover:text-ink" onClick={() => { const target = stageBox.current; if (!target) return; if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); else void target.requestFullscreen?.().catch(() => undefined); }} aria-label="Toggle preview fullscreen" title="Toggle preview fullscreen"><Maximize2 className="size-3" aria-hidden /> Fullscreen</button>
                 <span className="tabular-nums">{clock(at)} / {clock(total)}</span>
               </div>
@@ -2289,31 +3084,50 @@ export function ClipEditor({
             >
               <canvas
                 ref={canvas}
-                width={STAGE_WIDTH}
-                height={height}
+                width={previewCanvas.width}
+                height={previewCanvas.height}
+                tabIndex={0}
+                aria-label="Video preview canvas"
                 className="absolute inset-0 size-full touch-none"
                 onPointerDown={(event) => {
                   const box = event.currentTarget.getBoundingClientRect();
                   const x = (event.clientX - box.left) / box.width;
                   const y = (event.clientY - box.top) / box.height;
-                  if (tool === "clips") {
+                  if (toolPanel === "clips") {
                     const overlay = overlayAtPoint(x, y);
                     if (overlay) {
-                      const resize = x >= overlay.x + overlay.width - 0.06 && y >= overlay.y + overlay.height - 0.06;
-                      const rotate = x >= overlay.x + overlay.width - 0.06 && y <= overlay.y + 0.06;
-                      draggingOverlay.current = { id: overlay.id, mode: rotate ? "rotate" : resize ? "resize" : "move", dx: x - overlay.x, dy: y - overlay.y, ratio: Math.max(0.01, overlay.width / Math.max(0.01, overlay.height)), startRotation: overlay.rotation ?? 0 };
+                      // Handle hit-testing uses the same inverse rotation as
+                      // selection, so rotated overlays keep usable handles.
+                      const geometry = overlayGeometryAtTime(overlay, atRef.current);
+                      const local = overlayLocalPoint(geometry, x, y);
+                      const resize = local.x >= geometry.x + geometry.width - 0.06 && local.y >= geometry.y + geometry.height - 0.06;
+                      const rotate = local.x >= geometry.x + geometry.width - 0.06 && local.y <= geometry.y + 0.06;
+                      draggingOverlay.current = { id: overlay.id, mode: rotate ? "rotate" : resize ? "resize" : "move", dx: x - geometry.x, dy: y - geometry.y, ratio: Math.max(0.01, geometry.width / Math.max(0.01, geometry.height)), startRotation: geometry.rotation ?? 0 };
                       setNormalizedSelected([overlay.id]);
                       event.currentTarget.setPointerCapture(event.pointerId);
                       return;
                     }
                   }
-                  if (tool === "words") {
+                  if (toolPanel === "words") {
                     const word = [...wordsRef.current].reverse().find(item => (item.start == null || (atRef.current >= item.start && atRef.current < (item.end ?? Infinity))) && Math.abs(x - item.x) <= 0.18 && Math.abs(y - item.y) <= 0.12);
                     if (word) {
                       draggingWord.current = { id: word.id, dx: x - word.x, dy: y - word.y };
                       event.currentTarget.setPointerCapture(event.pointerId);
                     }
                   }
+                }}
+                onDoubleClick={(event) => {
+                  const box = event.currentTarget.getBoundingClientRect();
+                  const x = (event.clientX - box.left) / box.width;
+                  const y = (event.clientY - box.top) / box.height;
+                  const word = [...wordsRef.current].reverse().find(item => (item.start == null || (atRef.current >= item.start && atRef.current < (item.end ?? Infinity))) && Math.abs(x - item.x) <= 0.18 && Math.abs(y - item.y) <= 0.12);
+                  if (!word) return;
+                  setTool("words");
+                  setTimeout(() => {
+                    const editor = wordEditorRefs.current.get(word.id);
+                    editor?.focus();
+                    editor?.select();
+                  }, 0);
                 }}
                 onPointerMove={(event) => {
                   const drag = draggingOverlay.current;
@@ -2322,27 +3136,33 @@ export function ClipEditor({
                   const y = (event.clientY - box.top) / box.height;
                   const wordDrag = draggingWord.current;
                   if (wordDrag) {
-                    setWords(current => current.map(item => item.id !== wordDrag.id ? item : { ...item, x: Math.max(0.04, Math.min(0.96, x - wordDrag.dx)), y: Math.max(0.04, Math.min(0.96, y - wordDrag.dy)) }));
+                    setWords(current => current.map(item => {
+                      if (item.id !== wordDrag.id) return item;
+                      const nextX = Math.max(0.04, Math.min(0.96, x - wordDrag.dx));
+                      const nextY = Math.max(0.04, Math.min(0.96, y - wordDrag.dy));
+                      return { ...item, x: snapToGuide(nextX, [0.5]), y: snapToGuide(nextY, [0.5]) };
+                    }));
                     return;
                   }
                   if (!drag) return;
                   setOverlays(current => current.map(item => {
                     if (item.id !== drag.id) return item;
+                    const geometry = overlayGeometryAtTime(item, atRef.current);
                     if (drag.mode === "rotate") {
-                      const centerX = item.x + item.width / 2;
-                      const centerY = item.y + item.height / 2;
-                      const angle = Math.atan2(y - centerY, x - centerX) * 180 / Math.PI + 90;
-                      return { ...item, rotation: Math.max(-360, Math.min(360, angle)) };
+                      const pivotX = geometry.x + geometry.width * Math.max(0, Math.min(1, geometry.anchorX ?? 0.5));
+                      const pivotY = geometry.y + geometry.height * Math.max(0, Math.min(1, geometry.anchorY ?? 0.5));
+                      const angle = Math.atan2(y - pivotY, x - pivotX) * 180 / Math.PI + 90;
+                      return setOverlayGeometryAtTime(item, atRef.current, { rotation: Math.max(-360, Math.min(360, angle)) });
                     }
                     if (drag.mode === "resize") {
-                      const width = Math.max(0.03, Math.min(1 - item.x, x - item.x));
-                      const height = Math.max(0.03, Math.min(1 - item.y, width / drag.ratio));
-                      return { ...item, width, height };
+                      const width = Math.max(0.03, Math.min(1 - geometry.x, x - geometry.x));
+                      const height = Math.max(0.03, Math.min(1 - geometry.y, width / drag.ratio));
+                      return setOverlayGeometryAtTime(item, atRef.current, { width, height });
                     }
-                    const rawX = Math.max(0, Math.min(1 - item.width, x - drag.dx));
-                    const rawY = Math.max(0, Math.min(1 - item.height, y - drag.dy));
-                    const snap = (value: number, targets: number[]) => targets.reduce((best, target) => Math.abs(value - target) < Math.abs(value - best) && Math.abs(value - target) <= 0.02 ? target : best, value);
-                    return { ...item, x: snap(rawX, [0, Math.max(0, (1 - item.width) / 2), Math.max(0, 1 - item.width)]), y: snap(rawY, [0, Math.max(0, (1 - item.height) / 2), Math.max(0, 1 - item.height)]) };
+                    const rawX = Math.max(0, Math.min(1 - geometry.width, x - drag.dx));
+                    const rawY = Math.max(0, Math.min(1 - geometry.height, y - drag.dy));
+                    const snapped = snapBoxPosition(rawX, rawY, geometry.width, geometry.height);
+                    return setOverlayGeometryAtTime(item, atRef.current, snapped);
                   }));
                 }}
                 onPointerUp={(event) => {
@@ -2375,6 +3195,10 @@ export function ClipEditor({
               >
                 {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
               </button>
+              <button type="button" onClick={() => { stop(); seek(Math.max(0, atRef.current - 1 / Math.max(1, exportFps))); }} aria-label="Previous frame" title="Previous frame" className="inline-flex size-8 flex-none items-center justify-center rounded-full border border-line text-[10px] font-semibold text-dim hover:text-ink">−1f</button>
+              <button type="button" onClick={() => { stop(); seek(Math.min(total, atRef.current + 1 / Math.max(1, exportFps))); }} aria-label="Next frame" title="Next frame" className="inline-flex size-8 flex-none items-center justify-center rounded-full border border-line text-[10px] font-semibold text-dim hover:text-ink">+1f</button>
+              <button type="button" onClick={() => { stop(); seek(0); }} aria-label="Jump to beginning" title="Jump to beginning" className="inline-flex size-8 flex-none items-center justify-center rounded-full border border-line text-[10px] font-semibold text-dim hover:text-ink">|&lt;</button>
+              <button type="button" onClick={() => { stop(); seek(total); }} aria-label="Jump to end" title="Jump to end" className="inline-flex size-8 flex-none items-center justify-center rounded-full border border-line text-[10px] font-semibold text-dim hover:text-ink">&gt;|</button>
               <button type="button" onClick={() => setLoopPlayback(value => !value)} aria-pressed={loopPlayback} aria-label="Toggle loop playback" title="Loop playback" className={cn("inline-flex size-8 flex-none items-center justify-center rounded-full border text-dim transition-colors hover:text-ink", loopPlayback ? "border-accent bg-accent/10 text-accent" : "border-line")}><Repeat className="size-[15px]" aria-hidden /></button>
               <span className="w-[86px] flex-none text-[11.5px] tabular-nums text-dim">
                 {clock(at)} / {clock(total)}
@@ -2416,7 +3240,7 @@ export function ClipEditor({
             </div>
 
             {error ? (
-              <div className="mt-2 flex items-center justify-between gap-3 rounded-[10px] bg-[color-mix(in_srgb,var(--bad)_8%,transparent)] px-3 py-2 text-[11px] text-[var(--bad)]">
+              <div role="alert" className="mt-2 flex items-center justify-between gap-3 rounded-[10px] bg-[color-mix(in_srgb,var(--bad)_8%,transparent)] px-3 py-2 text-[11px] text-[var(--bad)]">
                 <p>{error}</p>
                 {pieces.length && !loading && !draftBusy && !pendingImports ? (
                   <button type="button" className="shrink-0 font-semibold underline" onClick={() => void render()}>
@@ -2427,7 +3251,7 @@ export function ClipEditor({
             ) : null}
           </div>
 
-          <aside aria-label={`${TOOLS.find((one) => one.key === tool)?.label ?? "Editing"} properties`} className="min-w-0 space-y-3 border-t border-line px-3 py-3 lg:max-h-[46dvh] lg:overflow-y-auto lg:border-l lg:border-t-0">
+          <aside aria-label={`${TOOLS.find((one) => one.key === tool)?.label ?? "Editing"} properties`} aria-hidden={inspectorCollapsed} className={cn("min-h-0 min-w-0 space-y-3 border-t border-line px-3 py-3 lg:max-h-[46dvh] lg:overflow-y-auto lg:border-l lg:border-t-0", inspectorCollapsed && "hidden")}>
             <div className="space-y-1 border-b border-line pb-2 text-xs text-dim">
               {accountChanged && <p role="alert">Your account changed. Reopen the editor before saving or restoring drafts.</p>}
               <label htmlFor="studio-project-name">Project name</label>
@@ -2452,13 +3276,18 @@ export function ClipEditor({
               </select>
               {draftSummary && <button type="button" className="text-[var(--bad)] underline" disabled={draftBusy || !!pendingImports} onClick={() => void removeSavedDraft()}>Delete current saved draft</button>}
               {draftStatus && <p role="status">{draftStatus}</p>}
+              {relinkDraftId && relinkAssets.length ? <div className="space-y-2 rounded border border-amber-500/40 bg-amber-500/10 p-2 text-[11px] text-dim">
+                <p className="font-semibold text-amber-700">Replace missing draft media</p>
+                {relinkAssets.map(asset => <label key={asset.asset} className="flex items-center justify-between gap-2"><span className="min-w-0 truncate">{asset.name}</span><input type="file" accept={asset.type.startsWith("audio/") ? "audio/*" : asset.type.startsWith("image/") ? "image/*" : "video/*"} onChange={event => { const file = event.target.files?.[0]; if (file) setRelinkFiles(current => ({ ...current, [asset.asset]: file })); }} className="w-32 text-[10px]" /></label>)}
+                <button type="button" disabled={draftBusy || relinkAssets.some(asset => !relinkFiles[asset.asset])} onClick={() => { const replacements = relinkAssets.map(asset => ({ asset: asset.asset, file: relinkFiles[asset.asset] })).filter((item): item is DraftAssetReplacement => Boolean(item.file)); void restoreProject(relinkDraftId, replacements).then(() => { setRelinkDraftId(null); setRelinkAssets([]); setRelinkFiles({}); }); }} className="rounded border border-amber-600/50 px-2 py-1 font-semibold text-amber-700 disabled:opacity-50">Relink and restore</button>
+              </div> : null}
               {autosaveStatus && <p role="status">{autosaveStatus}</p>}
             </div>
             <div className="border-b border-line pb-2 text-xs font-bold text-ink">
               {TOOLS.find((one) => one.key === tool)?.label} properties
             </div>
 
-            {tool === "clips" ? (
+            {toolPanel === "clips" ? (
               <div className="space-y-3 rounded-[12px] border border-line bg-card p-3">
                 <div className="space-y-2 border-b border-line pb-3">
                   <div className="flex items-center justify-between gap-2">
@@ -2476,19 +3305,29 @@ export function ClipEditor({
                   </div>
                   <div className="flex gap-1.5">
                     <input value={clipQuery} onChange={event => setClipQuery(event.target.value)} placeholder="Search clips" aria-label="Search clips" className="min-w-0 flex-1 rounded border border-line bg-card px-2 py-1 text-[11px] text-ink" />
+                    <select value={clipFilter} onChange={event => setClipFilter(event.target.value as typeof clipFilter)} aria-label="Filter clips" className="w-24 rounded border border-line bg-card px-1.5 py-1 text-[11px] text-ink">
+                      <option value="all">All media</option><option value="short">≤ 60s</option><option value="long">&gt; 60s</option>
+                    </select>
                     <select value={clipSort} onChange={event => setClipSort(event.target.value as typeof clipSort)} aria-label="Sort clips" className="w-28 rounded border border-line bg-card px-1.5 py-1 text-[11px] text-ink">
-                      <option value="order">Timeline order</option><option value="name">Name</option><option value="duration">Duration</option>
+                      <option value="order">Timeline order</option><option value="recent">Recently added</option><option value="name">Name</option><option value="duration">Duration</option>
+                    </select>
+                    <select value={clipLibraryHeight} onChange={event => setClipLibraryHeight(Number(event.target.value) as 144 | 224 | 320)} aria-label="Media library height" className="w-24 rounded border border-line bg-card px-1.5 py-1 text-[11px] text-ink">
+                      <option value={144}>Compact</option><option value={224}>Standard</option><option value={320}>Tall</option>
                     </select>
                   </div>
                   <div className="flex items-center justify-end gap-1">
                     <button type="button" onClick={() => setClipView("list")} aria-pressed={clipView === "list"} className={cn("rounded border px-2 py-0.5 text-[10px]", clipView === "list" ? "border-accent text-accent" : "border-line text-dim")}>List</button>
                     <button type="button" onClick={() => setClipView("grid")} aria-pressed={clipView === "grid"} className={cn("rounded border px-2 py-0.5 text-[10px]", clipView === "grid" ? "border-accent text-accent" : "border-line text-dim")}>Grid</button>
                   </div>
-                  <div className={cn("max-h-36 overflow-y-auto", clipView === "grid" ? "grid grid-cols-2 gap-1" : "space-y-1")}>
+                  <div style={{ maxHeight: clipLibraryHeight }} className={cn("overflow-y-auto rounded border border-dashed border-line p-1", clipView === "grid" ? "grid grid-cols-2 gap-1" : "space-y-1")} onDragOver={event => { if (event.dataTransfer.files.length) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }} onDrop={event => { if (!event.dataTransfer.files.length) return; event.preventDefault(); addPieces(event.dataTransfer.files); }} aria-label="Video media library drop zone">
                     {visiblePieces.map(({ piece, index }) => (
                       <button key={piece.id} type="button" aria-pressed={index === chosen} title={piece.file.name}
+                        draggable
+                        onDragStart={event => { event.dataTransfer.effectAllowed = "copy"; event.dataTransfer.setData("application/x-xelvic-piece", piece.id); }}
                         onClick={() => { stop(); setChosen(index); seek(runBefore(pieces, index)); }}
+                        onDoubleClick={() => { setChosen(index); seek(runBefore(pieces, index)); void play(); }}
                         className={cn("flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-[11px]", clipView === "grid" && "flex-col items-start gap-0.5", index === chosen ? "bg-accent/10 text-accent" : "text-dim hover:bg-ink-6")}>
+                        {clipView === "grid" ? <video src={piece.url} muted playsInline preload="metadata" className="pointer-events-none aspect-video w-full rounded object-cover bg-ink-6" aria-label={`Preview ${piece.file.name}`} /> : null}
                         <span className="min-w-0 flex-1 truncate">{piece.file.name}</span>
                         <span className="shrink-0 tabular-nums">{clock(pieceRun(piece))}</span>
                       </button>
@@ -2496,19 +3335,19 @@ export function ClipEditor({
                     {!visiblePieces.length ? <p className="px-2 py-2 text-[11px] text-dim">No clips match this search.</p> : null}
                   </div>
                 </div>
-                <div className="space-y-2 border-b border-line pb-3">
-                  <label className="inline-flex cursor-pointer rounded-md border border-line px-2 py-1 text-xs font-semibold">Add image or video overlay
-                    <input type="file" accept="image/*,video/*" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) void addOverlay(file); event.target.value = ""; }} />
+                <div className="space-y-2 border-b border-line pb-3" onDragOver={event => { if (Array.from(event.dataTransfer.items).some(item => item.kind === "file" && (item.type.startsWith("image/") || item.type.startsWith("video/")))) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }} onDrop={event => { const files = Array.from(event.dataTransfer.files).filter(file => file.type.startsWith("image/") || file.type.startsWith("video/")); if (!files.length) return; event.preventDefault(); for (const file of files) void addOverlay(file); }} aria-label="Visual overlay drop zone">
+                  <label className="inline-flex cursor-pointer rounded-md border border-line px-2 py-1 text-xs font-semibold">Add image or video overlays
+                    <input type="file" accept="image/*,video/*" multiple className="sr-only" onChange={event => { for (const file of Array.from(event.target.files ?? [])) void addOverlay(file); event.target.value = ""; }} />
                   </label>
                   <div className="flex flex-wrap gap-1.5 text-[10.5px]" aria-label="Add vector graphic">
                     <span className="self-center text-dim">Graphics</span>
                     {(["rectangle", "circle", "line", "arrow", "rounded", "diamond", "star", "burst"] as const).map(shape => <button key={shape} type="button" className="rounded border border-line px-2 py-1 text-dim hover:text-ink" onClick={() => addShape(shape)}>Add {shape}</button>)}
                   </div>
                   {overlays.map(overlay => <div key={overlay.id} className="space-y-1 rounded border border-line p-2 text-xs">
-                    <div className="flex items-center justify-between gap-2"><span className="truncate">{overlay.file.name}</span><span className="flex items-center gap-1"><button type="button" className="text-dim hover:text-ink" aria-label={`Move ${overlay.file.name} forward`} onClick={() => moveOverlay(overlay.id, 1)}>↑</button><button type="button" className="text-dim hover:text-ink" aria-label={`Move ${overlay.file.name} backward`} onClick={() => moveOverlay(overlay.id, -1)}>↓</button><button type="button" aria-label={`Remove overlay ${overlay.file.name}`} onClick={() => setOverlays(items => items.filter(item => item.id !== overlay.id))}>Remove</button></span></div>
+                    <div className="flex items-center justify-between gap-2"><span className="truncate">{overlay.file.name}</span><span className="flex items-center gap-1"><button type="button" className="text-dim hover:text-ink" aria-label={`Move ${overlay.file.name} forward`} onClick={() => moveOverlay(overlay.id, 1)}>↑</button><button type="button" className="text-dim hover:text-ink" aria-label={`Move ${overlay.file.name} backward`} onClick={() => moveOverlay(overlay.id, -1)}>↓</button><label className="cursor-pointer text-accent underline">Replace<input type="file" accept="image/*,video/*" className="sr-only" onChange={event => { void replaceOverlay(overlay.id, event.target.files?.[0] ?? null); event.target.value = ""; }} /></label><button type="button" aria-label={`Remove overlay ${overlay.file.name}`} onClick={() => setOverlays(items => items.filter(item => item.id !== overlay.id))}>Remove</button></span></div>
                     {overlay.kind === "video" && <><label className="flex gap-2"><input type="checkbox" checked={overlay.audio ?? false} onChange={event => { const audio = event.target.checked; setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, audio } : item)); }} />Use overlay audio</label><p className="text-[10px] text-dim">The last decoded frame holds until the overlay ends; audio stops when its source ends.</p></>}
                     {overlay.kind === "shape" && <label className="flex items-center justify-between gap-2"><span>Graphic color</span><input type="color" value={overlay.shapeColor ?? "#ec4899"} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, shapeColor: event.target.value } : item))} className="h-7 w-10 rounded border border-line bg-card" aria-label="Graphic color" /></label>}
-                    {(["start", "end", "x", "y", "width", "height", "anchorX", "anchorY", "opacity", "rotation"] as const).map(field => <label key={field} className="flex items-center justify-between gap-2"><span>{field === "start" || field === "end" ? `${field} (seconds)` : field === "rotation" ? "rotation (degrees)" : `${field} (fraction)`}</span><input type="number" className="w-20 rounded border border-line bg-card p-1" min={field === "rotation" ? -360 : field === "end" ? 0.1 : field === "width" || field === "height" ? 0.01 : 0} max={field === "rotation" ? 360 : field === "start" || field === "end" ? total : 1} step={field === "rotation" ? 1 : field === "start" || field === "end" ? 0.1 : 0.01} value={field === "opacity" ? (overlay.opacity ?? 1) : field === "rotation" ? (overlay.rotation ?? 0) : field === "anchorX" ? (overlay.anchorX ?? 0.5) : field === "anchorY" ? (overlay.anchorY ?? 0.5) : overlay[field]} onChange={event => { const raw = Number(event.target.value); if (!Number.isFinite(raw)) return; setOverlays(items => items.map(item => item.id !== overlay.id ? item : { ...item, [field]: field === "start" ? Math.max(0, Math.min(item.end - 0.1, raw)) : field === "end" ? Math.min(total, Math.max(item.start + 0.1, raw)) : field === "rotation" ? Math.max(-360, Math.min(360, raw)) : Math.max(field === "width" || field === "height" ? 0.01 : 0, Math.min(1, raw)) })); }} /></label>)}
+                    {(["start", "end", "x", "y", "width", "height", "anchorX", "anchorY", "opacity", "rotation"] as const).map(field => <label key={field} className="flex items-center justify-between gap-2"><span>{field === "start" || field === "end" ? `${field} (seconds)` : field === "rotation" ? "rotation (degrees)" : `${field} (fraction)`}</span><input type="number" className="w-20 rounded border border-line bg-card p-1" min={field === "rotation" ? -360 : field === "end" ? 0.1 : field === "width" || field === "height" ? 0.01 : 0} max={field === "rotation" ? 360 : field === "start" || field === "end" ? total : 1} step={field === "rotation" ? 1 : field === "start" || field === "end" ? 0.1 : 0.01} value={field === "opacity" ? overlayGeometryAtTime(overlay, atRef.current).opacity : field === "rotation" ? overlayGeometryAtTime(overlay, atRef.current).rotation : field === "anchorX" ? (overlay.anchorX ?? 0.5) : field === "anchorY" ? (overlay.anchorY ?? 0.5) : (field === "x" || field === "y" || field === "width" || field === "height") ? overlayGeometryAtTime(overlay, atRef.current)[field] : overlay[field]} onChange={event => updateOverlayInspectorField(overlay.id, field, Number(event.target.value))} /></label>)}
                     <label className="flex items-center justify-between gap-2"><span>Blend mode</span><select className="w-32 rounded border border-line bg-card p-1" value={overlay.blendMode ?? "source-over"} onChange={event => { const blendMode = event.target.value as GlobalCompositeOperation; setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, blendMode } : item)); }}><option value="source-over">Normal</option><option value="screen">Screen</option><option value="multiply">Multiply</option><option value="overlay">Overlay</option><option value="darken">Darken</option><option value="lighten">Lighten</option><option value="color-dodge">Color dodge</option><option value="color-burn">Color burn</option><option value="difference">Difference</option><option value="exclusion">Exclusion</option><option value="hard-light">Hard light</option><option value="soft-light">Soft light</option></select></label>
                       <label className="flex items-center justify-between gap-2"><span>Mask</span><select className="w-32 rounded border border-line bg-card p-1" value={overlay.mask ?? "none"} onChange={event => { const mask = event.target.value as NonNullable<typeof overlay.mask>; setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, mask } : item)); }}><option value="none">None</option><option value="rectangle">Rectangle</option><option value="circle">Circle</option><option value="ellipse">Ellipse</option><option value="rounded">Rounded</option><option value="hexagon">Hexagon</option><option value="diamond">Diamond</option></select></label>
                     <label className="flex items-center justify-between gap-2"><span>Fit</span><select className="w-32 rounded border border-line bg-card p-1" value={overlay.fit ?? "cover"} onChange={event => { const fit = event.target.value as NonNullable<typeof overlay.fit>; setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, fit } : item)); }} aria-label="Overlay canvas fit mode"><option value="cover">Cover</option><option value="contain">Contain</option></select></label>
@@ -2516,9 +3355,12 @@ export function ClipEditor({
                     {overlay.mask === "linear" && <label className="flex items-center gap-2 text-[10.5px] text-dim"><input type="checkbox" checked={overlay.maskInvert ?? false} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, maskInvert: event.target.checked } : item))} />Invert mask</label>}
                     {overlay.mask && overlay.mask !== "none" && <label className="flex items-center gap-2 text-[10.5px] text-dim"><span>Feather</span><input type="range" min={0} max={24} step={1} value={overlay.maskFeather ?? 0} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, maskFeather: Number(event.target.value) } : item))} aria-label="Mask feather radius" className="w-32 accent-[var(--accent)]" /></label>}
                     <button type="button" className={cn("self-start rounded border px-2 py-0.5 text-[10.5px]", overlay.mask === "linear" ? "border-accent text-accent" : "border-line text-dim hover:text-ink")} onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, mask: item.mask === "linear" ? "none" : "linear", maskProgress: item.mask === "linear" ? undefined : (item.maskProgress ?? 0.5) } : item))} aria-pressed={overlay.mask === "linear"}>Linear mask</button>
-                    <div className="flex items-center justify-between gap-2"><label className="flex items-center gap-2"><span>Effect</span><select className="w-32 rounded border border-line bg-card p-1" value={overlay.effect ?? "none"} onChange={event => { const effect = event.target.value as NonNullable<typeof overlay.effect>; setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effect } : item)); }}><option value="none">None</option><option value="brighten">Brighten</option><option value="contrast">Contrast</option><option value="grayscale">Grayscale</option><option value="sepia">Sepia</option><option value="saturate">Saturate</option><option value="blur">Gaussian blur</option><option value="sharpen">Sharpen</option><option value="exposure">Exposure</option><option value="temperature">Temperature</option><option value="hue">Hue</option><option value="fade">Fade</option><option value="zoom">Zoom</option><option value="mirror">Mirror</option></select></label><button type="button" className="text-[10.5px] text-accent underline" onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effect: "none", effectAmount: 1, effectKeyframes: undefined, adjustments: undefined } : item))} aria-label="Reset overlay effect">Reset effect</button></div>
-                    <div className="flex items-center gap-2 text-[10.5px] text-dim"><span>Effect intensity</span><input type="range" min={0} max={1} step={0.01} value={overlay.effectAmount ?? 1} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effectAmount: Number(event.target.value) } : item))} className="h-4 min-w-0 flex-1 accent-[var(--accent)]" aria-label="Overlay effect intensity" /><button type="button" className={cn("rounded border px-1.5 py-0.5", (overlay.effectKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => toggleOverlayEffectKeyframe(overlay.id)} aria-label={`${(overlay.effectKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} overlay effect keyframe`}>Key</button>{(() => { const frame = (overlay.effectKeyframes ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select value={frame.interpolation} onChange={event => setOverlayEffectKeyframeInterpolation(overlay.id, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label="Overlay effect keyframe interpolation"><option value="linear">linear</option><option value="ease-in">ease in</option><option value="ease-out">ease out</option><option value="ease-in-out">ease in/out</option><option value="hold">hold</option></select> : null; })()}</div>
-                    <div className="grid grid-cols-2 gap-1 text-[10px] text-dim" aria-label="Overlay color correction controls">{COLOR_ADJUSTMENT_FIELDS.map(field => { const bounds = colorAdjustmentBounds(field); return <label key={field} className="flex items-center gap-1 capitalize">{field}<input type="range" min={bounds.min} max={bounds.max} step={bounds.step} value={overlay.adjustments?.[field] ?? 0} onChange={event => { const value = Number(event.target.value); setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, adjustments: { ...(item.adjustments ?? {}), [field]: value } } : item)); }} className="min-w-0 flex-1 accent-[var(--accent)]" aria-label={`${field} adjustment`} /></label>; })}</div>
+                    <div className="flex items-center justify-between gap-2"><label className="flex items-center gap-2"><span>Effect</span><select className="w-32 rounded border border-line bg-card p-1" value={overlay.effect ?? "none"} onChange={event => { const effect = event.target.value as NonNullable<typeof overlay.effect>; setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effect } : item)); }}><option value="none">None</option><option value="brighten">Brighten</option><option value="contrast">Contrast</option><option value="grayscale">Grayscale</option><option value="sepia">Sepia</option><option value="saturate">Saturate</option><option value="blur">Gaussian blur</option><option value="sharpen">Sharpen</option><option value="exposure">Exposure</option><option value="temperature">Temperature</option><option value="hue">Hue</option><option value="fade">Fade</option><option value="zoom">Zoom</option><option value="mirror">Mirror</option></select></label><button type="button" className="text-[10.5px] text-accent underline" onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effect: "none", effectAmount: 1, effectKeyframes: undefined, effectStack: undefined, adjustments: undefined, adjustmentKeyframes: undefined } : item))} aria-label="Reset overlay effect">Reset effect</button></div>
+                    <div className="flex items-center gap-2 text-[10.5px] text-dim"><span>Effect intensity</span><input type="range" min={0} max={1} step={0.01} value={prepareKeyframes(overlay.effectKeyframes ?? [], overlay.effectAmount ?? 1)(atRef.current)} onChange={event => setOverlayEffectAmountAtTime(overlay.id, Number(event.target.value))} className="h-4 min-w-0 flex-1 accent-[var(--accent)]" aria-label="Overlay effect intensity" /><button type="button" className={cn("rounded border px-1.5 py-0.5", (overlay.effectKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => toggleOverlayEffectKeyframe(overlay.id)} aria-label={`${(overlay.effectKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} overlay effect keyframe`}>Key</button>{(() => { const frame = (overlay.effectKeyframes ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select value={frame.interpolation} onChange={event => setOverlayEffectKeyframeInterpolation(overlay.id, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label="Overlay effect keyframe interpolation"><option value="linear">linear</option><option value="ease-in">ease in</option><option value="ease-out">ease out</option><option value="ease-in-out">ease in/out</option><option value="hold">hold</option></select> : null; })()}</div>
+                    {overlay.effect && overlay.effect !== "none" ? <div className="flex flex-wrap items-center gap-1 text-[10px] text-dim"><button type="button" className="rounded border border-line px-1.5 py-0.5 hover:text-ink" onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effectStack: [...(item.effectStack ?? []), { effect: item.effect!, amount: item.effectAmount ?? 1 }] } : item))}>Add effect to stack</button>{(overlay.effectStack ?? []).map((item, index) => <span key={`${item.effect}-${index}`} className="inline-flex flex-wrap items-center gap-1 rounded border border-line px-1.5 py-0.5"><button type="button" className={item.enabled === false ? "text-dim line-through" : "text-ink"} onClick={() => setOverlays(items => items.map(current => current.id === overlay.id ? { ...current, effectStack: (current.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, enabled: layer.enabled === false } : layer) } : current))} aria-label={`${item.enabled === false ? "Enable" : "Disable"} stacked ${item.effect} effect`}>{item.effect}</button><input type="range" min={0} max={1} step={0.01} value={item.amount} onChange={event => setOverlays(items => items.map(current => current.id === overlay.id ? { ...current, effectStack: (current.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, amount: Number(event.target.value) } : layer) } : current))} aria-label={`${item.effect} stack intensity`} className="w-16 accent-[var(--accent)]" /><input type="range" min={0} max={Math.max(0, (item.end ?? 1) - 0.01)} step={0.01} value={item.start ?? 0} onChange={event => setOverlays(items => items.map(current => current.id === overlay.id ? { ...current, effectStack: (current.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, start: Math.min(Number(event.target.value), (layer.end ?? 1) - 0.01) } : layer) } : current))} aria-label={`${item.effect} stack start`} className="w-12 accent-[var(--accent)]" /><input type="range" min={Math.min(1, (item.start ?? 0) + 0.01)} max={1} step={0.01} value={item.end ?? 1} onChange={event => setOverlays(items => items.map(current => current.id === overlay.id ? { ...current, effectStack: (current.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, end: Math.max(Number(event.target.value), (layer.start ?? 0) + 0.01) } : layer) } : current))} aria-label={`${item.effect} stack end`} className="w-12 accent-[var(--accent)]" /><button type="button" aria-label={`Remove stacked ${item.effect} effect`} onClick={() => setOverlays(items => items.map(current => current.id === overlay.id ? { ...current, effectStack: (current.effectStack ?? []).filter((_, spot) => spot !== index) } : current))}>×</button></span>)}</div> : null}
+                    <button type="button" className="self-start rounded border border-line px-2 py-0.5 text-[10.5px] text-dim hover:text-ink" onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effect: item.effect === "glow" ? "none" : "glow" } : item))} aria-pressed={overlay.effect === "glow"}>Glow effect</button>
+                    <div className="flex flex-wrap gap-1 text-[10px] text-dim" aria-label="Overlay creative effects">{(["pixelation", "mosaic", "noise", "film-grain", "rgb-split", "glitch", "light-leak", "chromatic-aberration"] as const).map(effect => <button key={effect} type="button" className={cn("rounded border px-1.5 py-0.5 capitalize", overlay.effect === effect ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effect: item.effect === effect ? "none" : effect } : item))} aria-pressed={overlay.effect === effect}>{effect.replaceAll("-", " ")}</button>)}</div>
+                    <div className="grid grid-cols-2 gap-1 text-[10px] text-dim" aria-label="Overlay color correction controls">{COLOR_ADJUSTMENT_FIELDS.map(field => { const bounds = colorAdjustmentBounds(field); const frame = (overlay.adjustmentKeyframes?.[field] ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return <label key={field} className="flex items-center gap-1 capitalize">{field}<input type="range" min={bounds.min} max={bounds.max} step={bounds.step} value={prepareKeyframes(overlay.adjustmentKeyframes?.[field] ?? [], overlay.adjustments?.[field] ?? 0)(atRef.current)} onChange={event => setOverlayAdjustmentAtTime(overlay.id, field, Number(event.target.value))} className="min-w-0 flex-1 accent-[var(--accent)]" aria-label={`${field} adjustment`} /><button type="button" className="rounded border border-line px-1 text-[9px]" onClick={() => toggleOverlayAdjustmentKeyframe(overlay.id, field)} aria-label={`${field} adjustment keyframe`}>Key</button>{frame ? <select value={frame.interpolation} onChange={event => setOverlayAdjustmentKeyframeInterpolation(overlay.id, field, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 text-ink" aria-label={`${field} adjustment keyframe interpolation`}><option value="linear">linear</option><option value="ease-in">ease in</option><option value="ease-out">ease out</option><option value="ease-in-out">ease in/out</option><option value="hold">hold</option></select> : null}</label>; })}</div>
                     <div className="space-y-1.5 border-t border-line pt-2"><div className="flex items-center justify-between text-[11px] text-dim"><span>Source crop</span><button type="button" className="text-accent underline" onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, crop: undefined } : item))}>Reset crop</button></div><div className="grid grid-cols-2 gap-1.5">{(["x", "y", "width", "height"] as const).map(field => { const value = normalizeCrop(overlay.crop)[field]; return <label key={field} className="flex items-center justify-between gap-1 text-[10.5px] text-dim"><span>{field}</span><input type="number" min={0.001} max={1} step={0.01} value={value} onChange={event => { const raw = Number(event.target.value); if (!Number.isFinite(raw)) return; setOverlays(items => items.map(item => item.id !== overlay.id ? item : { ...item, crop: normalizeCrop({ ...normalizeCrop(item.crop), [field]: raw }) })); }} className="w-16 rounded border border-line bg-card px-1.5 py-1 text-ink" aria-label={`Overlay crop ${field}`} /></label>; })}</div></div>
                     <div className="flex flex-wrap gap-3 text-[11px]"><label className="flex items-center gap-1"><input type="checkbox" checked={overlay.flipX ?? false} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, flipX: event.target.checked } : item))} />Flip horizontal</label><label className="flex items-center gap-1"><input type="checkbox" checked={overlay.flipY ?? false} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, flipY: event.target.checked } : item))} />Flip vertical</label></div>
                     <div className="flex flex-wrap gap-1.5 text-[10.5px]"><span className="self-center text-dim">Align</span><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => alignOverlay(overlay.id, "left", "top")}>Top left</button><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => alignOverlay(overlay.id, "center", "center")}>Center</button><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => alignOverlay(overlay.id, "right", "bottom")}>Bottom right</button></div>
@@ -2643,6 +3485,12 @@ export function ClipEditor({
                         <span>Custom speed</span>
                         <input type="number" min={0.25} max={4} step={0.05} value={active.speed} onChange={(event) => { const speed = Math.max(0.25, Math.min(4, Number(event.target.value) || 1)); retime({ speed }); }} className="w-20 rounded border border-line bg-card px-2 py-1 text-ink" aria-label="Custom playback speed" />
                       </label>
+                      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10.5px] text-dim">
+                        <span>Speed ramp</span>
+                        <button type="button" className="rounded border border-line px-2 py-1 hover:text-ink" onClick={() => applySpeedRamp("slow-fast")} disabled={Boolean(active.freeze || active.reverse)}>Slow → fast</button>
+                        <button type="button" className="rounded border border-line px-2 py-1 hover:text-ink" onClick={() => applySpeedRamp("fast-slow")} disabled={Boolean(active.freeze || active.reverse)}>Fast → slow</button>
+                        <button type="button" className="rounded border border-line px-2 py-1 hover:text-ink" onClick={() => applySpeedRamp("slow-fast-slow")} disabled={Boolean(active.freeze || active.reverse)}>Slow → fast → slow</button>
+                      </div>
                       <button type="button" className={cn("mt-2 inline-flex min-h-[30px] items-center rounded-full border px-3 text-[11px] font-semibold", active.reverse ? "border-accent bg-accent text-on-accent" : "border-line text-dim hover:text-ink")} onClick={() => { stop(); retime({ reverse: !active.reverse }); }} aria-pressed={active.reverse ?? false}>
                         {active.reverse ? "Reverse on" : "Reverse video"}
                       </button>
@@ -2657,19 +3505,21 @@ export function ClipEditor({
 
                     <div className="space-y-2 border-t border-line pt-2">
                       <p className="text-[11.5px] font-semibold text-dim">Canvas transform</p>
-                      <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-dim"><span>Tone</span>{(["highlights", "shadows", "gamma", "sharpness"] as const).map(effect => <button key={effect} type="button" className={cn("rounded border px-1.5 py-0.5 capitalize", active.effect === effect ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => retime({ effect: active.effect === effect ? "none" : effect })}>{effect}</button>)}</div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-dim"><span>Tone</span>{(["highlights", "shadows", "gamma", "sharpness", "glow"] as const).map(effect => <button key={effect} type="button" className={cn("rounded border px-1.5 py-0.5 capitalize", active.effect === effect ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => retime({ effect: active.effect === effect ? "none" : effect })}>{effect}</button>)}</div>
+                      <div className="flex flex-wrap gap-1 text-[10px] text-dim" aria-label="Primary creative effects">{(["pixelation", "mosaic", "noise", "film-grain", "rgb-split", "glitch", "light-leak", "chromatic-aberration"] as const).map(effect => <button key={effect} type="button" className={cn("rounded border px-1.5 py-0.5 capitalize", active.effect === effect ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => retime({ effect: active.effect === effect ? "none" : effect })} aria-pressed={active.effect === effect}>{effect.replaceAll("-", " ")}</button>)}</div>
                       {(["scale", "x", "y", "rotation"] as const).map((field) => {
-                        const value = active.transform?.[field] ?? (field === "scale" ? 1 : 0);
+                        const base = active.transform?.[field] ?? (field === "scale" ? 1 : 0); const value = prepareKeyframes(active.keyframes?.[field] ?? [], base)(atRef.current);
                         const min = field === "scale" ? 0.5 : field === "rotation" ? -180 : -0.5;
                         const max = field === "scale" ? 3 : field === "rotation" ? 180 : 0.5;
                         const step = field === "scale" ? 0.05 : field === "rotation" ? 1 : 0.01;
                         return <label key={field} className="flex items-center gap-2 text-[11px] text-dim"><span className="w-14 capitalize">{field}</span><input type="range" min={min} max={max} step={step} value={value} onChange={(event) => transformActive({ [field]: Number(event.target.value) })} className="h-4 min-w-0 flex-1 accent-[var(--accent)]" /><output className="w-10 text-right tabular-nums">{field === "scale" ? `${value.toFixed(2)}×` : field === "rotation" ? `${Math.round(value)}°` : value.toFixed(2)}</output></label>;
                       })}
-                      <label className="flex items-center gap-2 text-[11px] text-dim"><span className="w-14">opacity</span><input type="range" min={0} max={1} step={0.01} value={active.opacity ?? 1} onChange={(event) => retime({ opacity: Number(event.target.value) })} className="h-4 min-w-0 flex-1 accent-[var(--accent)]" /><output className="w-10 text-right tabular-nums">{Math.round((active.opacity ?? 1) * 100)}%</output></label>
+                      <label className="flex items-center gap-2 text-[11px] text-dim"><span className="w-14">opacity</span><input type="range" min={0} max={1} step={0.01} value={prepareKeyframes(active.keyframes?.opacity ?? [], active.opacity ?? 1)(atRef.current)} onChange={(event) => setActiveOpacity(Number(event.target.value))} className="h-4 min-w-0 flex-1 accent-[var(--accent)]" /><output className="w-10 text-right tabular-nums">{Math.round(prepareKeyframes(active.keyframes?.opacity ?? [], active.opacity ?? 1)(atRef.current) * 100)}%</output></label>
                       <label className="flex items-center gap-2 text-[11px] text-dim"><span className="w-14">fit</span><select className="w-32 rounded border border-line bg-card p-1" value={active.fit ?? "cover"} onChange={event => retime({ fit: event.target.value as Piece["fit"] })} aria-label="Canvas fit mode"><option value="cover">Cover</option><option value="contain">Contain</option></select></label>
-                      <div className="flex items-center justify-between gap-2 text-[11px] text-dim"><label className="flex items-center gap-2"><span>effect</span><select className="w-32 rounded border border-line bg-card p-1" value={active.effect ?? "none"} onChange={event => retime({ effect: event.target.value as Piece["effect"] })}><option value="none">None</option><option value="brighten">Brighten</option><option value="contrast">Contrast</option><option value="grayscale">Grayscale</option><option value="sepia">Sepia</option><option value="saturate">Saturate</option><option value="blur">Gaussian blur</option><option value="sharpen">Sharpen</option><option value="exposure">Exposure</option><option value="temperature">Temperature</option><option value="hue">Hue</option><option value="fade">Fade</option><option value="zoom">Zoom</option><option value="mirror">Mirror</option></select></label><button type="button" className="text-[10.5px] text-accent underline" onClick={() => retime({ effect: "none", effectAmount: 1, effectKeyframes: undefined, adjustments: undefined })} aria-label="Reset clip effect">Reset effect</button></div>
-                      <div className="flex items-center gap-2 text-[10.5px] text-dim"><span>Effect intensity</span><input type="range" min={0} max={1} step={0.01} value={active.effectAmount ?? 1} onChange={event => retime({ effectAmount: Number(event.target.value) })} className="h-4 min-w-0 flex-1 accent-[var(--accent)]" aria-label="Clip effect intensity" /><button type="button" className={cn("rounded border px-1.5 py-0.5", (active.effectKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={togglePieceEffectKeyframe} aria-label={`${(active.effectKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} clip effect keyframe`}>Key</button>{(() => { const frame = (active.effectKeyframes ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select value={frame.interpolation} onChange={event => setPieceEffectKeyframeInterpolation(event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1.5 py-0.5 text-ink" aria-label="Clip effect keyframe interpolation"><option value="linear">linear</option><option value="ease-in">ease in</option><option value="ease-out">ease out</option><option value="ease-in-out">ease in/out</option><option value="hold">hold</option></select> : null; })()}</div>
-                      <div className="grid grid-cols-2 gap-1 text-[10px] text-dim" aria-label="Clip color correction controls">{COLOR_ADJUSTMENT_FIELDS.map(field => { const bounds = colorAdjustmentBounds(field); return <label key={field} className="flex items-center gap-1 capitalize">{field}<input type="range" min={bounds.min} max={bounds.max} step={bounds.step} value={active.adjustments?.[field] ?? 0} onChange={event => retime({ adjustments: { ...(active.adjustments ?? {}), [field]: Number(event.target.value) } })} className="min-w-0 flex-1 accent-[var(--accent)]" aria-label={`${field} adjustment`} /></label>; })}</div>
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-dim"><label className="flex items-center gap-2"><span>effect</span><select className="w-32 rounded border border-line bg-card p-1" value={active.effect ?? "none"} onChange={event => retime({ effect: event.target.value as Piece["effect"] })}><option value="none">None</option><option value="brighten">Brighten</option><option value="contrast">Contrast</option><option value="grayscale">Grayscale</option><option value="sepia">Sepia</option><option value="saturate">Saturate</option><option value="blur">Gaussian blur</option><option value="sharpen">Sharpen</option><option value="exposure">Exposure</option><option value="temperature">Temperature</option><option value="hue">Hue</option><option value="fade">Fade</option><option value="zoom">Zoom</option><option value="mirror">Mirror</option></select></label><button type="button" className="text-[10.5px] text-accent underline" onClick={() => retime({ effect: "none", effectAmount: 1, effectKeyframes: undefined, effectStack: undefined, adjustments: undefined, adjustmentKeyframes: undefined })} aria-label="Reset clip effect">Reset effect</button></div>
+                      <div className="flex items-center gap-2 text-[10.5px] text-dim"><span>Effect intensity</span><input type="range" min={0} max={1} step={0.01} value={prepareKeyframes(active.effectKeyframes ?? [], active.effectAmount ?? 1)(atRef.current)} onChange={event => setActiveEffectAmount(Number(event.target.value))} className="h-4 min-w-0 flex-1 accent-[var(--accent)]" aria-label="Clip effect intensity" /><button type="button" className={cn("rounded border px-1.5 py-0.5", (active.effectKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={togglePieceEffectKeyframe} aria-label={`${(active.effectKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} clip effect keyframe`}>Key</button>{(() => { const frame = (active.effectKeyframes ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select value={frame.interpolation} onChange={event => setPieceEffectKeyframeInterpolation(event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1.5 py-0.5 text-ink" aria-label="Clip effect keyframe interpolation"><option value="linear">linear</option><option value="ease-in">ease in</option><option value="ease-out">ease out</option><option value="ease-in-out">ease in/out</option><option value="hold">hold</option></select> : null; })()}</div>
+                      {active.effect && active.effect !== "none" ? <div className="flex flex-wrap items-center gap-1 text-[10px] text-dim"><button type="button" className="rounded border border-line px-1.5 py-0.5 hover:text-ink" onClick={() => retime({ effectStack: [...(active.effectStack ?? []), { effect: active.effect!, amount: active.effectAmount ?? 1 }] })}>Add effect to stack</button>{(active.effectStack ?? []).map((item, index) => <span key={`${item.effect}-${index}`} className="inline-flex flex-wrap items-center gap-1 rounded border border-line px-1.5 py-0.5"><button type="button" className={item.enabled === false ? "text-dim line-through" : "text-ink"} onClick={() => retime({ effectStack: (active.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, enabled: layer.enabled === false } : layer) })} aria-label={`${item.enabled === false ? "Enable" : "Disable"} stacked ${item.effect} effect`}>{item.effect}</button><input type="range" min={0} max={1} step={0.01} value={item.amount} onChange={event => retime({ effectStack: (active.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, amount: Number(event.target.value) } : layer) })} aria-label={`${item.effect} stack intensity`} className="w-16 accent-[var(--accent)]" /><input type="range" min={0} max={Math.max(0, (item.end ?? 1) - 0.01)} step={0.01} value={item.start ?? 0} onChange={event => retime({ effectStack: (active.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, start: Math.min(Number(event.target.value), (layer.end ?? 1) - 0.01) } : layer) })} aria-label={`${item.effect} stack start`} className="w-12 accent-[var(--accent)]" /><input type="range" min={Math.min(1, (item.start ?? 0) + 0.01)} max={1} step={0.01} value={item.end ?? 1} onChange={event => retime({ effectStack: (active.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, end: Math.max(Number(event.target.value), (layer.start ?? 0) + 0.01) } : layer) })} aria-label={`${item.effect} stack end`} className="w-12 accent-[var(--accent)]" /><button type="button" aria-label={`Remove stacked ${item.effect} effect`} onClick={() => retime({ effectStack: (active.effectStack ?? []).filter((_, spot) => spot !== index) })}>×</button></span>)}</div> : null}
+                      <div className="grid grid-cols-2 gap-1 text-[10px] text-dim" aria-label="Clip color correction controls">{COLOR_ADJUSTMENT_FIELDS.map(field => { const bounds = colorAdjustmentBounds(field); const frame = (active.adjustmentKeyframes?.[field] ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return <label key={field} className="flex items-center gap-1 capitalize">{field}<input type="range" min={bounds.min} max={bounds.max} step={bounds.step} value={prepareKeyframes(active.adjustmentKeyframes?.[field] ?? [], active.adjustments?.[field] ?? 0)(atRef.current)} onChange={event => setPieceAdjustmentAtTime(field, Number(event.target.value))} className="min-w-0 flex-1 accent-[var(--accent)]" aria-label={`${field} adjustment`} /><button type="button" className="rounded border border-line px-1 text-[9px]" onClick={() => togglePieceAdjustmentKeyframe(field)} aria-label={`${field} adjustment keyframe`}>Key</button>{frame ? <select value={frame.interpolation} onChange={event => setPieceAdjustmentKeyframeInterpolation(field, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 text-ink" aria-label={`${field} adjustment keyframe interpolation`}><option value="linear">linear</option><option value="ease-in">ease in</option><option value="ease-out">ease out</option><option value="ease-in-out">ease in/out</option><option value="hold">hold</option></select> : null}</label>; })}</div>
                       <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-dim"><span>Keyframe at {clock(atRef.current)}</span>{(["x", "y", "scale", "rotation", "opacity"] as const).map(field => <button key={field} type="button" className={cn("rounded border px-1.5 py-0.5", (active.keyframes?.[field] ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => togglePieceKeyframe(field)} aria-label={`${(active.keyframes?.[field] ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} ${field} keyframe`}>{field}</button>)}{(["x", "y", "scale", "rotation", "opacity"] as const).map(field => { const frame = (active.keyframes?.[field] ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select key={`${field}-interpolation`} value={frame.interpolation} onChange={event => setPieceKeyframeInterpolation(field, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label={`${field} keyframe interpolation`}><option value="linear">{field}: linear</option><option value="ease-in">{field}: ease in</option><option value="ease-out">{field}: ease out</option><option value="ease-in-out">{field}: ease in/out</option><option value="hold">{field}: hold</option></select> : null; })}</div>
                       <div className="flex flex-wrap items-center gap-3 text-[11px] text-dim">
                         <label className="flex items-center gap-1"><input type="checkbox" checked={active.transform?.flipX ?? false} onChange={(event) => transformActive({ flipX: event.target.checked })} />Flip horizontal</label>
@@ -2704,8 +3554,8 @@ export function ClipEditor({
               </div>
             ) : null}
 
-            {tool === "words" ? (
-              <div className="space-y-2.5 rounded-[12px] border border-line bg-card p-3">
+            {toolPanel === "words" ? (
+              <div className="space-y-2.5 rounded-[12px] border border-line bg-card p-3" onDragOver={event => { if (Array.from(event.dataTransfer.items).some(item => item.kind === "file" && item.type.startsWith("audio/"))) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }} onDrop={event => { const files = Array.from(event.dataTransfer.files).filter(file => file.type.startsWith("audio/")); if (!files.length) return; event.preventDefault(); for (const file of files) addLayer(file, "music"); }} aria-label="Audio media drop zone">
                 <div className="flex flex-wrap gap-2 text-xs text-accent">
                   <button type="button" onClick={addCaption} disabled={!total}>Add caption</button>
                   <label className="cursor-pointer underline">Import SRT/VTT<input type="file" accept=".srt,.vtt,text/plain,text/vtt" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) void importCaptions(file); event.target.value = ""; }} /></label>
@@ -2717,6 +3567,7 @@ export function ClipEditor({
                     <div key={word.id} className="space-y-2 border-b border-line pb-2.5 last:border-0 last:pb-0">
                       <div className="flex items-center gap-2">
                         <textarea
+                          ref={element => { if (element) wordEditorRefs.current.set(word.id, element); else wordEditorRefs.current.delete(word.id); }}
                           value={word.text}
                           onChange={(event) => {
                             const text = event.target.value;
@@ -2830,10 +3681,30 @@ export function ClipEditor({
                 >
                   <Plus className="size-3.5" aria-hidden /> Add words
                 </button>
+                <div className="mt-2 border-t border-line pt-2" aria-label="Emoji library">
+                  <p className="mb-1 text-[11px] font-semibold text-dim">Emoji</p>
+                  <div className="flex flex-wrap gap-1">{EMOJI_LIBRARY.map(emoji => <button key={emoji} type="button" onClick={() => addEmoji(emoji)} className="grid size-8 place-items-center rounded border border-line text-lg hover:border-accent" aria-label={`Add emoji ${emoji}`}>{emoji}</button>)}</div>
+                </div>
+                <div className="mt-2 border-t border-line pt-2" aria-label="Sticker library">
+                  <p className="mb-1 text-[11px] font-semibold text-dim">Stickers</p>
+                  <div className="flex flex-wrap gap-1">{STICKER_LIBRARY.map(sticker => <button key={sticker.label} type="button" onClick={() => addSticker(sticker.emoji)} className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-1 text-[10.5px] hover:border-accent" aria-label={`Add sticker ${sticker.label}`}><span className="text-base">{sticker.emoji}</span>{sticker.label}</button>)}</div>
+                </div>
+                <div className="mt-2 border-t border-line pt-2" aria-label="Project template library">
+                  <p className="mb-1 text-[11px] font-semibold text-dim">Templates</p>
+                  <div className="flex flex-wrap gap-1">{TEMPLATE_LIBRARY.map(template => <button key={template.key} type="button" onClick={() => applyTemplate(template)} className="rounded border border-line px-1.5 py-1 text-[10.5px] hover:border-accent" aria-label={`Apply template ${template.label}`}>{template.label}</button>)}</div>
+                  <div className="mt-2 space-y-1.5" aria-label="Saved project templates">
+                    {savedTemplates.length ? <div className="flex flex-wrap gap-1">{savedTemplates.map(template => <span key={template.id} className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-1"><button type="button" onClick={() => applySavedTemplate(template)} className="text-[10.5px] hover:text-accent" aria-label={`Apply saved template ${template.name}`}>{template.name}</button><button type="button" onClick={() => removeSavedTemplate(template.id)} className="text-dim hover:text-bad" aria-label={`Delete saved template ${template.name}`}>×</button></span>)}</div> : <p className="text-[10px] text-dim">Save a reusable style for this browser.</p>}
+                    <div className="flex gap-1"><input value={templateName} onChange={event => setTemplateName(event.target.value)} placeholder="Template name" className="min-w-0 flex-1 rounded border border-line bg-card px-2 py-1 text-[10.5px] text-ink" aria-label="New template name" maxLength={48} /><button type="button" onClick={saveCurrentTemplate} className="rounded border border-line px-2 py-1 text-[10.5px] hover:border-accent" aria-label="Save current style as template">Save</button></div>
+                  </div>
+                </div>
+                <div className="mt-2 border-t border-line pt-2" aria-label="Animated elements library">
+                  <p className="mb-1 text-[11px] font-semibold text-dim">Animated elements</p>
+                  <div className="flex flex-wrap gap-1">{ANIMATED_ELEMENT_LIBRARY.map(element => <button key={element.label} type="button" onClick={() => addAnimatedElement(element)} className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-1 text-[10.5px] hover:border-accent" aria-label={`Add animated element ${element.label}`}><span className="text-base">{element.emoji}</span>{element.label}</button>)}</div>
+                </div>
               </div>
             ) : null}
 
-            {tool === "looks" ? (
+            {toolPanel === "looks" ? (
               <div className="rounded-[12px] border border-line bg-card p-3">
                 <div className="flex flex-wrap gap-1.5">
                   {LOOKS.map((one) => (
@@ -2849,14 +3720,29 @@ export function ClipEditor({
                           : "border-line bg-card text-dim hover:text-ink",
                       )}
                     >
-                      {one.label}
+                      <span aria-hidden className="inline-block h-5 w-8 rounded border border-white/30 bg-[linear-gradient(135deg,#f472b6_0%,#fbbf24_45%,#38bdf8_100%)] align-middle" style={{ filter: one.css === "none" ? undefined : one.css }} />
+                      <span>{one.label}</span>
                     </button>
                   ))}
                 </div>
               </div>
             ) : null}
 
-            {tool === "sound" ? (
+            {toolPanel === "transitions" ? (
+              <div className="space-y-2.5 rounded-[12px] border border-line bg-card p-3">
+                <p className="text-[11px] text-dim">Select two overlapping visual clips in the timeline, then choose a transition.</p>
+                <div className="flex flex-wrap gap-1.5" aria-label="Transition library">
+                  {(["dissolve", "cross-dissolve", "fade", "dip-black", "dip-white", "slide-left", "slide-right", "slide-up", "slide-down", "zoom-in", "zoom-out", "blur", "push", "spin", "wipe", "flash"] as const).map(kind => <button key={kind} type="button" disabled={normalizedSelected.length !== 2} onClick={() => addNormalizedTransition(kind)} className="rounded border border-line px-2 py-1 text-[10.5px] capitalize text-dim hover:border-accent hover:text-ink disabled:opacity-40" aria-label={`Add ${kind} transition`}>{kind.replaceAll("-", " ")}</button>)}
+                </div>
+                {selectedTransition ? <div className="space-y-2 border-t border-line pt-2 text-[11px] text-dim">
+                  <label className="flex items-center justify-between gap-2"><span>Duration (seconds)</span><input type="number" min={0.05} max={Math.max(0.05, selectedTransition.duration * 4)} step={0.05} value={selectedTransition.duration} onChange={event => setNormalizedTransitionDuration(Number(event.target.value))} className="w-20 rounded border border-line bg-card px-2 py-1 text-ink" aria-label="Transition duration" /></label>
+                  <p>Active: {selectedTransition.kind.replaceAll("-", " ")} · {selectedTransition.duration.toFixed(2)}s</p>
+                  <button type="button" onClick={removeNormalizedTransitions} className="rounded border border-line px-2 py-1 text-[10.5px] text-dim hover:text-ink" aria-label="Remove selected transition">Remove transition</button>
+                </div> : null}
+              </div>
+            ) : null}
+
+            {toolPanel === "sound" ? (
               <div className="space-y-2.5 rounded-[12px] border border-line bg-card p-3">
                 <label className="flex items-center gap-2 border-b border-line pb-2 text-[11.5px] text-dim">
                   <span className="w-20 font-semibold">Master volume</span>
@@ -2868,16 +3754,34 @@ export function ClipEditor({
                   <div className="flex items-center justify-between text-[11px] text-dim"><span>Playhead level</span><output>{Math.round(activeAudioPeak * 100)}%</output></div>
                   <div className="h-1.5 overflow-hidden rounded-full bg-line"><div className={cn("h-full rounded-full transition-[width]", activeAudioPeak > 1 ? "bg-[var(--bad)]" : "bg-accent")} style={{ width: `${Math.min(1, activeAudioPeak) * 100}%` }} /></div>
                 </div>
+                <div className="space-y-1 border-b border-line pb-2" aria-label="Original clip audio">
+                  <p className="text-[11px] font-semibold text-dim">Original clip audio</p>
+                  {pieces.map(piece => <div key={piece.id} className="space-y-1">
+                    <div className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 truncate text-[11px] text-dim">{piece.file.name}</span>
+                      <input type="range" min={0} max={1} step={0.05} value={piece.gain ?? 1} onChange={event => { if (primaryPieceLocked(piece.id)) { setError("Unlock the primary video track before changing audio."); return; } stop(); const gain = Number(event.target.value); setPieces(current => current.map(one => one.id === piece.id ? { ...one, gain } : one)); }} aria-label={`Level for original clip ${piece.file.name}`} className="h-4 w-24 accent-[var(--accent)]" />
+                      <output className="w-8 text-right text-[10px] tabular-nums text-dim">{Math.round((piece.gain ?? 1) * 100)}%</output>
+                    </div>
+                    <label className="block text-[10px] text-dim">Pan {Math.round((piece.pan ?? 0) * 100)}%
+                      <input type="range" min={-1} max={1} step={0.05} value={piece.pan ?? 0} onChange={event => { if (primaryPieceLocked(piece.id)) { setError("Unlock the primary video track before changing audio."); return; } stop(); const pan = Math.max(-1, Math.min(1, Number(event.target.value))); setPieces(current => current.map(one => one.id === piece.id ? { ...one, pan } : one)); }} aria-label={`Pan for original clip ${piece.file.name}`} className="block w-full accent-[var(--accent)]" />
+                    </label>
+                    <div className="grid grid-cols-2 gap-2 text-[10px] text-dim">
+                      {(["fadeIn", "fadeOut"] as const).map(key => <label key={key}>{key === "fadeIn" ? "Fade in" : "Fade out"}
+                        <input type="number" min={0} max={pieceRun(piece)} step={0.1} value={piece[key] ?? 0} onChange={event => { if (primaryPieceLocked(piece.id)) { setError("Unlock the primary video track before changing audio."); return; } stop(); const value = Math.max(0, Math.min(pieceRun(piece), Number(event.target.value) || 0)); setPieces(current => current.map(one => one.id === piece.id ? { ...one, [key]: value } : one)); }} aria-label={`${key === "fadeIn" ? "Fade in" : "Fade out"} for original clip ${piece.file.name}`} className="w-full rounded border border-line bg-card px-1.5 py-0.5 text-ink" />
+                      </label>)}
+                    </div>
+                  </div>)}
+                </div>
                 <label className="flex min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border border-line px-3 text-[11.5px] font-semibold text-dim transition-colors duration-150 hover:text-ink">
                   <Music2 className="size-3.5" aria-hidden />
                   {music.length ? "Add another track" : "Sound behind it"}
-                  <input
+                    <input
                     type="file"
                     accept="audio/*"
+                    multiple
                     className="sr-only"
                     onChange={(event) => {
-                      const file = event.target.files?.[0];
-                      if (file) addLayer(file, "music");
+                      for (const file of Array.from(event.target.files ?? [])) addLayer(file, "music");
                       event.target.value = "";
                     }}
                   />
@@ -2897,15 +3801,8 @@ export function ClipEditor({
                       min={0}
                       max={1}
                       step={0.05}
-                      value={layer.gain}
-                      onChange={(event) => {
-                        const gain = Number(event.target.value);
-                        setMusic((current) =>
-                          current.map((one) =>
-                            one.id === layer.id ? { ...one, gain } : one,
-                          ),
-                        );
-                      }}
+                      value={prepareKeyframes(layer.keyframes ?? [], layer.gain)(atRef.current)}
+                      onChange={(event) => setLayerGainAtTime(layer.id, Number(event.target.value))}
                       aria-label={`Level for ${layer.file.name}`}
                       title={`Level for ${layer.file.name}`}
                       className="h-4 w-[84px] accent-[var(--accent)]"
@@ -2923,8 +3820,8 @@ export function ClipEditor({
                       <X className="size-3.5" aria-hidden />
                     </button>
                   </div>
-                  <label className="block text-[11px] text-dim">Pan {Math.round((layer.pan ?? 0) * 100)}%
-                    <input type="range" min={-1} max={1} step={0.05} value={layer.pan ?? 0} aria-label={`Pan for ${layer.file.name}`} onChange={event => { const pan = Number(event.target.value); stop(); setMusic(current => current.map(one => one.id === layer.id ? { ...one, pan } : one)); }} className="block w-full accent-[var(--accent)]" />
+                  <label className="block text-[11px] text-dim">Pan {Math.round(prepareKeyframes(layer.panKeyframes ?? [], layer.pan ?? 0)(atRef.current) * 100)}%
+                    <input type="range" min={-1} max={1} step={0.05} value={prepareKeyframes(layer.panKeyframes ?? [], layer.pan ?? 0)(atRef.current)} aria-label={`Pan for ${layer.file.name}`} onChange={event => { const pan = Number(event.target.value); stop(); setLayerPanAtTime(layer.id, pan); }} className="block w-full accent-[var(--accent)]" />
                   </label>
                   <label className="block text-[11px] text-dim">
                     Start at {clock(layer.at)}
@@ -2973,13 +3870,8 @@ export function ClipEditor({
                         min={0}
                         max={1}
                         step={0.05}
-                        value={voice.gain}
-                        onChange={(event) => {
-                          const gain = Number(event.target.value);
-                          setVoice((current) =>
-                            current ? { ...current, gain } : current,
-                          );
-                        }}
+                        value={prepareKeyframes(voice.keyframes ?? [], voice.gain)(atRef.current)}
+                        onChange={(event) => setLayerGainAtTime(voice.id, Number(event.target.value))}
                         aria-label="Voice level" title="Voice level"
                         className="h-4 min-w-0 flex-1 accent-[var(--accent)]"
                       />
@@ -3009,8 +3901,8 @@ export function ClipEditor({
                     <input type="range" min={0.05} max={Math.max(0.05, Math.min(Math.max(0.05, total - voice.at), Math.max(0.05, (voice.sourceDuration ?? (voice.sourceStart ?? 0) + voice.seconds) - (voice.sourceStart ?? 0))))} step={0.1} value={Math.min(voice.seconds, Math.max(0.05, Math.min(Math.max(0.05, total - voice.at), Math.max(0.05, (voice.sourceDuration ?? (voice.sourceStart ?? 0) + voice.seconds) - (voice.sourceStart ?? 0)))))} aria-label="Trimmed voice length" onChange={event => { const next = Number(event.target.value); stop(); setVoice(current => current ? trimAudioLayer(current, "end", next - current.seconds, total, current.sourceDuration) : current); }} className="block w-full accent-[var(--accent)]" />
                   </label>
                 </div>}
-                {voice && <label className="block text-[11px] text-dim">Voice pan {Math.round((voice.pan ?? 0) * 100)}%
-                  <input type="range" min={-1} max={1} step={0.05} value={voice.pan ?? 0} aria-label="Voice pan" onChange={event => { const pan = Number(event.target.value); stop(); setVoice(current => current ? { ...current, pan } : current); }} className="block w-full accent-[var(--accent)]" />
+                {voice && <label className="block text-[11px] text-dim">Voice pan {Math.round(prepareKeyframes(voice.panKeyframes ?? [], voice.pan ?? 0)(atRef.current) * 100)}%
+                  <input type="range" min={-1} max={1} step={0.05} value={prepareKeyframes(voice.panKeyframes ?? [], voice.pan ?? 0)(atRef.current)} aria-label="Voice pan" onChange={event => { const pan = Number(event.target.value); stop(); setLayerPanAtTime(voice.id, pan); }} className="block w-full accent-[var(--accent)]" />
                 </label>}
                 {voice && <div className="flex gap-2 text-[11px] text-dim">
                   {(["fadeIn", "fadeOut"] as const).map(key => <label key={key} className="min-w-0 flex-1">{key === "fadeIn" ? "Fade in (s)" : "Fade out (s)"}<input type="number" min={0} max={voice.seconds} step={0.1} value={voice[key] ?? 0} aria-label={`${key === "fadeIn" ? "Fade in" : "Fade out"} for voiceover`} className="w-full rounded border border-line bg-card px-2 py-1 text-ink" onChange={event => { const value = Math.max(0, Math.min(voice.seconds, Number(event.target.value) || 0)); stop(); setVoice(current => current ? { ...current, [key]: value } : current); }} /></label>)}
@@ -3020,7 +3912,7 @@ export function ClipEditor({
               </div>
             ) : null}
 
-            {tool === "cover" ? (
+            {toolPanel === "cover" ? (
               <div className="space-y-2.5 rounded-[12px] border border-line bg-card p-3">
                 <p className="text-[12px] leading-[1.45] text-dim">
                   The still the list and the player draw for this clip. The frame
@@ -3046,7 +3938,7 @@ export function ClipEditor({
                         if (!editorAlive.current) return;
                         setPendingImports(count => Math.max(0, count - 1));
                         if (generation !== mediaGeneration.current) return;
-                        if (blob) setCover(new File([blob], "video-cover.jpg", { type: "image/jpeg" }));
+                        if (blob) void setCustomCover(new File([blob], "video-cover.jpg", { type: "image/jpeg" }));
                         else setError("That frame could not be taken.");
                       }, "image/jpeg", 0.9);
                     } catch {
@@ -3058,7 +3950,47 @@ export function ClipEditor({
                 >
                   <Check className="size-3.5" aria-hidden /> Use this frame
                 </button>
-                {cover ? <p className="text-[11.5px] text-accent">Cover set: {cover.name}</p> : null}
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="inline-flex cursor-pointer items-center rounded border border-line px-2 py-1 text-[10.5px] text-dim hover:text-ink">
+                    Upload cover
+                    <input type="file" accept="image/*" className="sr-only" onChange={event => { setCustomCover(event.target.files?.[0] ?? null); event.target.value = ""; }} />
+                  </label>
+                  {cover ? <button type="button" onClick={() => { coverSourceRef.current = null; setCoverSignature(""); setCoverText(""); setCover(null); }} className="text-[10.5px] text-accent underline">Reset cover</button> : null}
+                </div>
+                {coverPreviewUrl ? <img src={coverPreviewUrl} alt="Current processed cover preview" className="max-h-40 w-full rounded border border-line object-contain bg-black" /> : null}
+                {pieces.length ? <div className="space-y-1" aria-label="Cover frame thumbnail strip">
+                  <p className="text-[10.5px] font-semibold uppercase tracking-wide text-dim">Choose frame</p>
+                  <div className="flex gap-1 overflow-x-auto pb-1">
+                    {pieces.map((piece, index) => <button key={`cover-frame-${piece.id}`} type="button" onClick={() => { stop(); setChosen(index); seek(runBefore(pieces, index)); }} aria-label={`Choose cover frame from ${piece.file.name}`} className={cn("relative size-14 shrink-0 overflow-hidden rounded border", index === chosen ? "border-accent ring-1 ring-accent" : "border-line hover:border-accent")}>
+                      <video src={piece.url} muted playsInline preload="metadata" className="size-full object-cover" aria-hidden />
+                      <span className="absolute inset-x-0 bottom-0 bg-black/60 px-1 text-[9px] text-white">{clock(runBefore(pieces, index))}</span>
+                    </button>)}
+                  </div>
+                </div> : null}
+                {cover ? <p className="text-[11.5px] text-accent">Cover set: {cover.name}</p> : <p className="text-[11px] text-dim">No custom cover; the current composed frame will be offered.</p>}
+                {coverIsStale ? <p role="alert" className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-700">Timeline or canvas edits made this cover stale. Capture or upload a new cover before publishing.</p> : null}
+                <label className="flex items-center justify-between gap-2 text-[11px] text-dim">
+                  <span>Cover aspect</span>
+                  <select value={coverAspect} onChange={event => void changeCoverAspect(event.target.value as CoverAspect)} aria-label="Cover aspect ratio" className="rounded border border-line bg-card px-2 py-1 text-ink">
+                    <option value="source">Source</option>
+                    <option value="1:1">1:1 square</option>
+                    <option value="16:9">16:9 landscape</option>
+                    <option value="9:16">9:16 portrait</option>
+                  </select>
+                </label>
+                <label className="flex items-center justify-between gap-2 text-[11px] text-dim">
+                  <span>Cover filter</span>
+                  <select value={coverFilter} onChange={event => void changeCoverFilter(event.target.value as CoverFilter)} aria-label="Cover filter" className="rounded border border-line bg-card px-2 py-1 text-ink">
+                    <option value="none">None</option>
+                    <option value="grayscale">Grayscale</option>
+                    <option value="sepia">Sepia</option>
+                    <option value="contrast">High contrast</option>
+                  </select>
+                </label>
+                <label className="flex items-center justify-between gap-2 text-[11px] text-dim">
+                  <span>Cover text</span>
+                  <input value={coverText} maxLength={120} onChange={event => void changeCoverText(event.target.value)} placeholder="Optional title" aria-label="Cover text" className="w-40 rounded border border-line bg-card px-2 py-1 text-ink" />
+                </label>
                 <div className="space-y-2 border-t border-line pt-2">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-dim">Export settings</p>
                   <label className="flex items-center justify-between gap-2 text-[11.5px] text-dim">
@@ -3084,9 +4016,11 @@ export function ClipEditor({
                   </label>
                   <label className="flex items-center justify-between gap-2 text-[11.5px] text-dim">
                     <span>Output size</span>
-                    <select value={exportWidth} onChange={(event) => setExportWidth(Number(event.target.value))} className="rounded border border-line bg-card px-2 py-1 text-ink">
-                      {[720, 1080, 1280, 1440, 1920, 2160, 3840].map((width) => <option key={width} value={width}>{width} × {Math.max(2, Math.round(width / (shape || 16 / 9) / 2) * 2)}</option>)}
+                    <select value={exportWidthSelectValue} onChange={(event) => { if (event.target.value !== "custom") setExportWidth(Number(event.target.value)); }} className="rounded border border-line bg-card px-2 py-1 text-ink">
+                      {presetExportWidths.map((width) => <option key={width} value={width}>{width} × {Math.max(2, Math.round(width / (shape || 16 / 9) / 2) * 2)}</option>)}
+                      <option value="custom">Custom</option>
                     </select>
+                    {exportWidthSelectValue === "custom" && <input type="number" min={2} max={7680} step={2} value={exportWidth} onChange={(event) => { const width = Number(event.target.value); if (Number.isInteger(width) && width >= 2 && width <= 7680) setExportWidth(width % 2 ? width - 1 : width); }} aria-label="Custom output width" className="w-20 rounded border border-line bg-card px-2 py-1 text-ink" />}
                   </label>
                   <label className="flex items-center justify-between gap-2 text-[11.5px] text-dim">
                     <span>Canvas ratio</span>
@@ -3114,7 +4048,7 @@ export function ClipEditor({
                   <label className="flex items-center justify-between gap-2 text-[11.5px] text-dim">
                     <span>Frame rate</span>
                     <select value={exportFps} onChange={(event) => setExportFps(Number(event.target.value))} className="rounded border border-line bg-card px-2 py-1 text-ink">
-                      {[24, 25, 30].map((fps) => <option key={fps} value={fps}>{fps} fps</option>)}
+                      {[24, 25, 30, 50, 60].map((fps) => <option key={fps} value={fps}>{fps} fps</option>)}
                     </select>
                   </label>
                   <label className="flex items-center justify-between gap-2 text-[11.5px] text-dim">
@@ -3135,8 +4069,20 @@ export function ClipEditor({
             ) : null}
           </aside>
           <div className="min-w-0 border-t border-line px-3 pb-3 lg:col-span-3 lg:px-5">
-          {normalizedSelected.length > 0 && <div className="flex justify-end py-1"><button type="button" className="rounded border border-accent/50 px-2 py-1 text-[11px] text-accent hover:bg-accent/10" onClick={() => rippleDeleteNormalizedSelection("same-track")} aria-label={`Ripple delete ${normalizedSelected.length} selected clips`}>Ripple delete selected</button></div>}
+          {normalizedSelected.length > 0 && <div className="flex flex-wrap justify-end gap-1 py-1"><button type="button" className="rounded border border-accent/50 px-2 py-1 text-[11px] text-accent hover:bg-accent/10" onClick={() => rippleDeleteNormalizedSelection("same-track")} aria-label={`Ripple delete ${normalizedSelected.length} selected clips on the same track`}>Ripple same track</button><button type="button" className="rounded border border-accent/50 px-2 py-1 text-[11px] text-accent hover:bg-accent/10" onClick={() => rippleDeleteNormalizedSelection("linked-group")} aria-label={`Ripple delete ${normalizedSelected.length} selected clips and linked group`}>Ripple linked group</button></div>}
+          <div className="mb-1 flex justify-end">
+            <label className="flex items-center gap-1 rounded border border-line px-1.5 py-1 text-[10px] text-dim" title="Timeline height">
+              <span>Timeline</span>
+              <select value={timelineHeight} onChange={event => setTimelineHeight(Number(event.target.value) as 260 | 360 | 480)} aria-label="Timeline height" className="bg-transparent text-ink outline-none">
+                <option value={260}>Compact</option>
+                <option value={360}>Standard</option>
+                <option value={480}>Tall</option>
+              </select>
+            </label>
+          </div>
+          <div style={{ minHeight: timelineHeight }} className="overflow-auto rounded-md" onDragOver={event => { if (event.dataTransfer.types.includes("application/x-xelvic-piece")) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }} onDrop={event => { event.preventDefault(); const pieceId = event.dataTransfer.getData("application/x-xelvic-piece"); if (pieceId) addPieceFromLibrary(pieceId); }}>
           <Timeline pieces={pieces} overlays={overlays} audioLayers={[...music, ...(voice ? [voice] : [])]} normalizedTimeline={normalizedTimeline} markers={markers} onAddMarker={(time) => setMarkers(current => current.some(marker => Math.abs(marker - time) < 0.05) ? current : [...current, time].sort((a, b) => a - b))} onRemoveMarker={(time) => setMarkers(current => current.filter(marker => Math.abs(marker - time) >= 0.05))} inPoint={inPoint} outPoint={outPoint} onSetInPoint={(time) => setInPoint(Math.max(0, Math.min(outPoint ?? total, time)))} onSetOutPoint={(time) => setOutPoint(Math.max(inPoint ?? 0, Math.min(total, time)))} onClearRange={() => { setInPoint(undefined); setOutPoint(undefined); }} onTrackRename={(trackId, name) => setTrackNames(current => ({ ...current, [trackId]: name }))} trackCollapsed={trackCollapsed} onTrackCollapse={(trackId, collapsed) => setTrackCollapsed(current => ({ ...current, [trackId]: collapsed }))} onAddTrack={addNormalizedTrack} onTrackDelete={deleteNormalizedTrack} onTrackCloseGaps={closeNormalizedTrackGaps} normalizedSelected={normalizedSelected} onNormalizedSelect={(clipId, additive) => setNormalizedSelected(current => additive ? (current.includes(clipId) ? current.filter(id => id !== clipId) : [...current, clipId]) : [clipId])} onNormalizedDelete={deleteNormalizedSelection} onNormalizedDuplicate={duplicateNormalizedSelection} onNormalizedCopy={copyNormalizedSelection} onNormalizedPaste={pasteNormalizedClipboard} onNormalizedGroup={groupNormalizedSelection} onNormalizedUngroup={ungroupNormalizedSelection} onNormalizedSplit={splitNormalizedSelection} onAddTransition={addNormalizedTransition} onTransitionDuration={setNormalizedTransitionDuration} onRemoveTransition={removeNormalizedTransitions} snapping={snapping} onSnappingChange={setSnapping} trackHeights={trackHeights} onTrackHeightChange={(trackId, height) => setTrackHeights(current => ({ ...current, [trackId]: Math.max(24, Math.min(112, height)) }))} onTrackClipMove={moveNormalizedClip} onTrackClipTrim={trimNormalizedClip} onTrackFlags={(trackId, flags) => setTrackFlags(current => ({ ...current, [trackId]: { ...(current[trackId] ?? {}), ...flags } }))} onTrackReorder={(trackId, delta) => setTrackOrder(current => { const ids = current.length ? [...current] : (normalizedProject?.composition.tracks.map(track => track.id) ?? []); const index = ids.indexOf(trackId); const target = index + delta; if (index < 0 || target < 0 || target >= ids.length) return ids; [ids[index], ids[target]] = [ids[target], ids[index]]; return ids; })} selected={chosen} at={at} onSelect={(index) => { setChosen(index); setTool("clips"); }} onSeek={(time) => { stop(); seek(time); }} onTrim={trimOnTimeline} onReorder={reorderOnTimeline} />
+          </div>
           </div>
         </fieldset>
       </Modal>
@@ -3145,6 +4091,19 @@ export function ClipEditor({
         onClose={() => setRecording(false)}
         onReady={(file) => addLayer(file, "voice")}
       />
+      {showShortcuts ? (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/45 p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setShowShortcuts(false); }}>
+          <section id="studio-shortcuts-dialog" role="dialog" aria-modal="true" aria-labelledby="studio-shortcuts-title" className="w-full max-w-md rounded-xl border border-line bg-card p-4 text-ink shadow-xl">
+            <div className="mb-3 flex items-center justify-between gap-3">
+              <h2 id="studio-shortcuts-title" className="text-sm font-semibold">Keyboard shortcuts</h2>
+              <button type="button" onClick={() => setShowShortcuts(false)} aria-label="Close keyboard shortcuts" className="rounded border border-line px-2 py-1 text-xs text-dim hover:text-ink">Close</button>
+            </div>
+            <dl className="grid grid-cols-[1fr_auto] gap-x-5 gap-y-2 text-xs text-dim">
+              {[['Space', 'Play / pause'], ['← / →', 'Seek one frame'], ['Home / End', 'Jump to start / end'], ['M', 'Add timeline marker'], ['I / O', 'Set in / out point'], ['Ctrl/Cmd + Z', 'Undo'], ['Ctrl/Cmd + Shift + Z', 'Redo'], ['Ctrl/Cmd + B', 'Split primary clip'], ['Ctrl/Cmd + D', 'Duplicate primary clip'], ['Ctrl/Cmd + C / V', 'Copy / paste selected layers'], ['Shift + arrows', 'Nudge selected layer']].map(([key, description]) => <Fragment key={key}><dt className="font-mono text-ink">{key}</dt><dd>{description}</dd></Fragment>)}
+            </dl>
+          </section>
+        </div>
+      ) : null}
     </>
   );
 }

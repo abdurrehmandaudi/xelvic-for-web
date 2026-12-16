@@ -53,7 +53,19 @@ export async function createFileExportTarget(): Promise<FileExportTarget> {
       await fileStream.abort(reason);
     },
   }, { highWaterMark: 1 });
-  const target = new StreamTarget(writable, { chunked: true, chunkSize: 1024 * 1024 });
+  let target: StreamTarget;
+  try {
+    // StreamTarget construction can fail before the caller receives a target
+    // (for example when a browser rejects the stream strategy). At this point
+    // the OPFS file and cross-tab lease already exist, so unwind both here;
+    // the outer export finally block cannot see this partially-created target.
+    target = new StreamTarget(writable, { chunked: true, chunkSize: 1024 * 1024 });
+  } catch (error) {
+    await fileStream.abort(error).catch(() => undefined);
+    await removeExportEntry(directory, name).catch(() => undefined);
+    releaseLease();
+    throw error;
+  }
   let disposal: Promise<void> | undefined;
   return {
     target,

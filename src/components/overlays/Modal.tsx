@@ -14,6 +14,7 @@ interface ModalProps {
   size?: "sm" | "md" | "lg" | "xl" | "full";
   className?: string;
   hideClose?: boolean;
+  lead?: ReactNode;
 }
 
 const sizes = {
@@ -34,6 +35,7 @@ export function Modal({
   size = "md",
   className,
   hideClose,
+  lead,
 }: ModalProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -113,6 +115,7 @@ export function Modal({
       >
         {title ? (
           <header className="flex items-start gap-4 border-b border-line px-4 py-2">
+            {lead ? <span className="shrink-0 self-center">{lead}</span> : null}
             <div className="min-w-0 flex-1">
               <h2 id={titleId} className="text-[17px] font-semibold tracking-[-0.01em]">
                 {title}

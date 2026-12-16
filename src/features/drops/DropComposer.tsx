@@ -42,7 +42,6 @@ import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/overlays/Modal";
 import { SoundRecorder } from "@/features/audio/SoundRecorder";
-import { ClipEditor } from "@/features/editor/ClipEditor";
 import { ClipDropZone } from "@/features/videos/ClipDropZone";
 import { readClipFacts } from "@/features/videos/clipFacts";
 import {
@@ -77,6 +76,11 @@ import { framePicture, shrinkPicture, stillFromClip } from "./coverFrame";
 const EmojiPicker = lazy(() =>
   import("@/features/emoji/EmojiPicker").then((module) => ({
     default: module.EmojiPicker,
+  })),
+);
+const ClipEditor = lazy(() =>
+  import("@/features/editor/ClipEditor").then((module) => ({
+    default: module.ClipEditor,
   })),
 );
 
@@ -2215,6 +2219,11 @@ export function DropComposer({
         ) : null}
       </div>
       <div className="flex shrink-0 gap-2">
+        {!sound && !video && !vibe && !clip ? (
+          <Button variant="ghost" size="sm" type="button" onClick={() => setEditing(true)}>
+            Open editor
+          </Button>
+        ) : null}
         <Button variant="ghost" size="sm" onClick={onClose}>
           Cancel
         </Button>
@@ -3360,41 +3369,43 @@ export function DropComposer({
           setPlaceOpen(false);
         }}
       />
-      {editing && clip ? (
-        <ClipEditor
-          open
-          files={editFiles}
-          onClose={() => setEditing(false)}
-          onDone={({
-            file,
-            cover: still,
-            seconds,
-            pieces,
-            words,
-            voice,
-            look,
-          }) => {
-            setClip(file);
-            setPreviewClip(file);
-            setClipSpan(0);
-            setEditedAt(Date.now());
-            setSummary(
-              [
-                `${pieces} ${pieces === 1 ? "clip" : "clips"}`,
-                words ? `${words} over it` : "",
-                voice ? "voiceover" : "",
-                look !== "original" ? "a look" : "",
-                duration(seconds),
-              ].filter(Boolean),
-            );
-            if (still) {
-              coverSource.current = still;
-              setCoverFrame("video");
-              setCover(still);
-            }
-            setEditing(false);
-          }}
-        />
+      {editing ? (
+        <Suspense fallback={<div role="status" className="fixed inset-0 z-[80] grid place-items-center bg-black/30 p-6 text-sm text-white">Loading editor…</div>}>
+          <ClipEditor
+            open
+            files={editFiles}
+            onClose={() => setEditing(false)}
+            onDone={({
+              file,
+              cover: still,
+              seconds,
+              pieces,
+              words,
+              voice,
+              look,
+            }) => {
+              setClip(file);
+              setPreviewClip(file);
+              setClipSpan(0);
+              setEditedAt(Date.now());
+              setSummary(
+                [
+                  `${pieces} ${pieces === 1 ? "clip" : "clips"}`,
+                  words ? `${words} over it` : "",
+                  voice ? "voiceover" : "",
+                  look !== "original" ? "a look" : "",
+                  duration(seconds),
+                ].filter(Boolean),
+              );
+              if (still) {
+                coverSource.current = still;
+                setCoverFrame("video");
+                setCover(still);
+              }
+              setEditing(false);
+            }}
+          />
+        </Suspense>
       ) : null}
       <Modal
         open={Boolean(previewClip)}

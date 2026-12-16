@@ -4,14 +4,19 @@ export function layoutTimedWords(words: readonly Words[], time: number): Words[]
   const active = words.filter(word => word.text.trim() && (word.start === undefined || time >= word.start) && (word.end === undefined || time < word.end));
   const placed: { start: number; end: number; y: number }[] = [];
   return words.map(word => {
-    if (!active.includes(word) || word.start === undefined || word.end === undefined) return word;
+    if (!active.includes(word)) return word;
+    // Persistent captions use an unbounded project-time interval. Including
+    // them in the same lane allocator prevents a timed cue from drawing over
+    // a title/lower-third that is active for the whole project.
+    const start = word.start ?? Number.NEGATIVE_INFINITY;
+    const end = word.end ?? Number.POSITIVE_INFINITY;
     let y = word.y;
     for (let lane = 0; lane < 12; lane += 1) {
       const candidate = Math.max(0.05, Math.min(0.95, word.y - lane * 0.075));
-      const conflict = placed.some(item => item.end > word.start! && word.end! > item.start && Math.abs(item.y - candidate) < 0.06);
+      const conflict = placed.some(item => item.end > start && end > item.start && Math.abs(item.y - candidate) < 0.06);
       if (!conflict) { y = candidate; break; }
     }
-    placed.push({ start: word.start, end: word.end, y });
+    placed.push({ start, end, y });
     return y === word.y ? word : { ...word, y };
   });
 }

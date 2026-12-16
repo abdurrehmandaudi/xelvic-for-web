@@ -12,6 +12,10 @@ export function mixPlanarStereo(base: Float32Array, addition: readonly Float32Ar
   const count = Math.min(frames - first, addition[0].length - offset);
   for (let i = 0; i < count; i += 1) {
     const factor = gain(first + i);
+    // A malformed automation curve must fail before it contaminates the
+    // entire encoded track with NaNs.  The encoder otherwise accepts the
+    // poisoned PCM and produces a file whose audio silently disappears.
+    if (!Number.isFinite(factor)) throw new RangeError("Audio gain must be finite.");
     for (let channel = 0; channel < 2; channel += 1) {
       const index = channel * frames + first + i;
       base[index] += (addition[channel][offset + i] || 0) * factor;

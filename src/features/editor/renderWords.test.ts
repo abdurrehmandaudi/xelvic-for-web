@@ -23,6 +23,15 @@ it('assigns deterministic vertical lanes to overlapping timed captions', () => {
   expect(placed[2].y).toBe(0.8);
 });
 
+it('keeps persistent captions from colliding with active timed cues', () => {
+  const placed = layoutTimedWords([
+    { id: 'title', text: 'Title', x: 0.5, y: 0.8, size: 40, color: '#fff' },
+    { id: 'cue', text: 'Cue', x: 0.5, y: 0.8, size: 40, color: '#fff', start: 1, end: 2 },
+  ], 1.5);
+  expect(placed[0].y).toBeCloseTo(0.8);
+  expect(placed[1].y).toBeCloseTo(0.725);
+});
+
 it('applies persisted text animation modes in the shared renderer', () => {
   const context = { save: vi.fn(), restore: vi.fn(), fillText: vi.fn(), measureText: vi.fn(() => ({ width: 10 })), translate: vi.fn(), scale: vi.fn() } as unknown as CanvasRenderingContext2D;
   renderWords(context, [{ id: 'fade', text: 'Hello', x: 0.5, y: 0.5, size: 40, color: '#fff', start: 0, end: 2, animation: 'fade' }], 0.175, 1080, 600);

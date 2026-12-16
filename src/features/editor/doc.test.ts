@@ -11,7 +11,9 @@ import {
   runLength,
   reachedPieceEnd,
   recorderType,
+  probePiece,
   splitPieceAt,
+  validatePieceTiming,
   type Piece,
 } from "./doc";
 
@@ -112,6 +114,15 @@ describe("splitting selected clips", () => {
   });
 });
 
+describe("piece timing validation", () => {
+  it("rejects invalid speed, source span and freeze boundaries", () => {
+    expect(() => validatePieceTiming(piece({ speed: 0 }))).toThrow(/Piece timing/);
+    expect(() => validatePieceTiming(piece({ end: Number.NaN }))).toThrow(/Piece timing/);
+    expect(() => validatePieceTiming(piece({ freeze: { sourceTime: 10, duration: 1 } }))).toThrow(/Freeze timing/);
+    expect(() => validatePieceTiming(piece({ freeze: { sourceTime: 9, duration: 1 } }))).not.toThrow();
+  });
+});
+
 describe("the frame and the clock", () => {
   it("takes the shape of the first clip", () => {
     expect(frameShape([piece()])).toBeCloseTo(1080 / 1920);
@@ -140,5 +151,33 @@ describe("export recorder capability", () => {
     vi.stubGlobal("MediaRecorder", { isTypeSupported: (type: string) => type.includes("webm") });
     expect(recorderType("webm")).toContain("video/webm");
     vi.unstubAllGlobals();
+  });
+});
+
+describe("video metadata probing", () => {
+  it("releases the temporary probe element after a successful decode", async () => {
+    const removeAttribute = vi.fn();
+    const load = vi.fn();
+    class FakeVideo {
+      duration = 4;
+      videoWidth = 1920;
+      videoHeight = 1080;
+      preload = "";
+      muted = false;
+      playsInline = false;
+      onloadedmetadata: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      removeAttribute = removeAttribute;
+      load = load;
+      set src(_value: string) { queueMicrotask(() => this.onloadedmetadata?.()); }
+    }
+    vi.stubGlobal("URL", { createObjectURL: vi.fn(() => "blob:probe"), revokeObjectURL: vi.fn() });
+    vi.stubGlobal("document", { createElement: vi.fn(() => new FakeVideo()) });
+    vi.stubGlobal("window", { setTimeout, clearTimeout });
+
+    const result = await probePiece(new File(["video"], "clip.mp4", { type: "video/mp4" }));
+    expect(result).toMatchObject({ span: 4, width: 1920, height: 1080, url: "blob:probe" });
+    expect(removeAttribute).toHaveBeenCalledWith("src");
+    expect(load).toHaveBeenCalledTimes(1);
   });
 });

@@ -33,7 +33,7 @@ export function PageHeader({
     >
       <div
         className={cn(
-          "mx-auto flex w-full items-center gap-3 px-4 py-3 md:px-7",
+          "mx-auto flex w-full items-center gap-3 px-4 py-1.5 md:px-7",
           width ?? "max-w-[1240px]",
         )}
       >
@@ -48,7 +48,7 @@ export function PageHeader({
           </button>
         ) : null}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-[17px] font-extrabold tracking-[-0.02em]">{title}</h1>
+          <h1 className="truncate text-[20px] font-extrabold tracking-[-0.02em]">{title}</h1>
           {subtitle ? <p className="truncate text-xs text-dim">{subtitle}</p> : null}
         </div>
         {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}

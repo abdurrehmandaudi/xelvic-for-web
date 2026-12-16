@@ -16,7 +16,7 @@ export function recipeToStudioProject(recipe: Recipe, options: { id: string; nam
   const tracks: CompositionTrack[] = [...base.project.tracks];
   const clips: CompositionClip[] = base.project.clips.map((clip, index) => {
     const piece = recipe.pieces[index];
-    return piece ? { ...clip, effect: piece.effect, effectAmount: { value: piece.effectAmount ?? 1, keyframes: piece.effectKeyframes }, adjustments: piece.adjustments } : clip;
+    return piece ? { ...clip, effect: piece.effect, effectAmount: { value: piece.effectAmount ?? 1, keyframes: piece.effectKeyframes }, effectStack: piece.effectStack, adjustments: piece.adjustments, adjustmentKeyframes: piece.adjustmentKeyframes } : clip;
   });
 
   for (const overlay of recipe.overlays ?? []) {
@@ -32,7 +32,7 @@ export function recipeToStudioProject(recipe: Recipe, options: { id: string; nam
       sourceStart: Math.max(0, overlay.sourceStart ?? 0), sourceEnd: Math.max(0.001, overlay.sourceDuration ?? overlay.end - overlay.start), speed: 1,
       transform: { x: { value: overlay.x + overlay.width * ((overlay.anchorX ?? 0.5) - 0.5), keyframes: offsetKeyframes("x", overlay.width * ((overlay.anchorX ?? 0.5) - 0.5)) }, y: { value: overlay.y + overlay.height * ((overlay.anchorY ?? 0.5) - 0.5), keyframes: offsetKeyframes("y", overlay.height * ((overlay.anchorY ?? 0.5) - 0.5)) }, width: { value: overlay.width, keyframes: keyframes?.width }, height: { value: overlay.height, keyframes: keyframes?.height }, rotation: { value: overlay.rotation ?? 0, keyframes: keyframes?.rotation }, opacity: { value: overlay.opacity ?? 1, keyframes: keyframes?.opacity }, flipX: overlay.flipX, flipY: overlay.flipY, crop: overlay.crop, fit: overlay.fit, mask: overlay.mask, maskProgress: overlay.maskProgress, maskInvert: overlay.maskInvert, maskFeather: overlay.maskFeather, blendMode: overlay.blendMode },
       shape: overlay.shape, shapeColor: overlay.shapeColor,
-      effect: overlay.effect, effectAmount: { value: overlay.effectAmount ?? 1, keyframes: overlay.effectKeyframes }, adjustments: overlay.adjustments,
+      effect: overlay.effect, effectAmount: { value: overlay.effectAmount ?? 1, keyframes: overlay.effectKeyframes }, effectStack: overlay.effectStack, adjustments: overlay.adjustments, adjustmentKeyframes: overlay.adjustmentKeyframes,
       volume: { value: overlay.audio ? 1 : 0 },
     });
   }
@@ -40,7 +40,7 @@ export function recipeToStudioProject(recipe: Recipe, options: { id: string; nam
     const trackId = `audio-${layer.id}`;
     tracks.push({ id: trackId, kind: "audio", order: tracks.length, hidden: false, muted: false, solo: false, locked: false });
     assets.push({ id: layer.id, kind: "audio", file: layer.file });
-    clips.push({ id: layer.id, trackId, assetId: layer.id, kind: "audio", start: Math.max(0, layer.at), duration: Math.max(0.001, layer.seconds), sourceStart: Math.max(0, layer.sourceStart ?? 0), sourceEnd: Math.max(0.001, (layer.sourceStart ?? 0) + layer.seconds), speed: 1, transform: { x: { value: 0.5 }, y: { value: 0.5 }, width: { value: 1 }, height: { value: 1 }, rotation: { value: 0 }, opacity: { value: 1 } }, volume: { value: Math.max(0, layer.gain), keyframes: layer.keyframes }, pan: { value: Math.max(-1, Math.min(1, layer.pan ?? 0)), keyframes: layer.panKeyframes } });
+    clips.push({ id: layer.id, trackId, assetId: layer.id, kind: "audio", start: Math.max(0, layer.at), duration: Math.max(0.001, layer.seconds), sourceStart: Math.max(0, layer.sourceStart ?? 0), sourceEnd: Math.max(0.001, (layer.sourceStart ?? 0) + layer.seconds), speed: 1, transform: { x: { value: 0.5 }, y: { value: 0.5 }, width: { value: 1 }, height: { value: 1 }, rotation: { value: 0 }, opacity: { value: 1 } }, volume: { value: Math.max(0, layer.gain), keyframes: layer.keyframes }, pan: { value: Math.max(-1, Math.min(1, layer.pan ?? 0)), keyframes: layer.panKeyframes }, fadeIn: Math.max(0, layer.fadeIn ?? 0), fadeOut: Math.max(0, layer.fadeOut ?? 0) });
   }
   for (const word of recipe.words) {
     const trackId = "text-overlay";

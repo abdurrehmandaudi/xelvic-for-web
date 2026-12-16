@@ -31,7 +31,39 @@ export function validateProject(project: StudioProject): void {
     if (!asset) throw new Error(`Missing media: ${clip.assetId}`);
     if (asset.kind !== clip.kind) throw new Error(`Incompatible media: ${clip.assetId}`);
   }
+  // Track order is part of the persisted composition contract.  A duplicate
+  // or fractional order makes z-order/audio ordering depend on array insertion
+  // order, which is not stable after draft serialization or cross-track moves.
+  const trackOrders = new Set<number>();
+  for (const track of project.composition.tracks) {
+    if (!Number.isInteger(track.order) || track.order < 0 || trackOrders.has(track.order)) {
+      throw new Error("Track orders must be unique non-negative integers.");
+    }
+    trackOrders.add(track.order);
+  }
   prepareComposition(project.composition);
+}
+
+/** Replace one unavailable local source without changing any clip timing or edits. */
+export function relinkProjectAsset(project: StudioProject, assetId: string, file: File): StudioProject {
+  const current = project.assets.find(asset => asset.id === assetId);
+  if (!current) throw new Error(`Missing media: ${assetId}`);
+  if (!(file instanceof Blob) || !file.size) throw new Error("Choose a non-empty media file.");
+  const kind = file.type.startsWith("audio/") ? "audio" : file.type.startsWith("image/") ? "image" : file.type.startsWith("video/") ? "video" : null;
+  if (kind !== current.kind) throw new Error(`Incompatible media: ${assetId}`);
+  const next: StudioProject = { ...project, assets: project.assets.map(asset => asset.id === assetId ? { ...asset, file } : asset) };
+  validateProject(next);
+  return next;
+}
+
+/** Remove only unreferenced binary assets; composition and referenced media stay byte-for-byte intact. */
+export function removeUnusedProjectAssets(project: StudioProject): StudioProject {
+  const referenced = new Set(project.composition.clips.filter(clip => clip.kind !== "text").map(clip => clip.assetId));
+  const assets = project.assets.filter(asset => referenced.has(asset.id));
+  if (assets.length === project.assets.length) return project;
+  const next = { ...project, assets, modifiedAt: Date.now() };
+  validateProject(next);
+  return next;
 }
 
 function changed(project: StudioProject, composition: CompositionProject): StudioProject {
@@ -43,7 +75,11 @@ function changed(project: StudioProject, composition: CompositionProject): Studi
 /** Add a named track model; IDs and ordering are checked before returning. */
 export function addProjectTrack(project: StudioProject, track: CompositionTrack): StudioProject {
   if (!track.id.trim() || project.composition.tracks.some(item => item.id === track.id)) throw new Error("Track IDs must be unique and non-empty.");
-  return changed(project, { ...project.composition, tracks: [...project.composition.tracks, { ...track }] });
+  // Callers may reuse a template with order 0; assign the next stable slot at
+  // the model boundary so adding a track can never create an ambiguous layer
+  // order in the normalized composition.
+  const nextOrder = project.composition.tracks.reduce((max, item) => Math.max(max, item.order), -1) + 1;
+  return changed(project, { ...project.composition, tracks: [...project.composition.tracks, { ...track, order: nextOrder }] });
 }
 
 /** Rename a track without changing the IDs referenced by its clips. */
@@ -78,7 +114,8 @@ export function removeProjectClip(project: StudioProject, clipId: string): Studi
   const clip = project.composition.clips.find(item => item.id === clipId);
   if (!clip) throw new Error("Clip does not exist.");
   if (project.composition.tracks.find(track => track.id === clip.trackId)?.locked) throw new Error("Unlock the track before removing its clips.");
-  return changed(project, { ...project.composition, clips: project.composition.clips.filter(item => item.id !== clipId) });
+  const transitions = project.composition.transitions?.filter(item => item.outgoingId !== clipId && item.incomingId !== clipId);
+  return changed(project, { ...project.composition, clips: project.composition.clips.filter(item => item.id !== clipId), transitions });
 }
 
 /** Duplicate a clip onto a compatible track at an explicit project time. */

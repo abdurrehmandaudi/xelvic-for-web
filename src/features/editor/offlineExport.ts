@@ -1,11 +1,11 @@
 import { createFileExportTarget } from "./exportTarget";
 import { retainExportFile } from "./exportFiles";
 import { pieceFrameTimestamps, planFrames } from "./framePlan";
-import { pieceRun, runLength, type Recipe } from "./doc";
+import { pieceRun, runLength, validatePieceTiming, type Recipe } from "./doc";
 import { PcmRateMapper } from "./pcmRateMapper";
 import { openOfflineLayers } from "./offlineAudioMixer";
 import { renderWords } from "./renderWords";
-import { effectCss, normalizeCrop, renderOverlayFrame, renderOverlays } from "./renderOverlays";
+import { effectCss, normalizeCrop, renderOverlayFrame, renderOverlays, resolveColorAdjustments } from "./renderOverlays";
 import { overlayFrameTimestamps, overlaySourceTime } from "./overlayTime";
 import { lookByKey } from "../camera/looks";
 import { normalizeExportSettings, type ExportSettings } from "./exportSettings";
@@ -15,6 +15,7 @@ import { paintBackground } from "./background";
 import { prepareKeyframes } from "./keyframes";
 import { sliceAudioRange } from "./audioRange";
 import { isVisualClipVisible } from "./exportPolicy";
+import { applyPieceAudioGain } from "./pieceAudio";
 
 export interface OfflineExportOptions {
   width: number;
@@ -32,12 +33,36 @@ export interface OfflineExportOptions {
   masterGain?: number;
 }
 
+/** Project-time audio window for a video overlay. */
+export function overlayAudioProjectSeconds(overlay: Pick<NonNullable<Recipe["overlays"]>[number], "start" | "end" | "sourceStart" | "sourceDuration">): number {
+  const projectDuration = Math.max(0, overlay.end - overlay.start);
+  const sourceStart = Math.max(0, overlay.sourceStart ?? 0);
+  const sourceAvailable = overlay.sourceDuration == null
+    ? projectDuration
+    : Math.max(0, overlay.sourceDuration - sourceStart);
+  return Math.min(projectDuration, sourceAvailable);
+}
+
 /** Plan bounded silent base blocks for timelines without original audio. */
 export function silentAudioBlockFrames(startFrame: number, endFrame: number, blockSize = 4096): Array<{ start: number; count: number }> {
   if (!Number.isSafeInteger(startFrame) || !Number.isSafeInteger(endFrame) || endFrame < startFrame || !Number.isSafeInteger(blockSize) || blockSize < 1) throw new RangeError("Invalid silent audio range.");
   const blocks: Array<{ start: number; count: number }> = [];
   for (let start = startFrame; start < endFrame; start += blockSize) blocks.push({ start, count: Math.min(blockSize, endFrame - start) });
   return blocks;
+}
+
+/** Ensure normalized export composition still contains every editable recipe item. */
+export function validateCompositionCoverage(recipe: Recipe, composition: CompositionProject): void {
+  const expected = [
+    ...recipe.pieces.map(item => item.id),
+    ...(recipe.overlays ?? []).map(item => item.id),
+    ...recipe.music.map(item => item.id),
+    ...(recipe.voice ? [recipe.voice.id] : []),
+    ...recipe.words.map(item => item.id),
+  ];
+  const present = new Set(composition.clips.map(item => item.id));
+  const missing = expected.filter(id => !present.has(id));
+  if (missing.length) throw new Error(`Export composition omitted editor items: ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? "…" : ""}.`);
 }
 
 /**
@@ -52,6 +77,7 @@ export function validateOfflinePrototype(recipe: Recipe, options: OfflineExportO
   options.height = settings.height;
   options.fps = settings.fps;
   if (!recipe.pieces.length) throw new Error("At least one video clip is required.");
+  recipe.pieces.forEach(validatePieceTiming);
   if (!Number.isInteger(options.width) || !Number.isInteger(options.height) || options.width < 2 || options.height < 2 ||
       options.width % 2 || options.height % 2) {
     throw new Error("Export requires positive even dimensions.");
@@ -61,6 +87,13 @@ export function validateOfflinePrototype(recipe: Recipe, options: OfflineExportO
   const start = options.rangeStart ?? 0;
   const end = options.rangeEnd ?? duration;
   if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || end > duration) throw new Error("Export range is invalid.");
+  // Validate the normalized state as part of the same preflight. The legacy
+  // recipe checks media/timing, but transitions, track compatibility and
+  // normalized clip bounds must not be bypassed before encoder allocation.
+  if (options.composition) {
+    validateCompositionCoverage(recipe, options.composition);
+    prepareComposition(options.composition);
+  }
   // Validate source ranges without consuming the complete lazy frame plan.
   planFrames(recipe.pieces, options.fps).next();
 }
@@ -110,6 +143,11 @@ export async function exportOfflinePrototype(recipe: Recipe, options: OfflineExp
   const images = new Map<string, ImageBitmap>();
   const videoLayers = new Map<string, { sink: InstanceType<typeof media.VideoSampleSink>; origin: number; iterator?: AsyncGenerator<import("mediabunny").VideoSample | null, void, unknown> }>();
   try {
+    // File-backed target creation can involve an asynchronous OPFS operation.
+    // The abort listener is installed just before this scope, so re-check
+    // inside the ownership scope and let finally dispose a target allocated
+    // just before cancellation arrived.
+    checkAbort();
     // Keep all encoder construction inside the ownership scope. If Output,
     // CanvasSource or track initialization throws, the OPFS target is still
     // disposed by the finally block below.
@@ -137,11 +175,35 @@ export async function exportOfflinePrototype(recipe: Recipe, options: OfflineExp
     let activeIndex = 0;
     let active = await inputFor(0);
     const sequentialSamples = (pieceIndex: number, current: typeof active) => recipe.pieces[pieceIndex].reverse ? null : current.sink.samplesAtTimestamps(pieceFrameTimestamps(recipe.pieces, settings.fps, pieceIndex, current.origin, rangeStart, rangeEnd));
-    let sampleIterator = sequentialSamples(0, active);
+    const selectedRange = rangeStart > 0 || rangeEnd < projectDuration;
+    // MediaBunny's timestamp iterator is fast for a complete project, but a
+    // sparse/offset long source can expose decoder timestamps outside a short
+    // selected window. Seek each visible frame for ranged exports so the
+    // encoded timeline cannot inherit that source-time gap.
+    let sampleIterator = selectedRange ? null : sequentialSamples(0, active);
     let audioSource: InstanceType<typeof media.AudioSampleSource> | null = null;
     const outputRate = 48_000;
     const outputChannels = 2;
-    const layers = [...recipe.music, ...(recipe.voice ? [recipe.voice] : []), ...(recipe.overlays ?? []).filter(item => item.kind === "video" && item.audio).map(item => ({ id: item.id, file: item.file, url: item.url, at: item.start, sourceStart: item.sourceStart ?? 0, seconds: Math.min(item.end - item.start, Math.max(0, (item.sourceDuration ?? item.end - item.start) - (item.sourceStart ?? 0))), gain: 1, optionalAudio: true }))];
+    const layers = [...recipe.music, ...(recipe.voice ? [recipe.voice] : []), ...(recipe.overlays ?? []).filter(item => item.kind === "video" && item.audio).map(item => ({
+      id: item.id, file: item.file, url: item.url, at: item.start, sourceStart: Math.max(0, item.sourceStart ?? 0), seconds: overlayAudioProjectSeconds(item), gain: 1, optionalAudio: true,
+    }))];
+    // Do not allocate a silent AAC track merely because a video clip is
+    // unmuted. Long or video-only sources legitimately have no audio track;
+    // probing before Output.start keeps the muxed duration video-only instead
+    // of manufacturing a phantom audio timeline.
+    const probeAudioTrack = async (file: File) => {
+      const probe = new media.Input({ source: new media.BlobSource(file), formats: media.ALL_FORMATS });
+      try { return await probe.getPrimaryAudioTrack(); }
+      finally { probe.dispose(); }
+    };
+    let hasAudioTrack = false;
+    for (const piece of recipe.pieces) {
+      if (!piece.muted && await probeAudioTrack(piece.file)) { hasAudioTrack = true; break; }
+    }
+    for (const layer of layers) {
+      if (await probeAudioTrack(layer.file)) hasAudioTrack = true;
+      else if (!layer.optionalAudio) throw new Error(`The audio track ${layer.file.name} could not be decoded.`);
+    }
     let videoProgress = 0;
     let audioProgress = layers.length || recipe.pieces.some(piece => !piece.muted) ? 0 : 1;
     let lastProgress = 0;
@@ -152,7 +214,13 @@ export async function exportOfflinePrototype(recipe: Recipe, options: OfflineExp
       const value = Math.min(0.98, 0.98 * (videoProgress * 0.7 + audioProgress * 0.3));
       if (value > lastProgress) { lastProgress = value; options.onProgress?.(value); }
     };
-    if (recipe.pieces.some(piece => !piece.muted) || layers.length) {
+    // A video-only project has no audio worker to advance this stage. Mark it
+    // complete immediately so progress reflects the actual remaining work
+    // instead of appearing stuck near the video-only 70% boundary.
+    if (!hasAudioTrack) {
+      audioProgress = 1;
+    }
+    if (hasAudioTrack) {
       if (!(await media.canEncodeAudio("aac", { numberOfChannels: outputChannels, sampleRate: outputRate, bitrate: settings.audioBitrate }))) {
         throw new Error("This browser cannot encode the original audio as AAC.");
       }
@@ -187,6 +255,7 @@ export async function exportOfflinePrototype(recipe: Recipe, options: OfflineExp
             checkAbort();
             const sliced = sliceAudioRange(data, outputChannels, outputRate, beginFrames + Math.round(timestamp * outputRate), rangeStart, rangeEnd);
             if (!sliced) return;
+            applyPieceAudioGain(sliced.data, piece, timestamp, outputRate);
             await layerMixer.mix(sliced.data, sliced.projectTime, outputRate);
             const out = new media.AudioSample({ data: sliced.data, format: "f32-planar", numberOfChannels: outputChannels, sampleRate: outputRate, timestamp: sliced.timestamp });
             try { await audioSource!.add(out); } finally { out.close(); }
@@ -236,6 +305,11 @@ export async function exportOfflinePrototype(recipe: Recipe, options: OfflineExp
       } finally { await layerMixer.close(); }
     };
     const video = async () => {
+      // Never use the source/project clock as the muxer clock. Long files can
+      // carry a non-zero or sparse media timestamp origin; selected exports
+      // must still start at zero and advance contiguously by the visible frame
+      // duration. The source clock remains available to decode the right frame.
+      let outputTime = 0;
       for (const frame of planFrames(recipe.pieces, settings.fps)) {
         checkAbort();
         if (frame.time + frame.duration <= rangeStart) continue;
@@ -275,7 +349,7 @@ export async function exportOfflinePrototype(recipe: Recipe, options: OfflineExp
             context.restore();
           }
           context.filter = lookByKey(recipe.look).css;
-          const primaryEffect = effectCss(primaryPiece.effect ?? "none", prepareKeyframes(primaryPiece.effectKeyframes ?? [], primaryPiece.effectAmount ?? 1)(frame.time), primaryPiece.adjustments);
+          const primaryEffect = effectCss(primaryPiece.effect ?? "none", prepareKeyframes(primaryPiece.effectKeyframes ?? [], primaryPiece.effectAmount ?? 1)(frame.time), resolveColorAdjustments(primaryPiece.adjustments, primaryPiece.adjustmentKeyframes, frame.time));
           if (primaryEffect) context.filter = [context.filter === "none" ? "" : context.filter, primaryEffect].filter(Boolean).join(" ");
           if (transitionMotion.blur > 0) context.filter = [context.filter === "none" ? "" : context.filter, `blur(${transitionMotion.blur}px)`].filter(Boolean).join(" ");
           const transformed = Boolean(transformX || transformY || transformRotation || transitionMotion.x || transitionMotion.y || transitionMotion.rotation || transitionMotion.scale !== 1 || primaryTransform.flipX || primaryTransform.flipY || transformScale !== 1 || pieceOpacity !== 1);
@@ -320,7 +394,11 @@ export async function exportOfflinePrototype(recipe: Recipe, options: OfflineExp
           }
           const visibleStart = Math.max(frame.time, rangeStart);
           const visibleEnd = Math.min(frame.time + frame.duration, rangeEnd);
-          if (visibleEnd > visibleStart) await videoSource!.add(visibleStart - rangeStart, visibleEnd - visibleStart);
+          if (visibleEnd > visibleStart) {
+            const visibleDuration = visibleEnd - visibleStart;
+            await videoSource!.add(outputTime, visibleDuration);
+            outputTime += visibleDuration;
+          }
         } finally { sample.close(); }
         videoProgress = Math.min(1, (frame.time + frame.duration - rangeStart) / Math.max(0.001, rangeEnd - rangeStart));
         reportProgress();

@@ -43,6 +43,8 @@ export function errorFromResponse(status: number, body: unknown, retryAfter?: st
   const fallback =
     code === "storage_unavailable"
       ? "Upload storage is temporarily unavailable. Please retry."
+      : code === "unavailable"
+      ? "The server is temporarily unavailable. Please retry."
       : status === 0
       ? "The server could not be reached."
       : status === 401

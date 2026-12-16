@@ -103,6 +103,12 @@ export interface NoteDraft {
   sticker?: ID;
 }
 
+export interface RepostState {
+  reposted: boolean;
+  reposts: number;
+  thoughts?: string;
+}
+
 /** What a share may say: where it went, and — in a convo — to which thread. */
 export interface DropShareBody {
   /** `sheet` for the browser's own sheet, `chat` for one convo. */
@@ -249,6 +255,24 @@ export const dropsService = {
       `/${base}/${encodeURIComponent(id)}/like/`,
       { on },
     );
+    return response.data;
+  },
+
+  repostStatus: async (base: string, id: ID): Promise<RepostState> => {
+    const response = await api.get<RepostState>(`/${base}/${encodeURIComponent(id)}/repost/`);
+    return response.data;
+  },
+
+  repost: async (base: string, id: ID, thoughts = ""): Promise<RepostState> => {
+    const response = await api.post<RepostState>(
+      `/${base}/${encodeURIComponent(id)}/repost/`,
+      thoughts.trim() ? { thoughts } : {},
+    );
+    return response.data;
+  },
+
+  undoRepost: async (base: string, id: ID): Promise<RepostState> => {
+    const response = await api.delete<RepostState>(`/${base}/${encodeURIComponent(id)}/repost/`);
     return response.data;
   },
 

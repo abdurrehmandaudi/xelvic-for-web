@@ -13,7 +13,12 @@ function App() {
 
   async function generate() {
     try {
-      setStatus("Generating local known-tone fixture");
+      const requestedSeconds = Number(new URLSearchParams(window.location.search).get("seconds"));
+      // This harness is also used for long-media export checks. Keep only the
+      // lower bound needed for a useful tone; production export no longer has
+      // the historical 120-second ceiling, so the QA fixture must not hide it.
+      const seconds = Number.isFinite(requestedSeconds) ? Math.max(3, requestedSeconds) : 3;
+      setStatus(`Generating local ${seconds.toFixed(0)}s known-tone fixture`);
       const media = await import("mediabunny");
       const target = new media.BufferTarget();
       const output = new media.Output({ format: new media.Mp4OutputFormat({ fastStart: false }), target });
@@ -22,11 +27,11 @@ function App() {
       const video = new media.CanvasSource(canvas, { codec: "avc", bitrate: 500_000 });
       const audio = new media.AudioBufferSource({ codec: "aac", bitrate: 128_000 });
       output.addVideoTrack(video, { frameRate: 15 }); output.addAudioTrack(audio); await output.start();
-      const buffer = new AudioBuffer({ length: 48000 * 3, numberOfChannels: 1, sampleRate: 48000 });
+      const buffer = new AudioBuffer({ length: 48000 * seconds, numberOfChannels: 1, sampleRate: 48000 });
       const samples = buffer.getChannelData(0);
       for (let i = 24000; i < samples.length; i += 1) samples[i] = 0.3 * Math.sin(2 * Math.PI * 440 * i / 48000);
       await Promise.all([
-        (async () => { for (let i = 0; i < 45; i += 1) { context.fillStyle = i < 8 ? "red" : "lime"; context.fillRect(0, 0, 320, 180); await video.add(i / 15, 1 / 15); } })(),
+        (async () => { for (let i = 0; i < Math.ceil(seconds * 15); i += 1) { context.fillStyle = i < 8 ? "red" : "lime"; context.fillRect(0, 0, 320, 180); await video.add(i / 15, 1 / 15); } })(),
         audio.add(buffer),
       ]);
       await output.finalize(); if (!target.buffer) throw new Error("Fixture empty");

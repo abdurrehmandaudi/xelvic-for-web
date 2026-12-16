@@ -4,6 +4,7 @@ import { ApiError } from "@/utils/errors";
 const service = {
   asset: vi.fn(),
   begin: vi.fn(),
+  part: vi.fn(),
   complete: vi.fn(),
   forget: vi.fn(),
 };
@@ -22,9 +23,18 @@ vi.mock("@/utils/shrinkClip", () => ({
   browserCanDecode: () => true,
 }));
 
-const { uploadAsset } = await import("./upload");
+const { uploadAsset, canRetryTransfer } = await import("./upload");
 
 const MEGABYTE = 1024 * 1024;
+
+it("retries transient throttling and timeout responses but not client errors", () => {
+  expect(canRetryTransfer(new ApiError("busy", { status: 408 }))).toBe(true);
+  expect(canRetryTransfer(new ApiError("throttled", { status: 429 }))).toBe(true);
+  expect(canRetryTransfer(new ApiError("part throttled", { status: 429, code: "upload_part_refused" }))).toBe(true);
+  expect(canRetryTransfer(new ApiError("bad request", { status: 400 }))).toBe(false);
+  expect(canRetryTransfer(new ApiError("part rejected", { status: 400, code: "upload_part_refused" }))).toBe(false);
+  expect(canRetryTransfer(new ApiError("server", { status: 600 }))).toBe(false);
+});
 
 function bucket(origin: string) {
   return {
@@ -80,16 +90,36 @@ class CorsBlockedPart extends FakePart {
   }
 }
 
+class NoContentPart extends FakePart {
+  status = 204;
+}
+
+class ThrottledPart extends FakePart {
+  static throttled = true;
+  send(body: Blob) {
+    this.sent = body;
+    if (ThrottledPart.throttled) {
+      ThrottledPart.throttled = false;
+      this.status = 429;
+      queueMicrotask(() => this.onload?.());
+      return;
+    }
+    super.send(body);
+  }
+}
+
 describe("uploadAsset", () => {
   beforeEach(() => {
     shrink.mockReset();
     service.asset.mockReset();
     service.begin.mockReset();
+    service.part.mockReset();
     service.complete.mockReset();
     service.forget.mockReset();
     service.forget.mockResolvedValue(undefined);
     service.asset.mockResolvedValue({ id: "a-small", kind: "video" });
     service.complete.mockResolvedValue({ id: "a-big", kind: "video" });
+    service.part.mockImplementation(async (_upload: string, number: number) => ({ number, etag: `proxy-${number}` }));
   });
 
   it("sends a file under the edge's ceiling in one request", async () => {
@@ -99,6 +129,65 @@ describe("uploadAsset", () => {
     expect(service.begin).not.toHaveBeenCalled();
     const form = service.asset.mock.calls[0][0] as FormData;
     expect(form.get("upload_id")).toBe("id-one");
+  });
+
+  it("cleans up the temporary media metadata probe", async () => {
+    const element: Record<string, unknown> & { onloadedmetadata?: (() => void) | null; onerror?: (() => void) | null } = {
+      videoWidth: 1920,
+      videoHeight: 1080,
+      duration: 2.5,
+      removeAttribute: vi.fn(),
+      load: vi.fn(),
+      onloadedmetadata: null,
+      onerror: null,
+    };
+    Object.defineProperty(element, "src", {
+      set: () => queueMicrotask(() => element.onloadedmetadata?.()),
+    });
+    const createElement = vi.fn().mockReturnValue(element as unknown as HTMLElement);
+    vi.stubGlobal("document", { createElement });
+    vi.stubGlobal("window", { setTimeout, clearTimeout });
+    const createUrl = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:metadata-probe");
+    const revokeUrl = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    try {
+      await uploadAsset(fileOf(1 * MEGABYTE), { uploadId: "id-probe" });
+      expect(createElement).toHaveBeenCalledWith("video");
+      expect(element.removeAttribute).toHaveBeenCalledWith("src");
+      expect(element.load).toHaveBeenCalled();
+      expect(createUrl).toHaveBeenCalled();
+      expect(revokeUrl).toHaveBeenCalledWith("blob:metadata-probe");
+      expect(element.onloadedmetadata).toBeNull();
+      expect(element.onerror).toBeNull();
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("cleans up the metadata probe when the media never reports metadata", async () => {
+    vi.useFakeTimers();
+    const element: Record<string, unknown> & { onloadedmetadata?: (() => void) | null; onerror?: (() => void) | null } = {
+      removeAttribute: vi.fn(),
+      load: vi.fn(),
+      onloadedmetadata: null,
+      onerror: null,
+    };
+    Object.defineProperty(element, "src", { set: () => undefined });
+    const createElement = vi.fn().mockReturnValue(element as unknown as HTMLElement);
+    vi.stubGlobal("document", { createElement });
+    vi.stubGlobal("window", { setTimeout, clearTimeout });
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:timeout-probe");
+    const revokeUrl = vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => undefined);
+    try {
+      const pending = uploadAsset(fileOf(1 * MEGABYTE), { uploadId: "id-timeout-probe" });
+      await vi.advanceTimersByTimeAsync(4000);
+      await pending;
+      expect(element.removeAttribute).toHaveBeenCalledWith("src");
+      expect(element.load).toHaveBeenCalled();
+      expect(revokeUrl).toHaveBeenCalledWith("blob:timeout-probe");
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
   });
 
   it("retries a reset one-request upload with the same client id", async () => {
@@ -116,6 +205,44 @@ describe("uploadAsset", () => {
     for (const [form] of service.asset.mock.calls) {
       expect((form as FormData).get("upload_id")).toBe("id-reset");
     }
+  });
+
+  it("stops during retry backoff when the caller aborts", async () => {
+    const controller = new AbortController();
+    service.asset.mockRejectedValue(new ApiError("connection reset", { status: 0, code: "network" }));
+    const pending = uploadAsset(fileOf(10 * MEGABYTE), {
+      uploadId: "id-abort-backoff",
+      skipMetadata: true,
+      signal: controller.signal,
+    });
+    await vi.waitFor(() => expect(service.asset).toHaveBeenCalledTimes(1));
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ code: "upload_stopped" });
+    expect(service.asset).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not fall back through the API after multipart cleanup is aborted", async () => {
+    const controller = new AbortController();
+    service.part.mockRejectedValue(new ApiError("part connection reset", { status: 0, code: "network" }));
+    service.begin.mockResolvedValue({
+      upload: {
+        urls: bucket("https://cleanup-abort.test").urls,
+        part_size: 30 * MEGABYTE,
+        browser_uploads: false,
+      },
+    });
+    service.forget.mockImplementationOnce(async () => {
+      controller.abort();
+    });
+
+    await expect(
+      uploadAsset(fileOf(60 * MEGABYTE), {
+        uploadId: "id-cleanup-abort",
+        skipMetadata: true,
+        signal: controller.signal,
+      }),
+    ).rejects.toMatchObject({ code: "upload_stopped" });
+    expect(service.asset).not.toHaveBeenCalled();
   });
 
   it("does not rewrite a video when storage is temporarily unavailable", async () => {
@@ -158,7 +285,30 @@ describe("uploadAsset", () => {
     vi.unstubAllGlobals();
   });
 
-  it("falls back to the API when the server does not advertise bucket CORS", async () => {
+  it("accepts a successful 204 response from an S3-compatible part upload", async () => {
+    vi.stubGlobal("XMLHttpRequest", NoContentPart);
+    const road = bucket("https://bucket-no-content.test");
+    service.begin.mockResolvedValue({
+      upload: { urls: road.urls, part_size: 30 * MEGABYTE, browser_uploads: true },
+    });
+    await expect(uploadAsset(fileOf(60 * MEGABYTE), { uploadId: "id-204", skipMetadata: true })).resolves.toMatchObject({ id: "a-big" });
+    expect(service.complete).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("retries a throttled direct-upload part before completing", async () => {
+    ThrottledPart.throttled = true;
+    vi.stubGlobal("XMLHttpRequest", ThrottledPart);
+    service.begin.mockResolvedValue({
+      upload: { urls: bucket("https://bucket-throttle.test").urls, part_size: 30 * MEGABYTE, browser_uploads: true },
+    });
+    const answered = await uploadAsset(fileOf(60 * MEGABYTE), { uploadId: "id-throttle", skipMetadata: true });
+    expect(answered.id).toBe("a-big");
+    expect(service.complete).toHaveBeenCalledTimes(1);
+    vi.unstubAllGlobals();
+  });
+
+  it("uses the same-origin part proxy when the server does not advertise bucket CORS", async () => {
     const road = bucket("https://private-bucket.test");
     service.begin.mockResolvedValue({
       upload: { urls: road.urls, part_size: 30 * MEGABYTE, browser_uploads: false },
@@ -167,10 +317,12 @@ describe("uploadAsset", () => {
       uploadId: "id-cors-fallback",
       skipMetadata: true,
     });
-    expect(answered.id).toBe("a-small");
+    expect(answered.id).toBe("a-big");
     expect(service.begin).toHaveBeenCalledTimes(1);
-    expect(service.forget).toHaveBeenCalledWith("id-cors-fallback");
-    expect(service.asset).toHaveBeenCalledTimes(1);
+    expect(service.part).toHaveBeenCalledTimes(2);
+    expect(service.complete).toHaveBeenCalledTimes(1);
+    expect(service.forget).not.toHaveBeenCalled();
+    expect(service.asset).not.toHaveBeenCalled();
   });
 
   it("falls back to the API when a stale bucket policy rejects the preflight", async () => {
@@ -187,8 +339,38 @@ describe("uploadAsset", () => {
     expect(answered.id).toBe("a-small");
     expect(service.complete).not.toHaveBeenCalled();
     expect(service.asset).toHaveBeenCalledTimes(1);
-    expect(service.forget).toHaveBeenCalledWith("id-stale-cors");
+    expect(service.forget).toHaveBeenCalledWith("id-stale-cors", expect.objectContaining({ signal: undefined }));
     vi.unstubAllGlobals();
+  });
+
+  it("waits for multipart cleanup before retrying through the API", async () => {
+    vi.stubGlobal("XMLHttpRequest", CorsBlockedPart);
+    const road = bucket("https://ordered-cleanup.test");
+    service.begin.mockResolvedValue({
+      upload: { urls: road.urls, part_size: 30 * MEGABYTE, browser_uploads: true },
+    });
+    let released = false;
+    let release!: () => void;
+    service.forget.mockImplementationOnce(
+      () => new Promise<void>((resolve) => { release = () => { released = true; resolve(); }; }),
+    );
+    service.asset.mockImplementationOnce(async () => {
+      expect(released).toBe(true);
+      return { id: "a-after-cleanup", kind: "video" };
+    });
+    const pending = uploadAsset(fileOf(60 * MEGABYTE), {
+      uploadId: "id-ordered-cleanup",
+      skipMetadata: true,
+    });
+    try {
+      await vi.waitFor(() => expect(service.forget).toHaveBeenCalledWith("id-ordered-cleanup", expect.objectContaining({ signal: undefined })), { timeout: 3000 });
+      expect(service.asset).not.toHaveBeenCalled();
+      release();
+      await expect(pending).resolves.toMatchObject({ id: "a-after-cleanup" });
+    } finally {
+      if (release) release();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("resumes a direct upload after its opening request is reset", async () => {
@@ -256,11 +438,12 @@ describe("uploadAsset", () => {
   });
 
   it("writes a clip this browser cannot hand to the bucket again, smaller, and posts that", async () => {
-    vi.stubGlobal("XMLHttpRequest", FakePart);
+    vi.stubGlobal("XMLHttpRequest", CorsBlockedPart);
     service.begin.mockResolvedValue({
       upload: {
         urls: [{ number: 1, url: "part-1" }],
         part_size: 70 * MEGABYTE,
+        browser_uploads: true,
       },
     });
     service.asset.mockResolvedValue({ id: "a-retried", kind: "video" });
@@ -284,6 +467,64 @@ describe("uploadAsset", () => {
     vi.unstubAllGlobals();
   });
 
+  it("clears the shrink stage when local compression fails", async () => {
+    service.part.mockRejectedValue(new ApiError("part connection reset", { status: 0, code: "network" }));
+    service.begin.mockResolvedValue({
+      upload: {
+        urls: bucket("https://compress-fail.test").urls,
+        part_size: 70 * MEGABYTE,
+        browser_uploads: false,
+      },
+    });
+    const failure = new Error("decoder failed");
+    shrink.mockRejectedValue(failure);
+    const stages: (number | null)[] = [];
+    await expect(
+      uploadAsset(fileOf(70 * MEGABYTE), {
+        uploadId: "id-compress-fail",
+        skipMetadata: true,
+        onShrink: (percent) => stages.push(percent),
+      }),
+    ).rejects.toBe(failure);
+    expect(stages).toEqual([0, null]);
+    expect(service.asset).not.toHaveBeenCalled();
+  });
+
+  it("clears the rewrite stage when the second local encode fails", async () => {
+    service.asset.mockRejectedValue(new ApiError("server rejected media", { status: 500, code: "server_error" }));
+    const failure = new Error("encoder failed");
+    shrink.mockRejectedValue(failure);
+    const stages: (number | null)[] = [];
+    await expect(
+      uploadAsset(fileOf(10 * MEGABYTE), {
+        uploadId: "id-rewrite-fail",
+        skipMetadata: true,
+        onRewrite: (percent) => stages.push(percent),
+      }),
+    ).rejects.toBe(failure);
+    expect(stages).toEqual([0, null]);
+    expect(service.asset).toHaveBeenCalledTimes(2);
+  });
+
+  it("tries multipart proxy upload before rewriting after a generic API 500", async () => {
+    const road = bucket("https://proxy-after-500.test");
+    service.asset
+      .mockRejectedValueOnce(new ApiError("request body failed", { status: 500, code: "server_error" }))
+      .mockRejectedValueOnce(new ApiError("request body failed", { status: 500, code: "server_error" }));
+    service.begin.mockResolvedValue({
+      upload: { urls: road.urls, part_size: 5 * MEGABYTE, browser_uploads: false },
+    });
+    const answered = await uploadAsset(fileOf(10 * MEGABYTE), {
+      uploadId: "id-proxy-after-500",
+      skipMetadata: true,
+    });
+    expect(answered.id).toBe("a-big");
+    expect(service.begin).toHaveBeenCalledTimes(1);
+    expect(service.part).toHaveBeenCalledTimes(2);
+    expect(service.complete).toHaveBeenCalledTimes(1);
+    expect(shrink).not.toHaveBeenCalled();
+  });
+
   it("answers the asset the server already made instead of starting again", async () => {
     const road = bucket("https://bucket-four.test");
     service.begin.mockResolvedValue({ asset: { id: "a-already", kind: "video" }, upload: { urls: road.urls } });
@@ -293,7 +534,7 @@ describe("uploadAsset", () => {
     vi.unstubAllGlobals();
   });
 
-  it("posts through the API without probing a bucket that has not enabled browser uploads", async () => {
+  it("uses the part proxy without probing a bucket that has not enabled browser uploads", async () => {
     vi.stubGlobal("XMLHttpRequest", FakePart);
     const probe = vi.fn();
     vi.stubGlobal("fetch", probe);
@@ -304,16 +545,16 @@ describe("uploadAsset", () => {
       uploadId: "id-blocked",
       skipMetadata: true,
     });
-    expect(answered.id).toBe("a-small");
-    expect(service.complete).not.toHaveBeenCalled();
-    expect(service.asset).toHaveBeenCalledTimes(1);
-    expect(service.forget).toHaveBeenCalledWith("id-blocked");
+    expect(answered.id).toBe("a-big");
+    expect(service.complete).toHaveBeenCalledTimes(1);
+    expect(service.asset).not.toHaveBeenCalled();
+    expect(service.forget).not.toHaveBeenCalled();
     expect(probe).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 
   it("says so when the bucket refuses this browser and the door cannot carry it", async () => {
-    vi.stubGlobal("XMLHttpRequest", FakePart);
+    service.part.mockRejectedValue(new ApiError("part connection reset", { status: 0, code: "network" }));
     const road = bucket("https://bucket-six.test");
     service.begin.mockResolvedValue({ upload: { urls: road.urls, part_size: 110 * MEGABYTE } });
     service.forget.mockResolvedValue(undefined);
@@ -321,7 +562,7 @@ describe("uploadAsset", () => {
       uploadAsset(fileOf(200 * MEGABYTE), { uploadId: "id-huge", skipMetadata: true }),
     ).rejects.toThrow("This clip is too large to send from a browser.");
     expect(service.asset).not.toHaveBeenCalled();
-    expect(service.forget).toHaveBeenCalledWith("id-huge");
+    expect(service.forget).toHaveBeenCalledWith("id-huge", expect.objectContaining({ signal: undefined }));
     vi.unstubAllGlobals();
   });
 });

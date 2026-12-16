@@ -80,14 +80,24 @@ async function mediaFacts(file: File, type: "video" | "audio"): Promise<{ width?
   return new Promise((resolve) => {
     const element = document.createElement(type);
     const url = URL.createObjectURL(file);
-    const done = (facts: { width?: number; height?: number; duration_ms?: number }) => {
+    let settled = false;
+    const timer = window.setTimeout(() => done({}), 4000);
+    const cleanup = () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      element.onloadedmetadata = null;
+      element.onerror = null;
+      element.removeAttribute("src");
+      element.load();
       URL.revokeObjectURL(url);
+    };
+    const done = (facts: { width?: number; height?: number; duration_ms?: number }) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
       resolve(facts);
     };
-    const timer = window.setTimeout(() => done({}), 4000);
     element.preload = "metadata";
     element.onloadedmetadata = () => {
-      window.clearTimeout(timer);
       const media = element as HTMLVideoElement;
       done({
         width: type === "video" ? media.videoWidth || undefined : undefined,
@@ -96,7 +106,6 @@ async function mediaFacts(file: File, type: "video" | "audio"): Promise<{ width?
       });
     };
     element.onerror = () => {
-      window.clearTimeout(timer);
       done({});
     };
     element.src = url;
@@ -190,7 +199,11 @@ function putPart(
     };
     request.onload = () => {
       if (settled) return;
-      if (request.status !== 200) {
+      // S3-compatible multipart PUTs may acknowledge a successful part with
+      // 200, 201, or 204 depending on the gateway. Treat the whole 2xx class
+      // as success; the ETag check below still requires an actual storage
+      // confirmation before the part can be completed.
+      if (request.status < 200 || request.status >= 300) {
         fail(
           new ApiError("A part of the file was refused.", {
             status: request.status,
@@ -241,8 +254,28 @@ function putPart(
   });
 }
 
-function wait(ms: number) {
-  return new Promise((resolve) => globalThis.setTimeout(resolve, ms));
+function wait(ms: number, signal?: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new ApiError("The upload was stopped.", { code: "upload_stopped" }));
+      return;
+    }
+    const timer = globalThis.setTimeout(done, ms);
+    const stop = () => {
+      globalThis.clearTimeout(timer);
+      signal?.removeEventListener("abort", stop);
+      reject(new ApiError("The upload was stopped.", { code: "upload_stopped" }));
+    };
+    function done() {
+      signal?.removeEventListener("abort", stop);
+      resolve();
+    }
+    signal?.addEventListener("abort", stop, { once: true });
+    // Close the small race between the initial aborted check and listener
+    // registration: an abort that arrived in that window must not leave the
+    // retry timer alive.
+    if (signal?.aborted) stop();
+  });
 }
 
 /**
@@ -251,26 +284,17 @@ function wait(ms: number) {
  * safe: a reply that was lost after the bytes landed returns the same asset
  * instead of creating a second upload.  This mirrors the mobile uploader.
  */
-function canRetryTransfer(error: unknown, signal?: AbortSignal): boolean {
+export function canRetryTransfer(error: unknown, signal?: AbortSignal): boolean {
   if (signal?.aborted || (error instanceof DOMException && error.name === "AbortError")) return false;
   const apiError = error as ApiError;
   const status = apiError.status ?? 0;
   // These are deliberate client or storage refusals, not dropped connections.
   // `ApiError` uses zero as its default status, so status alone cannot tell the
   // two apart.
-  if (
-    [
-      "upload_bucket_blocked",
-      "upload_not_started",
-      "upload_part_refused",
-      "upload_part_unconfirmed",
-      "upload_stopped",
-      "too_large",
-    ].includes(apiError.code ?? "")
-  ) {
+  if (["upload_bucket_blocked", "upload_not_started", "upload_stopped", "too_large"].includes(apiError.code ?? "")) {
     return false;
   }
-  return status === 0 || status >= 500;
+  return status === 0 || status === 408 || status === 425 || status === 429 || (status >= 500 && status <= 599);
 }
 
 async function uploadThroughApi(
@@ -291,7 +315,7 @@ async function uploadThroughApi(
     } catch (error) {
       if (tries <= 1 || !canRetryTransfer(error, options.signal)) throw error;
       // Let a just-restarted dev proxy or upstream finish accepting connections.
-      await wait(750);
+      await wait(750, options.signal);
     }
   }
 }
@@ -324,16 +348,11 @@ async function directUpload(
       code: "upload_not_started",
     });
   }
-  // A bucket URL by itself says nothing about browser CORS.  Probing its root
-  // with PUT caused exactly the failed preflight shown in DevTools.  The API
-  // advertises this only after the bucket's CORS policy has been installed;
-  // older APIs omit it, which safely means false.
-  if (begun.upload?.browser_uploads !== true) {
-    throw new ApiError(
-      "Direct browser uploads are not available on this server.",
-      { code: "upload_bucket_blocked" },
-    );
-  }
+  // A bucket URL by itself says nothing about browser CORS. If the API does
+  // not advertise browser PUTs, use its same-origin raw-part proxy instead of
+  // probing R2 or abandoning the multipart session and posting the whole file
+  // through the request-body ceiling.
+  const browserUploads = begun.upload?.browser_uploads === true;
 
   const carried = new Map<number, string>();
   for (const one of begun.upload?.landed ?? []) {
@@ -380,25 +399,36 @@ async function directUpload(
       let highest = 0;
       for (let tries = PART_TRIES; ; tries -= 1) {
         try {
-          const etag = await putPart(
-            part.url,
-            new Blob([file.slice(first, last)], { type: "" }),
-            (sent) => {
-              if (sent > highest) {
-                highest = sent;
-                sentOf.set(part.number, highest);
-                report();
-              }
-            },
-            options.signal,
-          );
+          const bytes = new Blob([file.slice(first, last)], { type: "" });
+          const etag = browserUploads
+            ? await putPart(
+                part.url,
+                bytes,
+                (sent) => {
+                  if (sent > highest) {
+                    highest = sent;
+                    sentOf.set(part.number, highest);
+                    report();
+                  }
+                },
+                options.signal,
+              )
+            : (await uploadService.part(uploadId, part.number, bytes, {
+                signal: options.signal,
+                onProgress: (sent) => {
+                  if (sent > highest) {
+                    highest = sent;
+                    sentOf.set(part.number, highest);
+                    report();
+                  }
+                },
+              })).etag;
           carried.set(part.number, etag);
           sentOf.set(part.number, last - first);
           report();
           break;
         } catch (error) {
-          const status = (error as ApiError).status ?? 0;
-          const worth = status === 0 || status >= 500;
+          const worth = canRetryTransfer(error, options.signal);
           if (tries <= 1 || !worth || options.signal?.aborted) throw error;
         }
       }
@@ -418,10 +448,9 @@ async function directUpload(
       options.onProgress?.(100);
       return asset;
     } catch (error) {
-      const status = (error as ApiError).status ?? 0;
-      const worth = status === 0 || status >= 500;
+      const worth = canRetryTransfer(error, options.signal);
       if (tries <= 1 || !worth) throw error;
-      await wait(2000);
+      await wait(2000, options.signal);
     }
   }
 }
@@ -446,7 +475,7 @@ export async function uploadAsset(file: File, options: UploadOptions = {}): Prom
   if (kind === "image") {
     const facts = options.skipMetadata
       ? {}
-      : await imageFacts(file, options.skipThumb);
+      : await imageFacts(chosen, options.skipThumb);
     if (facts.width) {
       form.append("width", String(facts.width));
       fields.width = String(facts.width);
@@ -467,7 +496,7 @@ export async function uploadAsset(file: File, options: UploadOptions = {}): Prom
     } else {
       const known = kind === "voice";
       if (!known) {
-        const facts = await mediaFacts(file, kind === "video" ? "video" : "audio");
+        const facts = await mediaFacts(chosen, kind === "video" ? "video" : "audio");
         if (facts.width) {
           form.append("width", String(facts.width));
           fields.width = String(facts.width);
@@ -507,7 +536,7 @@ export async function uploadAsset(file: File, options: UploadOptions = {}): Prom
       } catch (error) {
         directError = error;
         if (tries > 1 && canRetryTransfer(error, options.signal)) {
-          await wait(750);
+          await wait(750, options.signal);
           continue;
         }
         break;
@@ -520,7 +549,14 @@ export async function uploadAsset(file: File, options: UploadOptions = {}): Prom
       isMissingRoute(directError) ||
       canRetryTransfer(directError, options.signal)
     ) {
-      void uploadService.forget(uploadId).catch(() => undefined);
+      // Finish the server-side multipart cleanup before retrying through the
+      // API.  Starting both requests at once can leave the stale multipart
+      // session alive long enough for the API retry to be rejected as a
+      // duplicate, which surfaced as the generic 500 after a CORS reset.
+      await uploadService.forget(uploadId, { signal: options.signal }).catch(() => undefined);
+      if (options.signal?.aborted) {
+        throw new ApiError("The upload was stopped.", { code: "upload_stopped" });
+      }
     } else {
       throw directError;
     }
@@ -533,11 +569,17 @@ export async function uploadAsset(file: File, options: UploadOptions = {}): Prom
     // fits through the front door.
     if (kind === "video" && chosen.size > CLIP_COMPRESS_BYTES) {
       options.onShrink?.(0);
-      const smaller = await shrinkClip(chosen, {
-        signal: options.signal,
-        onProgress: (percent) => options.onShrink?.(percent),
-      });
-      options.onShrink?.(null);
+      let smaller: File | undefined;
+      try {
+        smaller = await shrinkClip(chosen, {
+          signal: options.signal,
+          onProgress: (percent) => options.onShrink?.(percent),
+        });
+      } finally {
+        // Decoder/encoder failure must not leave the composer stuck in the
+        // compression stage with its controls disabled.
+        options.onShrink?.(null);
+      }
       if (smaller && smaller.size < chosen.size) {
         chosen = smaller;
         built = await build(chosen);
@@ -573,14 +615,34 @@ export async function uploadAsset(file: File, options: UploadOptions = {}): Prom
     // expensive, misleading client-side rewrite.
     if (kind !== "video" || status < 500 || (error as ApiError).code === "storage_unavailable") throw error;
     if (chosen.size <= 4 * 1024 * 1024) throw error;
+
+    // A generic 5xx from the request-body route can be an edge/body-parser
+    // failure rather than a media failure. Give the multipart route one
+    // chance before spending time rewriting an otherwise valid clip. The
+    // direct helper uses the same-origin part proxy when bucket CORS is not
+    // advertised, and a failed attempt is cleaned before the legacy rewrite
+    // fallback continues.
+    try {
+      return await directUpload(chosen, uploadId, kind, built.fields, options);
+    } catch {
+      await uploadService.forget(uploadId, { signal: options.signal }).catch(() => undefined);
+      if (options.signal?.aborted) {
+        throw new ApiError("The upload was stopped.", { code: "upload_stopped" });
+      }
+    }
+
     const header = await readClipHeader(chosen);
     const decodable = browserCanDecode(header);
     options.onRewrite?.(0);
-    const written = await shrinkClip(chosen, {
-      signal: options.signal,
-      onProgress: (percent) => options.onRewrite?.(percent),
-    });
-    options.onRewrite?.(null);
+    let written: File | undefined;
+    try {
+      written = await shrinkClip(chosen, {
+        signal: options.signal,
+        onProgress: (percent) => options.onRewrite?.(percent),
+      });
+    } finally {
+      options.onRewrite?.(null);
+    }
     if (written && written.size <= chosen.size * 2) {
       const again = await build(written);
       try {

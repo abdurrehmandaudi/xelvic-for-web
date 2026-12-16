@@ -22,6 +22,9 @@ describe("offline audio block mixing", () => {
   it("rejects mismatched channels", () => {
     expect(() => mixPlanarStereo(new Float32Array(4), [new Float32Array(2)], 0, 0, () => 1)).toThrow();
   });
+  it("rejects non-finite automation gains before they poison PCM", () => {
+    expect(() => mixPlanarStereo(new Float32Array(2), [Float32Array.from([1]), Float32Array.from([1])], 0, 0, () => Number.NaN)).toThrow(/gain must be finite/);
+  });
   it("applies master gain to the complete sum before limiting", () => {
     const data = Float32Array.from([1.5, -1.5, 0.5, -0.5]);
     clipPcm(data, 0.5);

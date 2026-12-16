@@ -221,13 +221,7 @@ export function SuggestShelf({
 
   if (people === null) {
     return (
-      <section
-        className={cn(
-          "rounded-[20px] border border-line bg-card p-4 shadow-[0_8px_24px_rgb(19_19_26_/_0.04)]",
-          className,
-        )}
-        aria-hidden
-      >
+      <section className={cn("pb-4 pt-3.5", className)} aria-hidden>
         <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] h-3 w-40 rounded-full" />
         <div className="mt-3 flex gap-2.5">
           {[0, 1, 2, 3].map((at) => (
@@ -245,7 +239,7 @@ export function SuggestShelf({
   return (
     <section
       className={cn(
-        "rounded-[20px] border border-line bg-card px-4 pb-4 pt-3.5 shadow-[0_8px_24px_rgb(19_19_26_/_0.04)]",
+        "pb-4 pt-3.5",
         className,
       )}
       aria-label="People you may know"

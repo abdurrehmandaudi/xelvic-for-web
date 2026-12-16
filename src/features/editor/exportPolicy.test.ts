@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyExportTrackPolicy, isVisualClipVisible, visibleOverlaysInTrackOrder, visibleWordsInTrackOrder } from "./exportPolicy";
+import { applyExportTimelinePolicy, applyExportTrackPolicy, isVisualClipVisible, visibleOverlaysInTrackOrder, visibleWordsInTrackOrder } from "./exportPolicy";
 import type { Recipe } from "./doc";
 import type { CompositionProject } from "./composition";
 
@@ -85,5 +85,26 @@ describe("export track policy", () => {
     ]);
     composition.clips[0].trackId = "other-video";
     expect(applyExportTrackPolicy(recipe, composition).pieces[0].muted).toBe(true);
+  });
+  it("projects normalized layer moves into the encoder snapshot", () => {
+    const composition = base([
+      { id: "primary-video", kind: "visual", order: 0, hidden: false, muted: false, solo: false, locked: false },
+      { id: "hidden-track", kind: "visual", order: 1, hidden: false, muted: false, solo: false, locked: false },
+      { id: "visible-track", kind: "visual", order: 2, hidden: false, muted: false, solo: false, locked: false },
+      { id: "music-track", kind: "audio", order: 3, hidden: false, muted: false, solo: false, locked: false },
+    ]);
+    composition.clips.find(clip => clip.id === "visible")!.start = 3;
+    composition.clips.find(clip => clip.id === "visible")!.duration = 1.25;
+    composition.clips.find(clip => clip.id === "visible")!.sourceStart = 0.5;
+    composition.clips.find(clip => clip.id === "music")!.start = 1.5;
+    composition.clips.find(clip => clip.id === "music")!.duration = 0.75;
+    const word = { id: "word", assetId: "word", trackId: "text-overlay", kind: "text" as const, start: 2, duration: 0.5, sourceStart: 0, sourceEnd: 0.5, speed: 1, transform: { x: { value: .5 }, y: { value: .5 }, width: { value: 1 }, height: { value: 1 }, rotation: { value: 0 }, opacity: { value: 1 } }, volume: { value: 0 } };
+    composition.tracks.push({ id: "text-overlay", kind: "visual", order: 4, hidden: false, muted: false, solo: false, locked: false });
+    composition.clips.push(word);
+    const next = applyExportTimelinePolicy(recipe, composition);
+    expect(next.overlays?.find(item => item.id === "visible")).toMatchObject({ start: 3, end: 4.25, sourceStart: .5 });
+    expect(next.music[0]).toMatchObject({ at: 1.5, seconds: .75 });
+    expect(next.words[0]).toMatchObject({ start: 2, end: 2.5 });
+    expect(recipe.overlays?.find(item => item.id === "visible")?.start).toBe(0);
   });
 });
