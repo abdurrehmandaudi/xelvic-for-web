@@ -17,14 +17,17 @@ export type ProjectSummary = Pick<StoredStudioProject, "id" | "name" | "createdA
 /** No blob URLs are persisted. Structured cloning retains source media without base64. */
 export function packProject(ownerId: string, project: StudioProject): StoredStudioProject {
   if (!ownerId.trim()) throw new Error("A signed-in account is required.");
+  if (!Number.isFinite(project.createdAt) || !Number.isFinite(project.modifiedAt)) throw new Error("Project timestamps are invalid.");
   validateProject(project);
   return { version: 1, ownerId, id: project.id, name: project.name, createdAt: project.createdAt, modifiedAt: project.modifiedAt,
     composition: structuredClone(project.composition),
     assets: project.assets.map(({ id, kind, file }) => ({ id, kind, blob: file, name: file.name, type: file.type, lastModified: file.lastModified })) };
 }
 
-export function unpackProject(row: StoredStudioProject): StudioProject {
+export function unpackProject(row: StoredStudioProject, expectedOwnerId?: string): StudioProject {
   if (row.version !== 1 || !Array.isArray(row.assets) || !row.composition) throw new Error("Unsupported or damaged project.");
+  if (!Number.isFinite(row.createdAt) || !Number.isFinite(row.modifiedAt)) throw new Error("Project timestamps are invalid.");
+  if (expectedOwnerId !== undefined && row.ownerId !== expectedOwnerId) throw new Error("This project does not belong to the signed-in account.");
   const assets = row.assets.map(asset => {
     if (!(asset.blob instanceof Blob)) throw new Error(`Missing media: ${asset.id}`);
     return { id: asset.id, kind: asset.kind, file: new File([asset.blob], asset.name, { type: asset.type, lastModified: asset.lastModified }) };
@@ -76,6 +79,7 @@ async function write(row: StoredStudioProject): Promise<void> {
       tx.objectStore(INDEX).put({ ownerId, id, name, createdAt, modifiedAt });
       tx.oncomplete = () => resolve();
       tx.onabort = () => reject(tx.error ?? new Error("Could not save project; check browser storage space."));
+      tx.onerror = () => reject(tx.error ?? new Error("Could not save project; check browser storage space."));
     });
   } finally { db.close(); }
 }
@@ -101,7 +105,7 @@ export async function loadStudioProject(ownerId: string, projectId: string): Pro
         request.onsuccess = () => resolve(request.result as StoredStudioProject | undefined);
         request.onerror = () => reject(request.error ?? new Error("Could not open project."));
       });
-      return row ? unpackProject(row) : null;
+      return row ? unpackProject(row, ownerId) : null;
     } finally { db.close(); }
   });
 }

@@ -385,10 +385,12 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       host: "127.0.0.1",
       proxy: {
-        // Upload bodies must stream to the API. The redirect-following proxy
-        // buffers request bodies for replay, which can reset large video uploads.
-        // This endpoint creates an asset and does not need storage redirects.
-        "^/api/v1/chat/assets/?(?:\\?.*)?$": {
+        // Upload requests must stay on the API origin. The redirect-following
+        // proxy can replay a body or expose a signed R2 hop to the browser,
+        // which resets large videos and triggers R2 CORS preflight failures.
+        // Keep the complete assets subtree on the streaming, no-redirect road:
+        // create, multipart begin/part/complete and cleanup all share it.
+        "^/api/v1/chat/assets(?:/.*)?(?:\\?.*)?$": {
           target: apiTarget,
           changeOrigin: true,
           secure: true,

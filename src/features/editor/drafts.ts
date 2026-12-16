@@ -67,6 +67,11 @@ export interface EditorDraft {
   release: () => void;
 }
 
+/** Return whether an incoming snapshot is allowed to replace persisted state. */
+export function shouldPersistDraft(current: Pick<DraftSummary, "updatedAt"> | undefined, incoming: Pick<DraftSummary, "updatedAt">): boolean {
+  return !current || !Number.isFinite(current.updatedAt) || incoming.updatedAt >= current.updatedAt;
+}
+
 const DATABASE = "xelvic-video-editor";
 const STORE = "drafts";
 const INDEX = "draft-index";
@@ -112,6 +117,9 @@ function openDb(): Promise<IDBDatabase> {
 /** Pure conversion, exported so stored projects can be validated without opening a database. */
 export function packDraft(ownerId: string, summary: DraftSummary, recipe: Recipe, cover: File | null, layout?: EditorLayout | null): StoredDraft {
   requireIdentity(ownerId, summary.id);
+  if (!Number.isFinite(summary.createdAt) || !Number.isFinite(summary.updatedAt)) {
+    throw new Error("A draft needs valid creation and update timestamps.");
+  }
   if (!recipe.pieces.length) throw new Error("A draft needs at least one video clip.");
   const assets: StoredAsset[] = [];
   const seen = new Map<File, number>();
@@ -135,9 +143,15 @@ export function packDraft(ownerId: string, summary: DraftSummary, recipe: Recipe
 }
 
 /** Recreate object URLs from stored local files. The caller owns release(). */
-export function unpackDraft(row: StoredDraft): EditorDraft {
+export function unpackDraft(row: StoredDraft, expectedOwnerId?: string): EditorDraft {
   if (row.version !== 1 || !Array.isArray(row.assets) || !Array.isArray(row.pieces) || !row.pieces.length) {
     throw new Error("This draft is damaged or uses an unsupported version.");
+  }
+  if (!Number.isFinite(row.createdAt) || !Number.isFinite(row.updatedAt)) {
+    throw new Error("This draft has invalid creation or update timestamps.");
+  }
+  if (expectedOwnerId !== undefined && row.ownerId !== expectedOwnerId) {
+    throw new Error("This draft does not belong to the signed-in account.");
   }
   const files = row.assets.map(asset => {
     if (!(asset.blob instanceof Blob)) throw new Error("A media file is missing from this draft.");
@@ -162,7 +176,10 @@ export function unpackDraft(row: StoredDraft): EditorDraft {
       summary: { id: row.id, name: row.name, createdAt: row.createdAt, updatedAt: row.updatedAt },
       recipe: { pieces: row.pieces.map(piece), overlays: (row.overlays ?? []).map(({ asset, ...rest }) => ({ ...rest, file: getFile(asset), url: urlFor(asset) })), words: row.words.map(word => ({ ...word })), look: row.look, ...(row.background ? { background: row.background } : {}),
         music: row.music.map(layer), voice: row.voice ? layer(row.voice) : null },
-      cover: row.cover === null ? null : getFile(row.cover),
+      // Drafts created before cover metadata was introduced may omit the
+      // property entirely. Treat both null and undefined as no cover so a
+      // recoverable legacy draft is not rejected during restore.
+      cover: row.cover == null ? null : getFile(row.cover),
       layout: row.layout ? { trackFlags: Object.fromEntries(Object.entries(row.layout.trackFlags).map(([id, flags]) => [id, { ...flags }])), trackOrder: [...row.layout.trackOrder], trackHeights: { ...(row.layout.trackHeights ?? {}) }, clipTrackOverrides: { ...(row.layout.clipTrackOverrides ?? {}) }, clipGroups: { ...(row.layout.clipGroups ?? {}) }, ...(row.layout.trackNames ? { trackNames: { ...row.layout.trackNames } } : {}), ...(row.layout.trackCollapsed ? { trackCollapsed: { ...row.layout.trackCollapsed } } : {}), ...(row.layout.extraTracks ? { extraTracks: row.layout.extraTracks.map(track => ({ ...track })) } : {}), ...(row.layout.markers ? { markers: [...row.layout.markers] } : {}), ...(row.layout.inPoint != null ? { inPoint: row.layout.inPoint } : {}), ...(row.layout.outPoint != null ? { outPoint: row.layout.outPoint } : {}), ...(row.layout.exportFps != null ? { exportFps: row.layout.exportFps } : {}), ...(row.layout.exportFormat ? { exportFormat: row.layout.exportFormat } : {}), ...(row.layout.exportWidth != null ? { exportWidth: row.layout.exportWidth } : {}), ...(row.layout.exportVideoBitrate != null ? { exportVideoBitrate: row.layout.exportVideoBitrate } : {}), ...(row.layout.exportAudioBitrate != null ? { exportAudioBitrate: row.layout.exportAudioBitrate } : {}), ...(row.layout.masterGain != null ? { masterGain: row.layout.masterGain } : {}), ...(row.layout.canvasRatio != null ? { canvasRatio: row.layout.canvasRatio } : {}), ...(row.layout.snapping != null ? { snapping: row.layout.snapping } : {}), ...(row.layout.transitions ? { transitions: row.layout.transitions.map(transition => ({ ...transition })) } : {}) } : null,
       release,
     };
@@ -183,16 +200,24 @@ export function relinkPackedDraft(row: StoredDraft, replacements: readonly Draft
   (row.overlays ?? []).forEach(overlay => add(overlay.asset, overlay.kind === "image" ? "image" : "video"));
   row.music.forEach(layer => add(layer.asset, "audio"));
   if (row.voice) add(row.voice.asset, "audio");
-  if (row.cover !== null) add(row.cover, "image");
+  if (row.cover != null) add(row.cover, "image");
   const assets = row.assets.map(asset => ({ ...asset }));
   const seen = new Set<number>();
   for (const replacement of replacements) {
-    if (!Number.isInteger(replacement.asset) || !assets[replacement.asset]) throw new Error("Draft asset does not exist.");
+    if (!Number.isInteger(replacement.asset) || replacement.asset < 0 || !expected.has(replacement.asset)) throw new Error("Draft asset does not exist.");
     if (seen.has(replacement.asset)) throw new Error("A draft asset can only be relinked once per repair.");
     if (!(replacement.file instanceof Blob) || !replacement.file.size) throw new Error("Choose a non-empty replacement file.");
     const kind = replacement.file.type.startsWith("audio/") ? "audio" : replacement.file.type.startsWith("image/") ? "image" : replacement.file.type.startsWith("video/") ? "video" : null;
     const allowed = expected.get(replacement.asset) ?? new Set();
     if (!kind || !allowed.has(kind)) throw new Error(`Incompatible replacement for draft asset ${replacement.asset}.`);
+    // A partially persisted draft can reference an asset index beyond the
+    // packed table. Fill only the missing slots so the repaired index remains
+    // stable and existing edit metadata does not need to be rewritten.
+    while (assets.length <= replacement.asset) {
+      const index = assets.length;
+      assets.push({ blob: new Blob(), name: `Missing asset ${index}`, type: "", lastModified: 0 });
+    }
+    if (!assets[replacement.asset]) assets[replacement.asset] = { blob: new Blob(), name: `Missing asset ${replacement.asset}`, type: "", lastModified: 0 };
     assets[replacement.asset] = { blob: replacement.file, name: replacement.file.name, type: replacement.file.type, lastModified: replacement.file.lastModified };
     seen.add(replacement.asset);
   }
@@ -202,7 +227,28 @@ export function relinkPackedDraft(row: StoredDraft, replacements: readonly Draft
 /** Enumerate packed assets for a recovery UI without attempting to create URLs. */
 export function inspectPackedDraftAssets(row: StoredDraft): DraftAssetDescriptor[] {
   if (row.version !== 1 || !Array.isArray(row.assets)) throw new Error("This draft is damaged or uses an unsupported version.");
-  return row.assets.map((asset, index) => ({ asset: index, name: asset.name, type: asset.type, available: asset.blob instanceof Blob && asset.blob.size > 0 }));
+  const descriptors = row.assets.map((asset, index) => {
+    const valid = !!asset && typeof asset === "object";
+    return {
+      asset: index,
+      name: valid && typeof asset.name === "string" && asset.name ? asset.name : `Missing asset ${index}`,
+      type: valid && typeof asset.type === "string" ? asset.type : "",
+      available: valid && asset.blob instanceof Blob && asset.blob.size > 0,
+    };
+  });
+  // Keep malformed references visible to recovery UI. Without a descriptor,
+  // a missing table entry (for example after partial storage corruption)
+  // cannot be relinked because the user has no asset index to repair.
+  const referenced = new Set<number>();
+  row.pieces?.forEach(piece => referenced.add(piece.asset));
+  row.overlays?.forEach(overlay => referenced.add(overlay.asset));
+  row.music?.forEach(layer => referenced.add(layer.asset));
+  if (row.voice) referenced.add(row.voice.asset);
+  if (row.cover != null) referenced.add(row.cover);
+  referenced.forEach(asset => {
+    if (Number.isInteger(asset) && asset >= descriptors.length) descriptors.push({ asset, name: `Missing asset ${asset}`, type: "", available: false });
+  });
+  return descriptors.sort((a, b) => a.asset - b.asset);
 }
 
 /** Resolves only after the transaction commits, including quota failures. */
@@ -226,12 +272,16 @@ async function writeDraft(row: StoredDraft): Promise<void> {
   try {
     await new Promise<void>((resolve, reject) => {
       const tx = db.transaction([STORE, INDEX], "readwrite");
-      tx.objectStore(STORE).put(row);
-      const { ownerId, id, name, createdAt, updatedAt } = row;
-      tx.objectStore(INDEX).put({ ownerId, id, name, createdAt, updatedAt });
+      const existing = tx.objectStore(STORE).get([row.ownerId, row.id]);
+      existing.onsuccess = () => {
+        if (!shouldPersistDraft(existing.result as DraftSummary | undefined, row)) return;
+        tx.objectStore(STORE).put(row);
+        const { ownerId, id, name, createdAt, updatedAt } = row;
+        tx.objectStore(INDEX).put({ ownerId, id, name, createdAt, updatedAt });
+      };
       tx.oncomplete = () => resolve();
       tx.onabort = () => reject(tx.error ?? new Error("Draft could not be saved. Check browser storage space."));
-      tx.onerror = () => { /* onabort carries the final transaction error */ };
+      tx.onerror = () => reject(tx.error ?? new Error("Draft could not be saved. Check browser storage space."));
     });
   } finally { db.close(); }
 }
@@ -261,7 +311,7 @@ export async function loadDraft(ownerId: string, id: string): Promise<EditorDraf
         request.onsuccess = () => resolve(request.result as StoredDraft | undefined);
         request.onerror = () => reject(request.error ?? new Error("Could not open the draft."));
       });
-      return row ? unpackDraft(row) : null;
+      return row ? unpackDraft(row, ownerId) : null;
     } finally { db.close(); }
   });
 }
@@ -296,7 +346,7 @@ export async function loadDraftWithRelink(ownerId: string, id: string, replaceme
         request.onsuccess = () => resolve(request.result as StoredDraft | undefined);
         request.onerror = () => reject(request.error ?? new Error("Could not open the draft."));
       });
-      return row ? unpackDraft(relinkPackedDraft(row, replacements)) : null;
+      return row ? unpackDraft(relinkPackedDraft(row, replacements), ownerId) : null;
     } finally { db.close(); }
   });
 }

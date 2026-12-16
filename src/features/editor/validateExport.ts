@@ -34,6 +34,7 @@ export function checkExportMetadata(
 
 /** Read browser-decoded metadata, cleaning the temporary URL in every path. */
 export function inspectExport(file: Blob, signal?: AbortSignal, timeoutMs = 15000): Promise<ExportMetadata> {
+  if (!Number.isFinite(timeoutMs) || timeoutMs <= 0) return Promise.reject(new RangeError("Export inspection timeout must be positive."));
   return new Promise((resolve, reject) => {
     if (signal?.aborted) { reject(new DOMException("Export validation stopped.", "AbortError")); return; }
     const url = URL.createObjectURL(file);

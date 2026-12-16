@@ -32,6 +32,10 @@ const load = {
   videoSearch: () =>
     import("@/pages/VideoSearchPage").then((m) => ({ default: m.VideoSearchPage })),
   kids: () => import("@/pages/KidsPage").then((m) => ({ default: m.KidsPage })),
+  kidsPlay: () => import("@/pages/KidsPlayPage").then((m) => ({ default: m.KidsPlayPage })),
+  kidsLevels: () =>
+    import("@/pages/KidsLevelsPage").then((m) => ({ default: m.KidsLevelsPage })),
+  kidsGame: () => import("@/pages/KidsGamePage").then((m) => ({ default: m.KidsGamePage })),
   audio: () => import("@/pages/AudioPage").then((m) => ({ default: m.AudioPage })),
   audioCategory: () =>
     import("@/pages/AudioCategoryPage").then((m) => ({ default: m.AudioCategoryPage })),
@@ -102,6 +106,9 @@ export const WatchLaterPage = lazy(load.videosWatchLater);
 export const VideoWatchPage = lazy(load.videoWatch);
 export const VideoSearchPage = lazy(load.videoSearch);
 export const KidsPage = lazy(load.kids);
+export const KidsPlayPage = lazy(load.kidsPlay);
+export const KidsLevelsPage = lazy(load.kidsLevels);
+export const KidsGamePage = lazy(load.kidsGame);
 export const AudioPage = lazy(load.audio);
 export const AudioCategoryPage = lazy(load.audioCategory);
 export const AudioBoardPage = lazy(load.audioBoard);
@@ -193,6 +200,10 @@ function loaderFor(pathname: string): PageLoader | null {
       if (second === "search") return load.videoSearch;
       return second === "w" ? load.videoWatch : load.videos;
     case "kids":
+      if (second === "play") {
+        if (!third) return load.kidsPlay;
+        return load.kidsLevels;
+      }
       return load.kids;
     case "audio":
       if (second === "board") return load.audioBoard;

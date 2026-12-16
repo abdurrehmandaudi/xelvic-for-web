@@ -21,7 +21,14 @@ function storageFor(storage?: Storage): Storage | null {
 function validTemplate(value: unknown): value is SavedTemplate {
   if (!value || typeof value !== "object") return false;
   const item = value as Partial<SavedTemplate>;
-  return typeof item.id === "string" && typeof item.name === "string" && typeof item.look === "string" && typeof item.background === "string" && !!item.word && typeof item.word === "object" && typeof item.word.text === "string";
+  const word = item.word as Partial<SavedTemplate["word"]> | undefined;
+  return Boolean(
+    typeof item.id === "string" && item.id.trim() &&
+    typeof item.name === "string" && item.name.trim() &&
+    typeof item.look === "string" && typeof item.background === "string" &&
+    word && typeof word === "object" && typeof word.text === "string" && word.text.trim() &&
+    typeof word.x === "number" && Number.isFinite(word.x) && typeof word.y === "number" && Number.isFinite(word.y) && typeof word.size === "number" && Number.isFinite(word.size) && word.size > 0,
+  );
 }
 
 export function templateStorageKey(ownerId: string): string {
@@ -53,7 +60,7 @@ export function makeTemplateId(name: string): string {
 }
 
 export function templateWordFrom(word: Words | undefined): SavedTemplate["word"] {
-  const source = word ?? { text: "Your title", x: 0.5, y: 0.82, size: 52, color: "#FFFFFF", fontWeight: 700 as const };
+  const source: Words = word ?? { id: "template-word", text: "Your title", start: 0, end: 5, x: 0.5, y: 0.82, size: 52, color: "#FFFFFF", fontWeight: 700 as const };
   const { id: _id, start: _start, end: _end, ...style } = source;
   return style;
 }

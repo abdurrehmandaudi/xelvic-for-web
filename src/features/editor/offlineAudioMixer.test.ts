@@ -116,3 +116,20 @@ it("keeps delayed container audio aligned to its project start", async () => {
   expect(aligned[0]).toBeCloseTo(0.75);
   await mixer.close();
 });
+
+it("skips an optional overlay audio track that cannot be decoded", async () => {
+  let disposed = 0;
+  class FakeInput {
+    async getPrimaryAudioTrack() { throw new Error("unsupported optional audio"); }
+    dispose() { disposed += 1; }
+  }
+  const media = { Input: FakeInput, BlobSource: class {}, AudioSampleSink: class {}, ALL_FORMATS: [] } as unknown as typeof import("mediabunny");
+  const layer: Layer = { id: "overlay", file: new File([], "overlay.mp4"), url: "", gain: 1, at: 0, seconds: 1, optionalAudio: true };
+  const inputs = new Set<Input>();
+  const mixer = await openOfflineLayers(media, [layer], inputs, () => {});
+  const block = new Float32Array(10);
+  await mixer.mix(block, 0, 10);
+  expect([...block].every(value => value === 0)).toBe(true);
+  expect(disposed).toBe(1);
+  await mixer.close();
+});

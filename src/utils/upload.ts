@@ -390,6 +390,11 @@ async function directUpload(
         )
         .map((part) => ({ number: Number(part.number), url: part.url }));
 
+  const partAbort = new AbortController();
+  const forwardAbort = () => partAbort.abort();
+  options.signal?.addEventListener("abort", forwardAbort, { once: true });
+  const partSignal = partAbort.signal;
+
   const worker = async () => {
     while (queue.length) {
       const part = queue.shift();
@@ -411,10 +416,10 @@ async function directUpload(
                     report();
                   }
                 },
-                options.signal,
+                partSignal,
               )
             : (await uploadService.part(uploadId, part.number, bytes, {
-                signal: options.signal,
+                signal: partSignal,
                 onProgress: (sent) => {
                   if (sent > highest) {
                     highest = sent;
@@ -429,12 +434,24 @@ async function directUpload(
           break;
         } catch (error) {
           const worth = canRetryTransfer(error, options.signal);
-          if (tries <= 1 || !worth || options.signal?.aborted) throw error;
+          if (tries <= 1 || !worth || partSignal.aborted) throw error;
         }
       }
     }
   };
-  await Promise.all([worker(), worker()]);
+  // If one concurrent part worker fails, abort the sibling immediately. This
+  // prevents a failed multipart attempt from continuing to send bytes in the
+  // background while the caller starts cleanup/retry.
+  try {
+    const settled = await Promise.allSettled([
+      worker().catch(error => { partAbort.abort(); throw error; }),
+      worker().catch(error => { partAbort.abort(); throw error; }),
+    ]);
+    const failed = settled.find((result): result is PromiseRejectedResult => result.status === "rejected");
+    if (failed) throw failed.reason;
+  } finally {
+    options.signal?.removeEventListener("abort", forwardAbort);
+  }
 
   const parts = [...carried.entries()]
     .sort((left, right) => left[0] - right[0])
@@ -569,7 +586,7 @@ export async function uploadAsset(file: File, options: UploadOptions = {}): Prom
     // fits through the front door.
     if (kind === "video" && chosen.size > CLIP_COMPRESS_BYTES) {
       options.onShrink?.(0);
-      let smaller: File | undefined;
+      let smaller: File | null;
       try {
         smaller = await shrinkClip(chosen, {
           signal: options.signal,
@@ -634,7 +651,7 @@ export async function uploadAsset(file: File, options: UploadOptions = {}): Prom
     const header = await readClipHeader(chosen);
     const decodable = browserCanDecode(header);
     options.onRewrite?.(0);
-    let written: File | undefined;
+    let written: File | null;
     try {
       written = await shrinkClip(chosen, {
         signal: options.signal,

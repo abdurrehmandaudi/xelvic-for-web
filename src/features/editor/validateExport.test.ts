@@ -38,6 +38,10 @@ describe("export validation", () => {
     controller.abort();
     await expect(inspectExport(new Blob(), controller.signal)).rejects.toMatchObject({ name: "AbortError" });
   });
+  it("rejects invalid inspection timeouts before creating browser resources", async () => {
+    await expect(inspectExport(new Blob(), undefined, 0)).rejects.toThrow("timeout must be positive");
+    await expect(inspectExport(new Blob(), undefined, Number.NaN)).rejects.toThrow("timeout must be positive");
+  });
 
   it("reads encoded metadata and revokes the temporary object URL", async () => {
     const revokeObjectURL = vi.fn();

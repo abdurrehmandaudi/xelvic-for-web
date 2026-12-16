@@ -2,7 +2,7 @@
 
 Audit date: **16 December 2026 (Asia/Calcutta)**. Yeh current working-tree ka source/status audit hai. Backend scope freeze ke baad editor-side changes, tests aur verification evidence ko reflect karta hai; backend code/configuration intentionally untouched hai.
 
-**Nateeja: editor abhi production-ready nahi है.** Basic sequential editing, layered rendering, keyframed/anchor-aware overlay interaction and deterministic export paths implemented हैं, और isolated localhost browser QA में 30-second तथा full 120-second deterministic export/audio validation pass हुआ है; approved professional multi-track scope का browser/publishing acceptance अभी complete नहीं है. Current frontend regression **119 files / 992 tests** (2026-12-16), TypeScript and production build pass हैं; browser/codec/publishing/R2 acceptance gates अभी open हैं.
+**Nateeja: editor abhi production-ready nahi है.** Basic sequential editing, layered rendering, keyframed/anchor-aware overlay interaction and deterministic export paths implemented हैं, और isolated localhost browser QA में 30-second तथा full 120-second deterministic export/audio validation pass हुआ है; approved professional multi-track scope का browser/publishing acceptance अभी complete नहीं है. Current frontend regression **119 files / 1035 tests** (2026-12-16), strict TypeScript and production build pass हैं; browser/codec/publishing/R2 acceptance gates अभी open हैं.
 
 ## 1. Scope, sources aur evidence rules
 
@@ -28,7 +28,7 @@ Evidence labels:
 - **Missing**: requested live workflow absent. Standalone utility ko functional feature nahi gina.
 - **Conditional**: codec, device, browser API, model, license ya service capability assess karni hai; automatically out of scope nahi.
 
-Browser boundary: authenticated Chrome is available for live control-surface checks; the editor shell was reopened with a 41:22 source and all nine workspaces exposed. Fresh production export playback/audio, long-video stress, R2/API round-trip and publishing remain unverified; historical screenshots/output observations are not being promoted to production acceptance evidence.
+Browser boundary: authenticated Chrome is available for live control-surface checks; the editor shell was reopened with a 41:22 source and all nine workspaces exposed. Fresh production export playback/audio, long-video stress, R2/API round-trip and publishing remain unverified; historical screenshots/output observations are not being promoted to production acceptance evidence. The dev proxy now keeps the complete assets upload subtree same-origin and no-redirect, MP4 preflight failures are fail-closed, and long audio probing is cancellation-aware, but live API/R2 confirmation is still pending.
 
 ## 2. Overall completion aur calculation
 
@@ -200,7 +200,7 @@ Commands executed in `xelvic-web` during this audit:
 | Composition/adapter tests | `npx vitest run src/features/editor/composition.test.ts src/features/editor/recipeProjectAdapter.test.ts` | **2 files, 32 tests passed**, exit 0 |
 | Failed/skipped selected tests | Same run | **0 failed, 0 skipped reported** |
 | Targeted lint | `npx eslint src/features/editor src/features/uploads/jobs.ts src/features/uploads/jobs.test.ts` | **PASS**, exit 0, no diagnostics |
-| TypeScript/build | `npm run build` → `tsc -b && vite build` | **PASS**, exit 0; 2,562 modules transformed |
+| TypeScript/build | `npm run build` → `tsc -b && vite build` | **PASS**, exit 0; 2,577 modules transformed |
 | Whole-app lint | `npm run lint` | **PASS**, exit 0 |
 | TypeScript only | `npm run typecheck` | **PASS**, exit 0 |
 | Browser integration rerun | Isolated browser unavailable | Blocked, no fresh interactions/output tests |
@@ -282,7 +282,7 @@ Core dependencies: **MODEL** = active normalized track/clip/project model; **REN
 7. **Approved scope tak pahunchne mein kya rok raha hai?** Active sequential Recipe vs disconnected composition model, duplicate preview/export timing, incomplete tools, lifecycle/memory issues, missing measured media acceptance and unavailable browser QA. Paid/model/backend features additionally need capability/approval decisions.
 8. **Exact next work?** Browser/codec/storage acceptance of the resolved export lifecycle, full track-editing parity, and remaining audio/text/effect capabilities are next; then complete publishing, recovery and compatibility gates in the backlog. Each delivered edit needs UI→state→timeline→preview→history→draft→export evidence.
 
-Consolidated requested summary: implementation **Unknown %**; fully verified **Unknown %**; remaining **Unknown %**; distinct total/completed/partial/implemented-unverified/pending/blocked/unsupported requirement counts **Unknown** for the denominator reasons in section 2. Passing tests **992** (119 files, 2026-12-16); production build **PASSED**. Current production export and browser acceptance remain **UNVERIFIED** because representative media/backend/publishing gates are incomplete. Production readiness **NO**. Remaining engineering effort **Unknown total**, per-item planning bands below. No deployment or live publishing performed in this audit.
+Consolidated requested summary: implementation **Unknown %**; fully verified **Unknown %**; remaining **Unknown %**; distinct total/completed/partial/implemented-unverified/pending/blocked/unsupported requirement counts **Unknown** for the denominator reasons in section 2. Passing tests **1035** (119 files, 2026-12-16); production build **PASSED**. Current production and browser acceptance remain **UNVERIFIED** because representative media/backend/publishing gates are incomplete. Production readiness **NO**. Remaining engineering effort **Unknown total**, per-item planning bands below. No deployment or live publishing performed in this audit.
 
 ### Recommended parallel work
 

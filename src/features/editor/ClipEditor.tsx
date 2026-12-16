@@ -44,7 +44,7 @@ import { clampOverlayToDuration, overlaySourceTime } from "./overlayTime";
 import { applyExportTimelinePolicy, applyExportTrackPolicy, isVisualClipVisible, visibleOverlaysInTrackOrder, visibleWordsInTrackOrder } from "./exportPolicy";
 import { exportOfflinePrototype, validateOfflinePrototype } from "./offlineExport";
 import { effectCss, normalizeCrop, renderOverlays, resolveColorAdjustments } from "./renderOverlays";
-import { nudgeOverlayAtTime, overlayGeometryAtTime, overlayLocalPoint, setOverlayGeometryAtTime } from "./overlayGeometry";
+import { nudgeOverlayAtTime, overlayGeometryAtTime, overlayLocalPoint, resetOverlayGeometry, setOverlayGeometryAtTime } from "./overlayGeometry";
 import { snapBoxPosition, snapToGuide } from "./snapGuides";
 import { AudioWaveform } from "./AudioWaveform";
 import { setPreservesPitch } from "./mediaPitch";
@@ -59,14 +59,14 @@ import { movePiece, trimPieceByTimelineDelta, type TrimEdge } from "./clipOperat
 import { parseSubtitles, exportSubtitles, type SubtitleFormat } from "./subtitles";
 import { checkExportMetadata, inspectExport } from "./validateExport";
 import { migrateLegacyDraft, recipeToStudioProject } from "./recipeProjectAdapter";
-import { validateProject } from "./projectState";
+import { pruneInvalidProjectTransitions, validateProject } from "./projectState";
 import { deleteStudioProject, saveStudioProject } from "./projectStorage";
 import { previewDimensions, type PreviewQuality } from "./previewQuality";
 import { safeAreaRects } from "./previewGuides";
 import { cropCover, type CoverAspect, type CoverFilter } from "./coverProcessing";
 import { validateImportSelection } from "./importValidation";
 import { speedRampPieces, type SpeedRampPreset } from "./speedRamp";
-import { createMultiTrackTimeline, rippleDeleteTimelineSelection, type RippleDeletePolicy } from "./multiTrackTimeline";
+import { addTimelineMarker, createMultiTrackTimeline, removeTimelineMarker, rippleDeleteTimelineSelection, setTimelineRange, type RippleDeletePolicy } from "./multiTrackTimeline";
 import { prepareComposition, renderCompositionFrame, type CompositionTrack, type CompositionTransition } from "./composition";
 import type { TransitionKind } from "./transitions";
 import { fitTransitionWindow } from "./transitions";
@@ -266,6 +266,10 @@ export function ClipEditor({
   const [exportAudioBitrate, setExportAudioBitrate] = useState(128_000);
   const [exportName, setExportName] = useState("xelvic-edit");
   const [lastExport, setLastExport] = useState<File | null>(null);
+  // Keep the download action tied to the exact editor state that produced the
+  // file. A completed export must not remain downloadable as if it reflected
+  // edits made afterwards.
+  const lastExportSnapshot = useRef<EditorSnapshot | null>(null);
   const [masterGain, setMasterGain] = useState(1);
   const [canvasRatio, setCanvasRatio] = useState<number | null>(null);
   const normalizedClipboard = useRef<NormalizedClipboard | null>(null);
@@ -344,6 +348,29 @@ export function ClipEditor({
   }
 
   const total = useMemo(() => runLength(pieces), [pieces]);
+  function addMarkerAt(time: number) {
+    try {
+      setMarkers(current => addTimelineMarker(current, time, total));
+    } catch {
+      setError("Timeline marker time is invalid.");
+    }
+  }
+  function removeMarkerAt(time: number) {
+    try {
+      setMarkers(current => removeTimelineMarker(current, time));
+    } catch {
+      setError("Timeline marker time is invalid.");
+    }
+  }
+  function setRangePoint(point: "in" | "out", time: number) {
+    try {
+      const next = setTimelineRange({ inPoint, outPoint }, point, time, total);
+      setInPoint(next.inPoint);
+      setOutPoint(next.outPoint);
+    } catch {
+      setError("Timeline range is invalid.");
+    }
+  }
   const visiblePieces = useMemo(() => pieces.map((piece, index) => ({ piece, index }))
     .filter(({ piece }) => piece.file.name.toLocaleLowerCase().includes(clipQuery.trim().toLocaleLowerCase()))
     .filter(({ piece }) => clipFilter === "all" || (clipFilter === "short" ? pieceRun(piece) <= 60 : pieceRun(piece) > 60))
@@ -384,11 +411,11 @@ export function ClipEditor({
   const normalizedProject = useMemo(() => {
     if (!pieces.length) return null;
     try {
-      return migrateLegacyDraft({ pieces, overlays, words, look, background, music, voice }, { trackFlags, trackOrder, trackHeights, clipTrackOverrides, clipGroups, trackNames, trackCollapsed, extraTracks, transitions, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, snapping, canvasRatio: canvasRatio ?? undefined }, { id: "active-editor", name: "Untitled project", width: STAGE_WIDTH, height: Math.max(2, Math.round(STAGE_WIDTH / (shape || 16 / 9))) });
+      return migrateLegacyDraft({ pieces, overlays, words, look, background, music, voice }, { trackFlags, trackOrder, trackHeights, clipTrackOverrides, clipGroups, trackNames, trackCollapsed, extraTracks, transitions, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, snapping, canvasRatio: canvasRatio ?? undefined }, { id: "active-editor", name: projectName.trim() || "Untitled project", width: STAGE_WIDTH, height: Math.max(2, Math.round(STAGE_WIDTH / (shape || 16 / 9))) });
     } catch {
       return null;
     }
-  }, [pieces, overlays, words, look, background, music, voice, shape, trackFlags, trackOrder, trackHeights, clipTrackOverrides, clipGroups, trackNames, trackCollapsed, extraTracks, transitions, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, snapping, canvasRatio]);
+  }, [pieces, overlays, words, look, background, music, voice, projectName, shape, trackFlags, trackOrder, trackHeights, clipTrackOverrides, clipGroups, trackNames, trackCollapsed, extraTracks, transitions, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, snapping, canvasRatio]);
   const normalizedTimeline = useMemo(() => normalizedProject ? createMultiTrackTimeline(normalizedProject, { playhead: at, selectedClipIds: normalizedSelected, snapping }) : null, [normalizedProject, at, normalizedSelected, snapping]);
   const selectedTransition = useMemo(() => {
     if (!normalizedProject || normalizedSelected.length !== 2) return null;
@@ -454,6 +481,18 @@ export function ClipEditor({
       return;
     }
     const delta = selectionMoveDelta(selectedClips.map(clip => clip.start), next - source.start);
+    const movedProject = pruneInvalidProjectTransitions({
+      ...project,
+      modifiedAt: Date.now(),
+      composition: {
+        ...project.composition,
+        clips: project.composition.clips.map(clip => ids.has(clip.id)
+          ? { ...clip, start: Math.max(0, clip.start + delta), trackId: clip.trackId === source.trackId ? trackId : clip.trackId }
+          : clip),
+      },
+    });
+    const validTransitionIds = new Set((movedProject.composition.transitions ?? []).map(transition => transition.id));
+    setTransitions(current => current.filter(transition => validTransitionIds.has(transition.id)));
     // A cross-track drop moves only clips from the source track; other tracks
     // retain their assignments and move together in time.
     setClipTrackOverrides(current => ({ ...current, ...Object.fromEntries(selectedClips.filter(clip => clip.trackId === source.trackId).map(clip => [clip.id, trackId])) }));
@@ -533,13 +572,13 @@ export function ClipEditor({
     const selected = new Set(normalizedSelected);
     setClipGroups(current => Object.fromEntries(Object.entries(current).filter(([id]) => !selected.has(id))));
   }
-  function addNormalizedTransition(kind: TransitionKind) {
-    if (normalizedSelected.length !== 2 || !normalizedProject) return;
-    if (selectionTouchesLockedTrack()) {
+  function addNormalizedTransition(kind: TransitionKind, selectedIds: readonly string[] = normalizedSelected) {
+    if (selectedIds.length !== 2 || !normalizedProject) return;
+    if (selectionTouchesLockedTrack(selectedIds)) {
       setError("Unlock the selected tracks before editing transitions.");
       return;
     }
-    const selected = normalizedSelected.map(id => normalizedProject.composition.clips.find(clip => clip.id === id)).filter(Boolean) as NonNullable<typeof normalizedProject.composition.clips[number]>[];
+    const selected = selectedIds.map(id => normalizedProject.composition.clips.find(clip => clip.id === id)).filter(Boolean) as NonNullable<typeof normalizedProject.composition.clips[number]>[];
     if (selected.length !== 2 || selected[0].kind === "audio" || selected[1].kind === "audio" || selected[0].trackId !== selected[1].trackId) {
       setError("Transitions require two visual clips on the same track.");
       return;
@@ -614,6 +653,10 @@ export function ClipEditor({
   }
   function deleteNormalizedTrack(trackId: string) {
     if (normalizedProject?.composition.clips.some(clip => clip.trackId === trackId)) return;
+    if (normalizedProject?.composition.tracks.find(track => track.id === trackId)?.locked) {
+      setError("Unlock the track before deleting it.");
+      return;
+    }
     setExtraTracks(current => current.filter(track => track.id !== trackId));
     setTrackOrder(current => current.filter(id => id !== trackId));
     setTrackNames(current => { const next = { ...current }; delete next[trackId]; return next; });
@@ -1819,8 +1862,21 @@ export function ClipEditor({
       settings: { videoBitrate: exportVideoBitrate, audioBitrate: exportAudioBitrate },
     };
     const safeBase = exportName.trim().replace(/[<>:"/\\|?*]/g, "-").replace(/[. ]+$/, "") || "xelvic-edit";
-    let offlineSupported = exportFormat === "mp4";
-    try { validateOfflinePrototype(snapshot, { ...exportOptions, rangeStart: exportStart, rangeEnd: exportEnd, composition: normalizedProject.composition }); } catch { offlineSupported = false; }
+    const offlineSupported = exportFormat === "mp4";
+    let offlineValidationError: unknown = null;
+    try {
+      validateOfflinePrototype(snapshot, { ...exportOptions, rangeStart: exportStart, rangeEnd: exportEnd, composition: normalizedProject.composition });
+    } catch (error) {
+      offlineValidationError = error;
+    }
+    // An invalid normalized project must never silently fall through to the
+    // recorder path: that path cannot guarantee the same track/transition/
+    // source-time semantics and would produce an export missing edits. The
+    // recorder remains available for deliberately selected non-MP4 formats.
+    if (offlineValidationError && exportFormat === "mp4") {
+      setError(offlineValidationError instanceof Error ? `Export validation failed: ${offlineValidationError.message}` : "Export validation failed. Your edits are still saved.");
+      return;
+    }
     if (offlineSupported) {
       const controller = new AbortController();
       offlineAbort.current = controller;
@@ -1840,6 +1896,7 @@ export function ClipEditor({
         const metadata = await inspectExport(file, controller.signal);
         checkExportMetadata(metadata, exportSeconds, true, { width: exportWidth, height: exportHeight });
         if (controller.signal.aborted || !editorAlive.current) return;
+        lastExportSnapshot.current = editorSnapshot;
         setLastExport(file);
         onDone({ file, cover: coverIsStale ? null : cover, seconds: exportSeconds, pieces: list.length, words: snapshot.words.filter(word => word.text.trim()).length, voice: Boolean(snapshot.voice), look: snapshot.look });
         pendingFile = null;
@@ -1928,11 +1985,13 @@ export function ClipEditor({
     if (cancelRender.current || !editorAlive.current) return;
     checkExportMetadata(metadata, runLength(list), false, { width: exportWidth, height: exportHeight });
     if (exportFormat === "webm") {
+      lastExportSnapshot.current = editorSnapshot;
       setLastExport(file);
       downloadExport(file);
       setDraftStatus("WebM export downloaded. Use MP4 for publishing.");
       return;
     }
+    lastExportSnapshot.current = editorSnapshot;
     setLastExport(file);
     onDone({
       file,
@@ -1986,12 +2045,25 @@ export function ClipEditor({
       setError(null);
       made.forEach((piece) => ownedUrls.current.add(piece.url));
       setPieces((current) => [...current, ...made]);
+      } catch (error) {
+        // A later corrupt file must not strand URLs created for earlier files
+        // in the same batch, and the failure must be actionable in the UI.
+        made.forEach((piece) => URL.revokeObjectURL(piece.url));
+        if (editorAlive.current && generation === mediaGeneration.current) {
+          setError(error instanceof Error ? `Could not import the selected clips: ${error.message}` : "Could not import the selected clips.");
+        }
       } finally { if (editorAlive.current) setPendingImports(count => Math.max(0, count - 1)); }
     })();
   }
 
   async function replaceActivePiece(file: File | null) {
-    if (!file || !active || !file.type.startsWith("video/")) return;
+    if (!file || !active) return;
+    const replacement = validateImportSelection([file], 1).accepted[0];
+    if (!replacement) {
+      setError("Choose a non-empty video file for replacement.");
+      return;
+    }
+    file = replacement;
     if (primaryPieceLocked(active.id)) {
       setError("Unlock the primary video track before replacing clips.");
       return;
@@ -2599,13 +2671,13 @@ export function ClipEditor({
       seek(event.key === "Home" ? 0 : runLength(piecesRef.current));
     } else if (!modifier && event.key.toLowerCase() === "m") {
       event.preventDefault();
-      setMarkers(current => current.some(marker => Math.abs(marker - atRef.current) < 0.05) ? current : [...current, Math.max(0, Math.min(runLength(piecesRef.current), atRef.current))].sort((a, b) => a - b));
+      setMarkers(current => addTimelineMarker(current, atRef.current, runLength(piecesRef.current)));
     } else if (!modifier && event.key.toLowerCase() === "i") {
       event.preventDefault();
-      setInPoint(Math.max(0, Math.min(outPoint ?? runLength(piecesRef.current), atRef.current)));
+      setInPoint(setTimelineRange({ inPoint, outPoint }, "in", atRef.current, runLength(piecesRef.current)).inPoint);
     } else if (!modifier && event.key.toLowerCase() === "o") {
       event.preventDefault();
-      setOutPoint(Math.max(inPoint ?? 0, Math.min(runLength(piecesRef.current), atRef.current)));
+      setOutPoint(setTimelineRange({ inPoint, outPoint }, "out", atRef.current, runLength(piecesRef.current)).outPoint);
     }
   });
 
@@ -2692,6 +2764,7 @@ export function ClipEditor({
       const existing = item.keyframes?.[field] ?? [];
       const same = existing.some(frame => Math.abs(frame.time - time) < 0.001);
       const value = overlayGeometryAtTime(item, time)[field];
+      if (value == null || !Number.isFinite(value)) return item;
       const next = same ? existing.filter(frame => Math.abs(frame.time - time) >= 0.001) : [...existing, { time, value, interpolation: "linear" as const }].sort((a, b) => a.time - b.time);
       const keyframes = { ...(item.keyframes ?? {}) };
       if (next.length) keyframes[field] = next;
@@ -2874,6 +2947,16 @@ export function ClipEditor({
   const editorLayout = useMemo<EditorLayout>(() => ({ trackFlags, trackOrder, trackHeights, clipTrackOverrides, clipGroups, trackNames, trackCollapsed, extraTracks, transitions, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, snapping, canvasRatio: canvasRatio ?? undefined }), [trackFlags, trackOrder, trackHeights, clipTrackOverrides, clipGroups, trackNames, trackCollapsed, extraTracks, transitions, markers, inPoint, outPoint, exportFps, exportFormat, exportWidth, exportVideoBitrate, exportAudioBitrate, masterGain, snapping, canvasRatio]);
   const editorSnapshot = useMemo<EditorSnapshot>(() => ({ recipe: live, layout: editorLayout, cover, coverAspect, coverFilter, coverText, coverSignature }), [live, editorLayout, cover, coverAspect, coverFilter, coverText, coverSignature]);
   const recoveryDraft = drafts.find((draft) => draft.name.startsWith("Recovery ·"));
+
+  useEffect(() => {
+    if (!lastExport || !lastExportSnapshot.current) return;
+    if (!sameEditorSnapshot(lastExportSnapshot.current, editorSnapshot)) {
+      // The old file is still owned by the browser, but it no longer matches
+      // the project. Hide it until the user exports the updated timeline.
+      lastExportSnapshot.current = null;
+      setLastExport(null);
+    }
+  }, [editorSnapshot, lastExport]);
 
   useEffect(() => {
     if (!open || !ownerId || accountChanged || loading || !pieces.length || draftBusy || pendingImports || rendering !== null) return;
@@ -3088,7 +3171,19 @@ export function ClipEditor({
                 height={previewCanvas.height}
                 tabIndex={0}
                 aria-label="Video preview canvas"
+                aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight"
                 className="absolute inset-0 size-full touch-none"
+                onKeyDown={(event) => {
+                  const id = normalizedSelected[0];
+                  if (toolPanel !== "clips" || !id) return;
+                  const step = event.shiftKey ? 0.05 : 0.01;
+                  const delta = event.key === "ArrowLeft" ? { x: -step } : event.key === "ArrowRight" ? { x: step } : event.key === "ArrowUp" ? { y: -step } : event.key === "ArrowDown" ? { y: step } : null;
+                  if (!delta) return;
+                  const selected = overlaysRef.current.find(item => item.id === id);
+                  if (!selected || timeOutside(selected, atRef.current)) return;
+                  event.preventDefault();
+                  setOverlays(current => current.map(item => item.id === id ? nudgeOverlayAtTime(item, atRef.current, delta.x ?? 0, delta.y ?? 0) : item));
+                }}
                 onPointerDown={(event) => {
                   const box = event.currentTarget.getBoundingClientRect();
                   const x = (event.clientX - box.left) / box.width;
@@ -3363,7 +3458,7 @@ export function ClipEditor({
                     <div className="grid grid-cols-2 gap-1 text-[10px] text-dim" aria-label="Overlay color correction controls">{COLOR_ADJUSTMENT_FIELDS.map(field => { const bounds = colorAdjustmentBounds(field); const frame = (overlay.adjustmentKeyframes?.[field] ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return <label key={field} className="flex items-center gap-1 capitalize">{field}<input type="range" min={bounds.min} max={bounds.max} step={bounds.step} value={prepareKeyframes(overlay.adjustmentKeyframes?.[field] ?? [], overlay.adjustments?.[field] ?? 0)(atRef.current)} onChange={event => setOverlayAdjustmentAtTime(overlay.id, field, Number(event.target.value))} className="min-w-0 flex-1 accent-[var(--accent)]" aria-label={`${field} adjustment`} /><button type="button" className="rounded border border-line px-1 text-[9px]" onClick={() => toggleOverlayAdjustmentKeyframe(overlay.id, field)} aria-label={`${field} adjustment keyframe`}>Key</button>{frame ? <select value={frame.interpolation} onChange={event => setOverlayAdjustmentKeyframeInterpolation(overlay.id, field, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 text-ink" aria-label={`${field} adjustment keyframe interpolation`}><option value="linear">linear</option><option value="ease-in">ease in</option><option value="ease-out">ease out</option><option value="ease-in-out">ease in/out</option><option value="hold">hold</option></select> : null}</label>; })}</div>
                     <div className="space-y-1.5 border-t border-line pt-2"><div className="flex items-center justify-between text-[11px] text-dim"><span>Source crop</span><button type="button" className="text-accent underline" onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, crop: undefined } : item))}>Reset crop</button></div><div className="grid grid-cols-2 gap-1.5">{(["x", "y", "width", "height"] as const).map(field => { const value = normalizeCrop(overlay.crop)[field]; return <label key={field} className="flex items-center justify-between gap-1 text-[10.5px] text-dim"><span>{field}</span><input type="number" min={0.001} max={1} step={0.01} value={value} onChange={event => { const raw = Number(event.target.value); if (!Number.isFinite(raw)) return; setOverlays(items => items.map(item => item.id !== overlay.id ? item : { ...item, crop: normalizeCrop({ ...normalizeCrop(item.crop), [field]: raw }) })); }} className="w-16 rounded border border-line bg-card px-1.5 py-1 text-ink" aria-label={`Overlay crop ${field}`} /></label>; })}</div></div>
                     <div className="flex flex-wrap gap-3 text-[11px]"><label className="flex items-center gap-1"><input type="checkbox" checked={overlay.flipX ?? false} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, flipX: event.target.checked } : item))} />Flip horizontal</label><label className="flex items-center gap-1"><input type="checkbox" checked={overlay.flipY ?? false} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, flipY: event.target.checked } : item))} />Flip vertical</label></div>
-                    <div className="flex flex-wrap gap-1.5 text-[10.5px]"><span className="self-center text-dim">Align</span><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => alignOverlay(overlay.id, "left", "top")}>Top left</button><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => alignOverlay(overlay.id, "center", "center")}>Center</button><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => alignOverlay(overlay.id, "right", "bottom")}>Bottom right</button></div>
+                    <div className="flex flex-wrap gap-1.5 text-[10.5px]"><span className="self-center text-dim">Align</span><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => alignOverlay(overlay.id, "left", "top")}>Top left</button><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => alignOverlay(overlay.id, "center", "center")}>Center</button><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => alignOverlay(overlay.id, "right", "bottom")}>Bottom right</button><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? resetOverlayGeometry(item) : item))} aria-label={`Reset transform for ${overlay.file.name}`}>Reset transform</button></div>
                     <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-dim"><span>Keyframe at {clock(atRef.current)}</span>{(["x", "y", "width", "height", "rotation", "opacity"] as const).map(field => <button key={field} type="button" className={cn("rounded border px-1.5 py-0.5", (overlay.keyframes?.[field] ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => toggleOverlayKeyframe(overlay.id, field)} aria-label={`${(overlay.keyframes?.[field] ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} ${field} keyframe`}>{field}</button>)}{(["x", "y", "width", "height", "rotation", "opacity"] as const).map(field => { const frame = (overlay.keyframes?.[field] ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select key={`${field}-interpolation`} value={frame.interpolation} onChange={event => setOverlayKeyframeInterpolation(overlay.id, field, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label={`${field} overlay keyframe interpolation`}><option value="linear">{field}: linear</option><option value="ease-in">{field}: ease in</option><option value="ease-out">{field}: ease out</option><option value="ease-in-out">{field}: ease in/out</option><option value="hold">{field}: hold</option></select> : null; })}</div>
                   </div>)}
                 </div>
@@ -3730,7 +3825,7 @@ export function ClipEditor({
 
             {toolPanel === "transitions" ? (
               <div className="space-y-2.5 rounded-[12px] border border-line bg-card p-3">
-                <p className="text-[11px] text-dim">Select two overlapping visual clips in the timeline, then choose a transition.</p>
+                <p className="text-[11px] text-dim">Select two overlapping visual clips, choose a transition, or drag a library item onto either side of a compatible clip boundary.</p>
                 <div className="flex flex-wrap gap-1.5" aria-label="Transition library">
                   {(["dissolve", "cross-dissolve", "fade", "dip-black", "dip-white", "slide-left", "slide-right", "slide-up", "slide-down", "zoom-in", "zoom-out", "blur", "push", "spin", "wipe", "flash"] as const).map(kind => <button key={kind} type="button" disabled={normalizedSelected.length !== 2} onClick={() => addNormalizedTransition(kind)} className="rounded border border-line px-2 py-1 text-[10.5px] capitalize text-dim hover:border-accent hover:text-ink disabled:opacity-40" aria-label={`Add ${kind} transition`}>{kind.replaceAll("-", " ")}</button>)}
                 </div>
@@ -4081,7 +4176,7 @@ export function ClipEditor({
             </label>
           </div>
           <div style={{ minHeight: timelineHeight }} className="overflow-auto rounded-md" onDragOver={event => { if (event.dataTransfer.types.includes("application/x-xelvic-piece")) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }} onDrop={event => { event.preventDefault(); const pieceId = event.dataTransfer.getData("application/x-xelvic-piece"); if (pieceId) addPieceFromLibrary(pieceId); }}>
-          <Timeline pieces={pieces} overlays={overlays} audioLayers={[...music, ...(voice ? [voice] : [])]} normalizedTimeline={normalizedTimeline} markers={markers} onAddMarker={(time) => setMarkers(current => current.some(marker => Math.abs(marker - time) < 0.05) ? current : [...current, time].sort((a, b) => a - b))} onRemoveMarker={(time) => setMarkers(current => current.filter(marker => Math.abs(marker - time) >= 0.05))} inPoint={inPoint} outPoint={outPoint} onSetInPoint={(time) => setInPoint(Math.max(0, Math.min(outPoint ?? total, time)))} onSetOutPoint={(time) => setOutPoint(Math.max(inPoint ?? 0, Math.min(total, time)))} onClearRange={() => { setInPoint(undefined); setOutPoint(undefined); }} onTrackRename={(trackId, name) => setTrackNames(current => ({ ...current, [trackId]: name }))} trackCollapsed={trackCollapsed} onTrackCollapse={(trackId, collapsed) => setTrackCollapsed(current => ({ ...current, [trackId]: collapsed }))} onAddTrack={addNormalizedTrack} onTrackDelete={deleteNormalizedTrack} onTrackCloseGaps={closeNormalizedTrackGaps} normalizedSelected={normalizedSelected} onNormalizedSelect={(clipId, additive) => setNormalizedSelected(current => additive ? (current.includes(clipId) ? current.filter(id => id !== clipId) : [...current, clipId]) : [clipId])} onNormalizedDelete={deleteNormalizedSelection} onNormalizedDuplicate={duplicateNormalizedSelection} onNormalizedCopy={copyNormalizedSelection} onNormalizedPaste={pasteNormalizedClipboard} onNormalizedGroup={groupNormalizedSelection} onNormalizedUngroup={ungroupNormalizedSelection} onNormalizedSplit={splitNormalizedSelection} onAddTransition={addNormalizedTransition} onTransitionDuration={setNormalizedTransitionDuration} onRemoveTransition={removeNormalizedTransitions} snapping={snapping} onSnappingChange={setSnapping} trackHeights={trackHeights} onTrackHeightChange={(trackId, height) => setTrackHeights(current => ({ ...current, [trackId]: Math.max(24, Math.min(112, height)) }))} onTrackClipMove={moveNormalizedClip} onTrackClipTrim={trimNormalizedClip} onTrackFlags={(trackId, flags) => setTrackFlags(current => ({ ...current, [trackId]: { ...(current[trackId] ?? {}), ...flags } }))} onTrackReorder={(trackId, delta) => setTrackOrder(current => { const ids = current.length ? [...current] : (normalizedProject?.composition.tracks.map(track => track.id) ?? []); const index = ids.indexOf(trackId); const target = index + delta; if (index < 0 || target < 0 || target >= ids.length) return ids; [ids[index], ids[target]] = [ids[target], ids[index]]; return ids; })} selected={chosen} at={at} onSelect={(index) => { setChosen(index); setTool("clips"); }} onSeek={(time) => { stop(); seek(time); }} onTrim={trimOnTimeline} onReorder={reorderOnTimeline} />
+          <Timeline pieces={pieces} overlays={overlays} audioLayers={[...music, ...(voice ? [voice] : [])]} normalizedTimeline={normalizedTimeline} markers={markers} onAddMarker={addMarkerAt} onRemoveMarker={removeMarkerAt} inPoint={inPoint} outPoint={outPoint} onSetInPoint={(time) => setRangePoint("in", time)} onSetOutPoint={(time) => setRangePoint("out", time)} onClearRange={() => { setInPoint(undefined); setOutPoint(undefined); }} onTrackRename={(trackId, name) => setTrackNames(current => ({ ...current, [trackId]: name }))} trackCollapsed={trackCollapsed} onTrackCollapse={(trackId, collapsed) => setTrackCollapsed(current => ({ ...current, [trackId]: collapsed }))} onAddTrack={addNormalizedTrack} onTrackDelete={deleteNormalizedTrack} onTrackCloseGaps={closeNormalizedTrackGaps} normalizedSelected={normalizedSelected} onNormalizedSelect={(clipId, additive) => setNormalizedSelected(current => additive ? (current.includes(clipId) ? current.filter(id => id !== clipId) : [...current, clipId]) : [clipId])} onNormalizedDelete={deleteNormalizedSelection} onNormalizedRippleDelete={() => rippleDeleteNormalizedSelection("same-track")} onNormalizedDuplicate={duplicateNormalizedSelection} onNormalizedCopy={copyNormalizedSelection} onNormalizedPaste={pasteNormalizedClipboard} onNormalizedGroup={groupNormalizedSelection} onNormalizedUngroup={ungroupNormalizedSelection} onNormalizedSplit={splitNormalizedSelection} onAddTransition={addNormalizedTransition} onAddTransitionAt={(kind, outgoingId, incomingId) => { setNormalizedSelected([outgoingId, incomingId]); addNormalizedTransition(kind, [outgoingId, incomingId]); }} onTransitionDuration={setNormalizedTransitionDuration} onRemoveTransition={removeNormalizedTransitions} snapping={snapping} onSnappingChange={setSnapping} trackHeights={trackHeights} onTrackHeightChange={(trackId, height) => setTrackHeights(current => ({ ...current, [trackId]: Math.max(24, Math.min(112, height)) }))} onTrackClipMove={moveNormalizedClip} onTrackClipTrim={trimNormalizedClip} onTrackFlags={(trackId, flags) => setTrackFlags(current => ({ ...current, [trackId]: { ...(current[trackId] ?? {}), ...flags } }))} onTrackReorder={(trackId, delta) => setTrackOrder(current => { const ids = current.length ? [...current] : (normalizedProject?.composition.tracks.map(track => track.id) ?? []); const index = ids.indexOf(trackId); const target = index + delta; if (index < 0 || target < 0 || target >= ids.length) return ids; [ids[index], ids[target]] = [ids[target], ids[index]]; return ids; })} selected={chosen} at={at} onSelect={(index) => { setChosen(index); setTool("clips"); }} onSeek={(time) => { stop(); seek(time); }} onTrim={trimOnTimeline} onReorder={reorderOnTimeline} />
           </div>
           </div>
         </fieldset>

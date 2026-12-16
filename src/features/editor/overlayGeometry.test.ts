@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { VisualOverlay } from "./doc";
-import { nudgeOverlayAtTime, overlayGeometryAtTime, overlayLocalPoint, setOverlayGeometryAtTime } from "./overlayGeometry";
+import { nudgeOverlayAtTime, overlayGeometryAtTime, overlayLocalPoint, resetOverlayGeometry, setOverlayGeometryAtTime } from "./overlayGeometry";
 
 describe("overlayLocalPoint", () => {
   it("nudges the active keyframe without flattening the base transform", () => {
@@ -50,5 +50,11 @@ describe("overlayLocalPoint", () => {
     const next = setOverlayGeometryAtTime(item, 1, { opacity: 0.4 });
     expect(next.opacity).toBe(1);
     expect(next.keyframes?.opacity?.map(frame => frame.value)).toEqual([1, 0.4, 0.2]);
+  });
+  it("resets transform state without changing media timing or crop", () => {
+    const item = { id: "reset", file: new File([], "reset.png"), url: "blob:reset", start: 2, end: 4, x: 0.1, y: 0.2, width: 0.4, height: 0.2, rotation: 38, opacity: 0.4, anchorX: 0, anchorY: 1, flipX: true, flipY: true, crop: { x: 0.1, y: 0.2, width: 0.6, height: 0.5 }, keyframes: { x: [{ time: 2, value: 0.1, interpolation: "linear" as const }] } } as VisualOverlay;
+    const next = resetOverlayGeometry(item);
+    expect(next).toMatchObject({ x: 0.3, y: 0.4, width: 0.4, height: 0.2, rotation: 0, opacity: 1, anchorX: 0.5, anchorY: 0.5, flipX: false, flipY: false, start: 2, end: 4, crop: item.crop });
+    expect(next.keyframes).toBeUndefined();
   });
 });

@@ -41,6 +41,11 @@ describe("multi-track project state", () => {
     expect(initial.composition.clips[0]).toMatchObject({ trackId: "video", start: 0 });
     expect(removeEmptyProjectTrack(moved, "video").composition.tracks.map(item => item.id)).toEqual(["overlay"]);
   });
+  it("compacts persisted track order after removing an empty middle lane", () => {
+    const initial = addProjectTrack(addProjectTrack(project(), { ...track("middle"), order: 0 }), { ...track("last"), order: 0 });
+    const compacted = removeEmptyProjectTrack(initial, "middle");
+    expect(compacted.composition.tracks.map(item => [item.id, item.order])).toEqual([["video", 0], ["last", 1]]);
+  });
   it("protects locked and populated tracks and rejects incompatible moves", () => {
     const initial = project();
     expect(() => removeEmptyProjectTrack(initial, "video")).toThrow("clips first");
@@ -78,6 +83,13 @@ describe("multi-track project state", () => {
     expect(removeProjectClip(duplicated, "clip-copy").composition.clips.map(item => item.id)).toEqual(["clip"]);
     expect(initial.composition.tracks).toHaveLength(2);
   });
+  it("reorders by persisted track order rather than storage-array order", () => {
+    const initial = project();
+    const extra = { ...track("overlay"), order: 1 };
+    const unsorted = { ...initial, composition: { ...initial.composition, tracks: [extra, { ...initial.composition.tracks[0], order: 0 }] } };
+    const moved = reorderProjectTrack(unsorted, "video", 1);
+    expect(moved.composition.tracks.map(item => [item.id, item.order])).toEqual([["overlay", 0], ["video", 1]]);
+  });
   it("removes transitions that reference a removed clip", () => {
     const second = { ...clip, id: "clip-2", start: 5 };
     const withTransition = { ...project(), composition: {
@@ -88,6 +100,17 @@ describe("multi-track project state", () => {
     const next = removeProjectClip(withTransition, "clip");
     expect(next.composition.clips.map(item => item.id)).toEqual(["clip-2"]);
     expect(next.composition.transitions).toEqual([]);
+  });
+  it("drops only transitions invalidated by a clip move", () => {
+    const second = { ...clip, id: "clip-2", start: 4.5 };
+    const initial = { ...project(), composition: {
+      ...project().composition,
+      clips: [clip, second],
+      transitions: [{ id: "fade", outgoingId: "clip", incomingId: "clip-2", start: 4.5, duration: .5, kind: "dissolve" as const }],
+    } };
+    const moved = moveProjectClip(initial, "clip", "video", 8);
+    expect(moved.composition.clips.find(item => item.id === "clip")?.start).toBe(8);
+    expect(moved.composition.transitions).toEqual([]);
   });
 });
 

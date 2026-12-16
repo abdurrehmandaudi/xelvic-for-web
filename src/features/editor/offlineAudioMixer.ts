@@ -120,16 +120,24 @@ export async function openOfflineLayers(media: Media, layers: readonly Layer[], 
         if (blockEnd <= layer.at) continue;
         checkAbort();
         if (!entry.cursor) {
-          const input = new media.Input({ source: new media.BlobSource(layer.file), formats: media.ALL_FORMATS });
-          entry.input = input;
-          inputs.add(input);
-          const track = await input.getPrimaryAudioTrack();
-          if (!track && layer.optionalAudio) { await release(entry); continue; }
-          if (!track || !(await track.canDecode())) throw new Error(`The audio track ${layer.file.name} cannot be decoded.`);
-          // Container origin preserves delayed audio relative to its video.
-          const origin = await input.getFirstTimestamp();
-          const sink: AudioSampleSink = new media.AudioSampleSink(track);
-          entry.cursor = new LayerCursor(layer, origin, sink.samples(origin + (layer.sourceStart ?? 0), origin + (layer.sourceStart ?? 0) + layer.seconds));
+          try {
+            const input = new media.Input({ source: new media.BlobSource(layer.file), formats: media.ALL_FORMATS });
+            entry.input = input;
+            inputs.add(input);
+            const track = await input.getPrimaryAudioTrack();
+            if (!track && layer.optionalAudio) { await release(entry); continue; }
+            if (!track || !(await track.canDecode())) {
+              if (layer.optionalAudio) { await release(entry); continue; }
+              throw new Error(`The audio track ${layer.file.name} cannot be decoded.`);
+            }
+            // Container origin preserves delayed audio relative to its video.
+            const origin = await input.getFirstTimestamp();
+            const sink: AudioSampleSink = new media.AudioSampleSink(track);
+            entry.cursor = new LayerCursor(layer, origin, sink.samples(origin + (layer.sourceStart ?? 0), origin + (layer.sourceStart ?? 0) + layer.seconds));
+          } catch (error) {
+            if (layer.optionalAudio) { await release(entry); continue; }
+            throw error;
+          }
         }
         await entry.cursor.mix(block, timestamp, rate, checkAbort);
         if (blockEnd >= layer.at + layer.seconds) await release(entry);

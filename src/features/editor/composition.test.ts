@@ -56,6 +56,10 @@ describe("composition evaluation", () => {
     const audio = { ...clip("audio", "sound", "audio"), start: 0, duration: 2, sourceStart: 0, sourceEnd: 2, fadeIn: -0.1 };
     expect(() => prepareComposition(project([track("sound", 0, "audio")], [audio]))).toThrow(/fadeIn/);
   });
+  it("rejects malformed normalized effect animation before evaluation", () => {
+    const a = { ...clip("effect-invalid", "one"), effectAmount: { value: Number.NaN } };
+    expect(() => prepareComposition(project([track("one", 0)], [a]))).toThrow(/finite/);
+  });
   it("carries effect intensity keyframes into normalized evaluation and rendering", () => {
     const a = { ...clip("effect", "one"), effect: "grayscale" as const, effectAmount: { value: 0, keyframes: [{ time: 2, value: 0, interpolation: "linear" as const }, { time: 6, value: 1, interpolation: "linear" as const }] } };
     const evaluated = prepareComposition(project([track("one", 0)], [a]))(4);

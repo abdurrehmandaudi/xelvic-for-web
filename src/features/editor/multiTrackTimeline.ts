@@ -6,6 +6,13 @@ export interface TimelineRow {
   clips: readonly CompositionClip[];
 }
 
+export interface TimelineGap {
+  trackId: string;
+  start: number;
+  end: number;
+  duration: number;
+}
+
 export interface MultiTrackTimelineState {
   project: StudioProject;
   selectedClipIds: readonly string[];
@@ -17,14 +24,48 @@ export interface MultiTrackTimelineState {
 
 export type RippleDeletePolicy = "same-track" | "linked-group";
 
+export interface TimelineRange {
+  inPoint?: number;
+  outPoint?: number;
+}
+
+/** Add a sorted, clamped marker without creating near-duplicate markers. */
+export function addTimelineMarker(markers: readonly number[], time: number, duration: number, tolerance = 0.05): number[] {
+  if (!Number.isFinite(time) || !Number.isFinite(duration) || duration < 0 || !Number.isFinite(tolerance) || tolerance < 0) throw new RangeError("Timeline marker values must be finite.");
+  const clamped = Math.max(0, Math.min(duration, time));
+  if (markers.some(marker => Number.isFinite(marker) && Math.abs(marker - clamped) <= tolerance)) return [...markers].filter(Number.isFinite).sort((a, b) => a - b);
+  return [...markers, clamped].filter(Number.isFinite).sort((a, b) => a - b);
+}
+
+/** Remove a marker by the same tolerance used for insertion. */
+export function removeTimelineMarker(markers: readonly number[], time: number, tolerance = 0.05): number[] {
+  if (!Number.isFinite(time) || !Number.isFinite(tolerance) || tolerance < 0) throw new RangeError("Timeline marker values must be finite.");
+  return markers.filter(marker => Number.isFinite(marker) && Math.abs(marker - time) > tolerance).sort((a, b) => a - b);
+}
+
+/** Set an in/out point while preserving a valid ordered export range. */
+export function setTimelineRange(range: TimelineRange, point: "in" | "out", time: number, duration: number): TimelineRange {
+  if (!Number.isFinite(time) || !Number.isFinite(duration) || duration < 0) throw new RangeError("Timeline range values must be finite.");
+  const clamped = Math.max(0, Math.min(duration, time));
+  const existingIn = range.inPoint == null ? undefined : Math.max(0, Math.min(duration, range.inPoint));
+  const existingOut = range.outPoint == null ? undefined : Math.max(0, Math.min(duration, range.outPoint));
+  if (point === "in") return { inPoint: Math.min(clamped, existingOut ?? duration), ...(existingOut == null ? {} : { outPoint: existingOut }) };
+  return { ...(existingIn == null ? {} : { inPoint: existingIn }), outPoint: Math.max(clamped, existingIn ?? 0) };
+}
+
 export function createMultiTrackTimeline(project: StudioProject, state: Partial<Omit<MultiTrackTimelineState, "project">> = {}): MultiTrackTimelineState {
   const first = project.composition.tracks.slice().sort((a, b) => a.order - b.order)[0];
+  const trackIds = new Set(project.composition.tracks.map(track => track.id));
+  const clipIds = new Set(project.composition.clips.map(clip => clip.id));
+  const duration = project.composition.clips.reduce((end, clip) => Math.max(end, clip.start + clip.duration), 0);
+  const requestedPlayhead = Number(state.playhead);
+  const requestedZoom = Number(state.zoom);
   return {
     project,
-    selectedClipIds: state.selectedClipIds ?? [],
-    selectedTrackId: state.selectedTrackId ?? first?.id ?? null,
-    playhead: Math.max(0, state.playhead ?? 0),
-    zoom: Math.max(0.1, state.zoom ?? 1),
+    selectedClipIds: [...new Set((state.selectedClipIds ?? []).filter(id => clipIds.has(id)))],
+    selectedTrackId: state.selectedTrackId && trackIds.has(state.selectedTrackId) ? state.selectedTrackId : first?.id ?? null,
+    playhead: Number.isFinite(requestedPlayhead) ? Math.max(0, Math.min(duration, requestedPlayhead)) : 0,
+    zoom: Number.isFinite(requestedZoom) ? Math.max(0.1, requestedZoom) : 1,
     snapping: state.snapping ?? true,
   };
 }
@@ -34,6 +75,26 @@ export function timelineRows(project: StudioProject): TimelineRow[] {
     track,
     clips: project.composition.clips.filter(clip => clip.trackId === track.id).sort((a, b) => a.start - b.start || a.id.localeCompare(b.id)),
   }));
+}
+
+/** Return meaningful empty intervals between clips on one normalized track. */
+export function timelineGaps(project: StudioProject, trackId: string, tolerance = 0.08): TimelineGap[] {
+  if (!Number.isFinite(tolerance) || tolerance < 0) throw new RangeError("Gap tolerance must be finite.");
+  const clips = project.composition.clips
+    .filter(clip => clip.trackId === trackId)
+    .sort((left, right) => left.start - right.start || left.id.localeCompare(right.id));
+  const gaps: TimelineGap[] = [];
+  if (clips.length && clips[0].start > tolerance) {
+    gaps.push({ trackId, start: 0, end: clips[0].start, duration: clips[0].start });
+  }
+  for (let index = 1; index < clips.length; index += 1) {
+    const previous = clips[index - 1];
+    const current = clips[index];
+    const start = previous.start + previous.duration;
+    const end = current.start;
+    if (end - start > tolerance) gaps.push({ trackId, start, end, duration: end - start });
+  }
+  return gaps;
 }
 
 /** Find the closest clip edge, preserving intentional overlaps unless within tolerance. */
@@ -133,7 +194,16 @@ export function rippleDeleteTimelineSelection(state: MultiTrackTimelineState, po
       .reduce((total, range) => total + range.end - range.start, 0);
     return shift ? { ...clip, start: Math.max(0, clip.start - shift) } : clip;
   });
-  const transitions = state.project.composition.transitions?.filter(item => !ids.has(item.outgoingId) && !ids.has(item.incomingId));
+  const byId = new Map(clips.map(item => [item.id, item]));
+  const transitions = state.project.composition.transitions?.filter(item => {
+    if (ids.has(item.outgoingId) || ids.has(item.incomingId)) return false;
+    const outgoing = byId.get(item.outgoingId);
+    const incoming = byId.get(item.incomingId);
+    if (!outgoing || !incoming || outgoing.trackId !== incoming.trackId || outgoing.kind === "audio" || incoming.kind === "audio") return false;
+    const overlapStart = Math.max(outgoing.start, incoming.start);
+    const overlapEnd = Math.min(outgoing.start + outgoing.duration, incoming.start + incoming.duration);
+    return item.start >= overlapStart - 1e-7 && item.start + item.duration <= overlapEnd + 1e-7;
+  });
   const project = { ...state.project, composition: { ...state.project.composition, clips, transitions }, modifiedAt: Date.now() };
   return { ...state, project, selectedClipIds: [], playhead: Math.max(0, state.playhead) };
 }

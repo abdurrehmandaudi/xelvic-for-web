@@ -1,0 +1,509 @@
+The one hundred photographs the puzzle levels cut up.
+
+Every file here was downloaded on 2026-11-12 from Openverse, filtered to
+CC0 (public-domain dedication, commercial use and modification allowed), then
+centre-cropped square and resized to 720 px WebP. All one hundred are CC0, so
+nothing here obliges a credit inside the app — this file exists so that any
+photograph can still be traced to its source. The subject line is what the
+search asked for; the title, creator and licence are the work's own. Files are
+in level order: level N cuts up pNNN.webp.
+
+p001.webp  lion
+  Lion Mane — by Lemuel Butler
+  licence: cc0 1.0
+  https://stocksnap.io/photo/lion-mane-93A786E5ED
+
+p002.webp  tiger
+  Tiger Animal — by Skitter Photo
+  licence: cc0 1.0
+  https://stocksnap.io/photo/tiger-animal-6DAD1FF44B
+
+p003.webp  zebra standing savanna
+  Family zebra stand grassy savanna — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/3305491/free-photo-image-animal-safari-animals-africa
+
+p004.webp  giraffe
+  Giraffe Animal — by Gary Bendig
+  licence: cc0 1.0
+  https://stocksnap.io/photo/giraffe-animal-PI65INGJA5
+
+p005.webp  zebra
+  Zebras Animals — by Dave Meier
+  licence: cc0 1.0
+  https://stocksnap.io/photo/zebras-animals-CADB5E0C6C
+
+p006.webp  monkey
+  Gorilla Monkey — by Kelly Sikkema
+  licence: cc0 1.0
+  https://stocksnap.io/photo/gorilla-monkey-69H124AYVR
+
+p007.webp  panda
+  Panda Bear — by World Wildlife
+  licence: cc0 1.0
+  https://stocksnap.io/photo/panda-bear-PCTIVNAR2B
+
+p008.webp  koala
+  Koala Animal — by Les Anderson
+  licence: cc0 1.0
+  https://stocksnap.io/photo/koala-animal-TRAV7Y1CWX
+
+p009.webp  kangaroo
+  Australia Kangaroo — by Ethan Brooke
+  licence: cc0 1.0
+  https://stocksnap.io/photo/australia-kangaroo-TLPNSNYHAR
+
+p010.webp  penguin
+  Penguin Bird — by Jay Ruzesky
+  licence: cc0 1.0
+  https://stocksnap.io/photo/penguin-bird-1S833P58D0
+
+p011.webp  owl
+  Owl Bird — by Leeroy
+  licence: cc0 1.0
+  https://stocksnap.io/photo/owl-bird-ROZ6I3LEBW
+
+p012.webp  parrot
+  Green Parrot — by Ruth Caron
+  licence: cc0 1.0
+  https://stocksnap.io/photo/green-parrot-FE9E922C69
+
+p013.webp  flamingo
+  Flamingo Beak — by Joe Ridley/Beth Martin
+  licence: cc0 1.0
+  https://stocksnap.io/photo/flamingo-beak-L3YL79DEUB
+
+p014.webp  peacock
+  Peacock Bird — by Dean Nahum
+  licence: cc0 1.0
+  https://stocksnap.io/photo/peacock-bird-0KD5KQ2Y5W
+
+p015.webp  dolphin
+  Free dolphin swimming portrait photo — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/5921541/photo-image-public-domain-nature-water
+
+p016.webp  whale
+  Whale Fish — by Thomas Kelley
+  licence: cc0 1.0
+  https://stocksnap.io/photo/whale-fish-46JV8KAX2S
+
+p017.webp  sea turtle
+  Sea Turtle — by Jeremy Bishop
+  licence: cc0 1.0
+  https://stocksnap.io/photo/sea-turtle-18PXAI1ZTV
+
+p018.webp  crab close up
+  Free crab image — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/5916792/free-crab-image-public-domain-nature-cc0-photo
+
+p019.webp  octopus sea animal
+  Free octopus image — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/5922107/photo-image-background-public-domain-ocean
+
+p020.webp  butterfly flower closeup
+  Butterfly Insect — by Macro Mama
+  licence: cc0 1.0
+  https://stocksnap.io/photo/butterfly-insect-AJ8JCIDFHX
+
+p021.webp  ladybug
+  Ladybug Ladybird — by Aaron Burden
+  licence: cc0 1.0
+  https://stocksnap.io/photo/ladybug-ladybird-90WPONXF61
+
+p022.webp  bee
+  Bee Flower — by Bob Richards
+  licence: cc0 1.0
+  https://stocksnap.io/photo/bee-flower-Y6D78CWBC5
+
+p023.webp  frog pond
+  Free frog pond — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/5907665/free-frog-the-pond-public-domain-cc0-photo
+
+p024.webp  rabbit grass
+  Animals Rabbits — by Ray Hennessy
+  licence: cc0 1.0
+  https://stocksnap.io/photo/animals-rabbits-OGSPXCGUXJ
+
+p025.webp  horse
+  Horse Equine — by Travel Photographer
+  licence: cc0 1.0
+  https://stocksnap.io/photo/horse-equine-GTI8HDGB8Q
+
+p026.webp  cow
+  Baby Cow — by World Wildlife
+  licence: cc0 1.0
+  https://stocksnap.io/photo/baby-cow-GOWNUQS3L9
+
+p027.webp  sheep
+  Sheep Animals — by Blake Verdoorn
+  licence: cc0 1.0
+  https://stocksnap.io/photo/sheep-animals-9NRW55A25D
+
+p028.webp  goat
+  Goats Animals — by Jarren Simmons
+  licence: cc0 1.0
+  https://stocksnap.io/photo/goats-animals-TXSOV70D8E
+
+p029.webp  pig farm animal
+  Cute pig, farm animal portrait — by U.S. Department of Agriculture
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/8733828/photo-image-face-public-domain-cute
+
+p030.webp  chicken
+  Fork Chicken — by JESHOOTS.com
+  licence: cc0 1.0
+  https://stocksnap.io/photo/fork-chicken-FDCDEAE61C
+
+p031.webp  duck
+  Animals Ducks — by Roksolana Zasiadko
+  licence: cc0 1.0
+  https://stocksnap.io/photo/animals-ducks-LCHDX82YMH
+
+p032.webp  tabby cat
+  Outdoor tabby cat, animal image — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/6042621/photo-image-public-domain-cat-cute
+
+p033.webp  golden retriever dog
+  Free golden retriever dog lying — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/5927373/photo-image-background-public-domain-wood
+
+p034.webp  fox
+  Fox Animal — by Francisco Moreno
+  licence: cc0 1.0
+  https://stocksnap.io/photo/fox-animal-QB1C0N09JQ
+
+p035.webp  deer
+  Deer Grass — by Burst
+  licence: cc0 1.0
+  https://stocksnap.io/photo/deer-grass-D7FP9XGAVB
+
+p036.webp  squirrel
+  Squirrel Nature — by Macro Mama
+  licence: cc0 1.0
+  https://stocksnap.io/photo/squirrel-nature-XT2APRFPRO
+
+p037.webp  hedgehog
+  Hedgehog background — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/6034115/photo-image-background-public-domain-cute
+
+p038.webp  brown bear
+  Brown Bear — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/5969975/brown-bear
+
+p039.webp  camel
+  Camels Desert — by Jos� Mart�n
+  licence: cc0 1.0
+  https://stocksnap.io/photo/camels-desert-5C05B478CB
+
+p040.webp  polar bear
+  Free polar bear image — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/5904566/photo-image-background-public-domain-nature
+
+p041.webp  rainbow
+  Rainbow Sky — by Abigail Keenan
+  licence: cc0 1.0
+  https://stocksnap.io/photo/rainbow-sky-XLZH9NMVAF
+
+p042.webp  waterfall
+  Waterfall Green — by Skitter Photo
+  licence: cc0 1.0
+  https://stocksnap.io/photo/waterfall-green-ADB384A0E3
+
+p043.webp  sunflower
+  Sunflowers Flowers — by Skitter Photo
+  licence: cc0 1.0
+  https://stocksnap.io/photo/sunflowers-flowers-GLFUMCCQXI
+
+p044.webp  rose
+  Roses Flowers — by Josh Felise
+  licence: cc0 1.0
+  https://stocksnap.io/photo/roses-flowers-ZNN96DDKLT
+
+p045.webp  tulip
+  Tulips Flowers — by Alisa Anton
+  licence: cc0 1.0
+  https://stocksnap.io/photo/tulips-flowers-U5LYW9UWS0
+
+p046.webp  saguaro cactus
+  Saguaro cactus. NPS photo.59 — by National Park Service
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/4224985/photo-image-texture-public-domain-plant
+
+p047.webp  palm tree
+  Palm Trees — by Matt Moloney
+  licence: cc0 1.0
+  https://stocksnap.io/photo/palm-trees-OV6EQILVOC
+
+p048.webp  forest path
+  Forest Path — by Free Nature Stock
+  licence: cc0 1.0
+  https://stocksnap.io/photo/forest-path-AXOFGKXCSI
+
+p049.webp  beach
+  Beach Shore — by Ian Schneider
+  licence: cc0 1.0
+  https://stocksnap.io/photo/beach-shore-I3QWA2OLLM
+
+p050.webp  mountain
+  Landscape Mountains — by Julia Caesar
+  licence: cc0 1.0
+  https://stocksnap.io/photo/landscape-mountains-RKS9M8PY0X
+
+p051.webp  snowy forest
+  Snowy forest, 1900 - 1937 — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/8863943/snowy-forest-1900-1937-eero-jarnefelt
+
+p052.webp  autumn leaves
+  Autumn Leaves — by Flo Dahm
+  licence: cc0 1.0
+  https://stocksnap.io/photo/autumn-leaves-VWCAICDB8W
+
+p053.webp  cherry blossom
+  Cherry Blossom — by Bonnie Moreland
+  licence: cc0 1.0
+  https://stocksnap.io/photo/cherry-blossom-NFZY0LCRS6
+
+p054.webp  flower field
+  Flowers Field — by Kien Do
+  licence: cc0 1.0
+  https://stocksnap.io/photo/flowers-field-0O4GD7QTSW
+
+p055.webp  fire truck
+  Fire truck, rescue operations — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/6027750/photo-image-public-domain-fire-free
+
+p056.webp  school bus
+  Free school bus image — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/5925356/photo-image-light-public-domain-logo
+
+p057.webp  steam train
+  Steam train — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/6018455/steam-train-free-public-domain-cc0-photo
+
+p058.webp  airplane flying sky
+  Airplane flying sky — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/6019830/photo-image-public-domain-sky-free
+
+p059.webp  helicopter
+  Pilot Helicopter — by Richard Revel
+  licence: cc0 1.0
+  https://stocksnap.io/photo/pilot-helicopter-Y30N7QUHIC
+
+p060.webp  rocket launch
+  Rocket Launch — by SpaceX
+  licence: cc0 1.0
+  https://stocksnap.io/photo/rocket-launch-7V1JEO2YXQ
+
+p061.webp  sailboat
+  Mast Sailboat — by Leeroy
+  licence: cc0 1.0
+  https://stocksnap.io/photo/mast-sailboat-IL96IIYTML
+
+p062.webp  bicycle
+  Speedbike Bicycle — by Paul Filitchkin
+  licence: cc0 1.0
+  https://stocksnap.io/photo/speedbike-bicycle-6B6C7FF9C1
+
+p063.webp  motorcycle
+  Motorcycle Motorbike — by Michal Kulesza
+  licence: cc0 1.0
+  https://stocksnap.io/photo/motorcycle-motorbike-1ES1UBPHYX
+
+p064.webp  tractor
+  Tractor Farm — by Xavi Moll
+  licence: cc0 1.0
+  https://stocksnap.io/photo/tractor-farm-ZPA56I9AW1
+
+p065.webp  hot air balloon
+  Free hot air balloon dawn — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/5907319/photo-image-public-domain-free-travel
+
+p066.webp  strawberry
+  Strawberry Food — by Suzy Hazelwood
+  licence: cc0 1.0
+  https://stocksnap.io/photo/strawberry-food-PROXEBKRSP
+
+p067.webp  watermelon
+  Watermelon Fruits — by JESHOOTS.com
+  licence: cc0 1.0
+  https://stocksnap.io/photo/watermelon-fruits-30C9EB71DC
+
+p068.webp  pineapple
+  Pineapple Fruit — by Patrycja Tomaszczyk
+  licence: cc0 1.0
+  https://stocksnap.io/photo/pineapple-fruit-X0EC2UF71G
+
+p069.webp  cherries
+  Cherry Cherries — by Negative Space
+  licence: cc0 1.0
+  https://stocksnap.io/photo/cherry-cherries-MYRKEUABZY
+
+p070.webp  ice cream cone
+  Vanilla ice-cream cone — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/3286282/free-photo-image-ice-cream-cookie-pink
+
+p071.webp  cupcake
+  Cupcakes Icing — by Brian Chan
+  licence: cc0 1.0
+  https://stocksnap.io/photo/cupcakes-icing-KDOALRLDV8
+
+p072.webp  pizza
+  Pizza Cheese — by Krzysztof Puszczyński
+  licence: cc0 1.0
+  https://stocksnap.io/photo/pizza-cheese-9IKVHJPX82
+
+p073.webp  pancakes
+  Breakfast Pancakes — by Marcin Milewski
+  licence: cc0 1.0
+  https://stocksnap.io/photo/breakfast-pancakes-RLOLDF9IQ4
+
+p074.webp  donut
+  Donut Dessert — by Thomas Kelley
+  licence: cc0 1.0
+  https://stocksnap.io/photo/donut-dessert-UIFVOYFRW1
+
+p075.webp  cookies
+  Oreos Cookies — by Patryk Dziejma
+  licence: cc0 1.0
+  https://stocksnap.io/photo/oreos-cookies-MSKF90JOSH
+
+p076.webp  birthday cake
+  Birthday Cake — by Altered Reality
+  licence: cc0 1.0
+  https://stocksnap.io/photo/birthday-cake-W7T1J6B7DM
+
+p077.webp  full moon night sky
+  Full Moon — by Jeff Hollett
+  licence: cc0 1.0
+  https://stocksnap.io/photo/full-moon-VBTB5W32OV
+
+p078.webp  planet earth
+  Planet Earth — by NASA
+  licence: cc0 1.0
+  https://stocksnap.io/photo/planet-earth-KGSTJH2CB7
+
+p079.webp  milky way stars
+  Blue Night — by Free Nature Stock
+  licence: cc0 1.0
+  https://stocksnap.io/photo/blue-night-KHM8QPLLYA
+
+p080.webp  astronaut
+  Astronaut Helmet — by NASA
+  licence: cc0 1.0
+  https://stocksnap.io/photo/astronaut-helmet-FRO30GHJAP
+
+p081.webp  telescope observatory
+  Night Sky Festival 2018-Sky's Limit — by National Park Service
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/8729930/night-sky-festival-2018-skys-the-limit
+
+p082.webp  castle tower medieval
+  Architecture Church — by Sergei Gussev
+  licence: cc0 1.0
+  https://stocksnap.io/photo/architecture-church-KABEU60DEX
+
+p083.webp  lighthouse sea
+  Lighthouse Sea — by Matt Bango
+  licence: cc0 1.0
+  https://stocksnap.io/photo/lighthouse-sea-RBMLH1UMSI
+
+p084.webp  windmill
+  Windmills Blue — by Karsten W�rth
+  licence: cc0 1.0
+  https://stocksnap.io/photo/windmills-blue-6J07DC3OTC
+
+p085.webp  stone arch bridge
+  Bridge River — by Sergei Gussev
+  licence: cc0 1.0
+  https://stocksnap.io/photo/bridge-river-HIZJS6DHUY
+
+p086.webp  london eye ferris wheel
+  London Eye ferris wheel sunny — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/6079287/photo-image-public-domain-london
+
+p087.webp  carousel
+  Carnival Carousel — by Mihai Vlasceanu
+  licence: cc0 1.0
+  https://stocksnap.io/photo/carnival-carousel-N0KS0SFLO2
+
+p088.webp  kite flying beach
+  Spectacular kites all varieties sizes — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/4021161/photo-image-light-abstract-summer
+
+p089.webp  umbrella
+  Umbrellas Sky — by Adrianna Calvo
+  licence: cc0 1.0
+  https://stocksnap.io/photo/umbrellas-sky-MIFDXUR2VY
+
+p090.webp  colorful balloons
+  Colorful Balloon — by Andreas Weiland
+  licence: cc0 1.0
+  https://stocksnap.io/photo/colorful-balloon-GQ6GCC0BK8
+
+p091.webp  soccer ball grass
+  Free closeup soccer ball grass — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/5916861/image-public-domain-green-free
+
+p092.webp  plush teddy bear
+  untitled — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/6048128/free-public-domain-cc0-photo
+
+p093.webp  toy robot
+  Wall-E figurine toy, robot animation — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/6112097/photo-image-wallpaper-public-domain-cute
+
+p094.webp  drum
+  Drums Cymbals — by Brad Stallcup
+  licence: cc0 1.0
+  https://stocksnap.io/photo/drums-cymbals-ELW9FK5JKL
+
+p095.webp  guitar
+  Musicians Guitars — by Mike Giles
+  licence: cc0 1.0
+  https://stocksnap.io/photo/musicians-guitars-L3L1V89NLF
+
+p096.webp  piano
+  Piano Music — by Ian Prince
+  licence: cc0 1.0
+  https://stocksnap.io/photo/piano-music-ZKCAWAC91T
+
+p097.webp  paint palette
+  Watercolor paint palette background — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/5916348/image-background-aesthetic-watercolor
+
+p098.webp  child playing
+  Child Playing — by Samantha Sophia
+  licence: cc0 1.0
+  https://stocksnap.io/photo/child-playing-XK8DG4CAGA
+
+p099.webp  children running
+  Happy African children running - — by unknown
+  licence: cc0 1.0
+  https://www.rawpixel.com/image/6111408/photo-image-public-domain-kid-people
+
+p100.webp  family picnic
+  Family Portrait — by Family Moments
+  licence: cc0 1.0
+  https://stocksnap.io/photo/family-portrait-OIUD9DEKPG

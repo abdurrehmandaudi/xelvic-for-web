@@ -54,15 +54,22 @@ export function silentAudioBlockFrames(startFrame: number, endFrame: number, blo
 /** Ensure normalized export composition still contains every editable recipe item. */
 export function validateCompositionCoverage(recipe: Recipe, composition: CompositionProject): void {
   const expected = [
-    ...recipe.pieces.map(item => item.id),
-    ...(recipe.overlays ?? []).map(item => item.id),
-    ...recipe.music.map(item => item.id),
-    ...(recipe.voice ? [recipe.voice.id] : []),
-    ...recipe.words.map(item => item.id),
+    ...recipe.pieces.map(item => ({ id: item.id, kind: "video" as const })),
+    ...(recipe.overlays ?? []).map(item => ({ id: item.id, kind: item.kind === "video" ? "video" as const : "image" as const })),
+    ...recipe.music.map(item => ({ id: item.id, kind: "audio" as const })),
+    ...(recipe.voice ? [{ id: recipe.voice.id, kind: "audio" as const }] : []),
+    ...recipe.words.map(item => ({ id: item.id, kind: "text" as const })),
   ];
+  const expectedById = new Map(expected.map(item => [item.id, item.kind]));
   const present = new Set(composition.clips.map(item => item.id));
-  const missing = expected.filter(id => !present.has(id));
-  if (missing.length) throw new Error(`Export composition omitted editor items: ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? "…" : ""}.`);
+  const duplicateIds = composition.clips.filter((item, index, all) => all.findIndex(candidate => candidate.id === item.id) !== index).map(item => item.id);
+  if (duplicateIds.length) throw new Error(`Export composition contains duplicate clip IDs: ${[...new Set(duplicateIds)].slice(0, 5).join(", ")}.`);
+  const missing = expected.filter(item => !present.has(item.id));
+  if (missing.length) throw new Error(`Export composition omitted editor items: ${missing.slice(0, 5).map(item => item.id).join(", ")}${missing.length > 5 ? "…" : ""}.`);
+  const unknown = composition.clips.filter(item => !expectedById.has(item.assetId));
+  if (unknown.length) throw new Error(`Export composition references unknown media: ${unknown.slice(0, 5).map(item => item.assetId).join(", ")}${unknown.length > 5 ? "…" : ""}.`);
+  const incompatible = composition.clips.filter(item => expectedById.get(item.assetId) !== item.kind);
+  if (incompatible.length) throw new Error(`Export composition media kinds do not match editor assets: ${incompatible.slice(0, 5).map(item => item.id).join(", ")}.`);
 }
 
 /**
@@ -73,14 +80,10 @@ export function validateCompositionCoverage(recipe: Recipe, composition: Composi
 export function validateOfflinePrototype(recipe: Recipe, options: OfflineExportOptions): void {
   if (!Number.isFinite(options.masterGain ?? 1) || (options.masterGain ?? 1) < 0 || (options.masterGain ?? 1) > 1) throw new Error("Master volume must be between 0 and 1.");
   const settings = normalizeExportSettings({ width: options.width, height: options.height, fps: options.fps, ...options.settings });
-  options.width = settings.width;
-  options.height = settings.height;
-  options.fps = settings.fps;
   if (!recipe.pieces.length) throw new Error("At least one video clip is required.");
   recipe.pieces.forEach(validatePieceTiming);
-  if (!Number.isInteger(options.width) || !Number.isInteger(options.height) || options.width < 2 || options.height < 2 ||
-      options.width % 2 || options.height % 2) {
-    throw new Error("Export requires positive even dimensions.");
+  if (settings.width !== options.width || settings.height !== options.height || settings.fps !== options.fps) {
+    throw new Error("Export settings must be normalized before encoding.");
   }
   const duration = runLength(recipe.pieces);
   if (!Number.isFinite(duration) || duration <= 0) throw new Error("Export requires a positive finite duration.");
@@ -192,15 +195,18 @@ export async function exportOfflinePrototype(recipe: Recipe, options: OfflineExp
     // probing before Output.start keeps the muxed duration video-only instead
     // of manufacturing a phantom audio timeline.
     const probeAudioTrack = async (file: File) => {
+      checkAbort();
       const probe = new media.Input({ source: new media.BlobSource(file), formats: media.ALL_FORMATS });
-      try { return await probe.getPrimaryAudioTrack(); }
+      try { const track = await probe.getPrimaryAudioTrack(); checkAbort(); return track; }
       finally { probe.dispose(); }
     };
     let hasAudioTrack = false;
     for (const piece of recipe.pieces) {
+      checkAbort();
       if (!piece.muted && await probeAudioTrack(piece.file)) { hasAudioTrack = true; break; }
     }
     for (const layer of layers) {
+      checkAbort();
       if (await probeAudioTrack(layer.file)) hasAudioTrack = true;
       else if (!layer.optionalAudio) throw new Error(`The audio track ${layer.file.name} could not be decoded.`);
     }

@@ -19,4 +19,8 @@ describe("original clip audio envelope", () => {
     applyPieceAudioGain(panned, { ...piece, pan: 1 }, 1, 1);
     expect([...panned]).toEqual([0, 0, 0.5, 1]);
   });
+
+  it("rejects non-finite pan before it can poison stereo PCM", () => {
+    expect(() => applyPieceAudioGain(new Float32Array([1, 1]), { ...piece, pan: Number.NaN }, 1, 1)).toThrow(/pan must be finite/);
+  });
 });

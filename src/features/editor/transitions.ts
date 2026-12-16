@@ -2,6 +2,17 @@
 export type TransitionKind = "dissolve" | "cross-dissolve" | "fade" | "dip-black" | "dip-white" | "slide-left" | "slide-right" | "slide-up" | "slide-down" | "zoom-in" | "zoom-out" | "blur" | "push" | "spin" | "wipe" | "flash";
 export interface TransitionMix { outgoing: number; incoming: number; overlay: number; overlayColor: string }
 
+export interface TransitionDropTarget { id: string }
+
+/** Resolve the clip pair targeted by a transition-library drop. */
+export function transitionDropPair(clientX: number, left: number, width: number, clip: TransitionDropTarget, previous?: TransitionDropTarget, next?: TransitionDropTarget): { outgoingId: string; incomingId: string } | null {
+  if (![clientX, left, width].every(Number.isFinite) || width <= 0 || (!previous && !next)) return null;
+  const before = previous !== undefined && clientX - left < width / 2;
+  const outgoing = before ? previous : clip;
+  const incoming = before ? clip : next;
+  return outgoing && incoming ? { outgoingId: outgoing.id, incomingId: incoming.id } : null;
+}
+
 /**
  * Compute the two layer opacities for a transition. The returned values are
  * evaluated at project time by preview and export callers alike. A caller must

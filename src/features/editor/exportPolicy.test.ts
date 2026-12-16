@@ -67,6 +67,30 @@ describe("export track policy", () => {
     expect(next.music).toHaveLength(0);
     expect(recipe.overlays).toHaveLength(2);
   });
+  it("fails closed for stale clips or tracks during normalized recovery", () => {
+    const composition = base([{ id: "primary-video", kind: "visual", order: 0, hidden: false, muted: false, solo: false, locked: false }]);
+    expect(isVisualClipVisible("missing", composition)).toBe(false);
+    expect(visibleOverlaysInTrackOrder(recipe.overlays!, composition)).toEqual([]);
+    expect(visibleWordsInTrackOrder(recipe.words, composition)).toEqual([]);
+  });
+  it("does not render visual IDs assigned to audio tracks", () => {
+    const composition = base([
+      { id: "primary-video", kind: "visual", order: 0, hidden: false, muted: false, solo: false, locked: false },
+      { id: "audio-track", kind: "audio", order: 1, hidden: false, muted: false, solo: false, locked: false },
+    ]);
+    composition.clips = composition.clips.map(clip => clip.id === "visible" ? { ...clip, trackId: "audio-track" } : clip);
+    expect(isVisualClipVisible("visible", composition)).toBe(false);
+    expect(visibleOverlaysInTrackOrder(recipe.overlays!, composition)).toEqual([]);
+  });
+  it("does not render non-visual clip kinds even on a visual track", () => {
+    const composition = base([
+      { id: "primary-video", kind: "visual", order: 0, hidden: false, muted: false, solo: false, locked: false },
+      { id: "visible-track", kind: "visual", order: 1, hidden: false, muted: false, solo: false, locked: false },
+    ]);
+    composition.clips = composition.clips.map(clip => clip.id === "visible" ? { ...clip, kind: "audio" as const } : clip);
+    expect(isVisualClipVisible("visible", composition)).toBe(false);
+    expect(visibleOverlaysInTrackOrder(recipe.overlays!, composition)).toEqual([]);
+  });
   it("retains hidden video audio while keeping the video invisible, and respects mute", () => {
     const composition = base([
       { id: "primary-video", kind: "visual", order: 0, hidden: false, muted: false, solo: false, locked: false },
@@ -99,12 +123,38 @@ describe("export track policy", () => {
     composition.clips.find(clip => clip.id === "music")!.start = 1.5;
     composition.clips.find(clip => clip.id === "music")!.duration = 0.75;
     const word = { id: "word", assetId: "word", trackId: "text-overlay", kind: "text" as const, start: 2, duration: 0.5, sourceStart: 0, sourceEnd: 0.5, speed: 1, transform: { x: { value: .5 }, y: { value: .5 }, width: { value: 1 }, height: { value: 1 }, rotation: { value: 0 }, opacity: { value: 1 } }, volume: { value: 0 } };
-    composition.tracks.push({ id: "text-overlay", kind: "visual", order: 4, hidden: false, muted: false, solo: false, locked: false });
-    composition.clips.push(word);
-    const next = applyExportTimelinePolicy(recipe, composition);
+    const mutableTracks = [...composition.tracks];
+    const mutableClips = [...composition.clips];
+    mutableTracks.push({ id: "text-overlay", kind: "visual", order: 4, hidden: false, muted: false, solo: false, locked: false });
+    mutableClips.push(word);
+    const next = applyExportTimelinePolicy(recipe, { ...composition, tracks: mutableTracks, clips: mutableClips });
     expect(next.overlays?.find(item => item.id === "visible")).toMatchObject({ start: 3, end: 4.25, sourceStart: .5 });
     expect(next.music[0]).toMatchObject({ at: 1.5, seconds: .75 });
     expect(next.words[0]).toMatchObject({ start: 2, end: 2.5 });
     expect(recipe.overlays?.find(item => item.id === "visible")?.start).toBe(0);
+  });
+  it("keeps automation aligned when normalized timing moves a layer", () => {
+    const timedRecipe: Recipe = {
+      ...recipe,
+      overlays: recipe.overlays?.map(item => item.id === "visible" ? {
+        ...item,
+        keyframes: { x: [{ time: 0.5, value: 0.1, interpolation: "linear" as const }] },
+        effectKeyframes: [{ time: 0.5, value: 0.2, interpolation: "linear" as const }],
+      } : item),
+      music: recipe.music.map(layer => ({ ...layer, keyframes: [{ time: 0.5, value: 0.4, interpolation: "linear" as const }], panKeyframes: [{ time: 0.5, value: 0, interpolation: "linear" as const }] })),
+    };
+    const composition = base([
+      { id: "primary-video", kind: "visual", order: 0, hidden: false, muted: false, solo: false, locked: false },
+      { id: "visible-track", kind: "visual", order: 1, hidden: false, muted: false, solo: false, locked: false },
+      { id: "music-track", kind: "audio", order: 2, hidden: false, muted: false, solo: false, locked: false },
+    ]);
+    composition.clips.find(clip => clip.id === "visible")!.start = 2;
+    composition.clips.find(clip => clip.id === "music")!.start = 1.5;
+    const next = applyExportTimelinePolicy(timedRecipe, composition);
+    expect(next.overlays?.find(item => item.id === "visible")?.keyframes?.x?.[0].time).toBe(2.5);
+    expect(next.overlays?.find(item => item.id === "visible")?.effectKeyframes?.[0].time).toBe(2.5);
+    expect(next.music[0].keyframes?.[0].time).toBe(2);
+    expect(next.music[0].panKeyframes?.[0].time).toBe(2);
+    expect(timedRecipe.music[0].keyframes?.[0].time).toBe(0.5);
   });
 });

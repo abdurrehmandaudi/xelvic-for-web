@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { inspectPackedDraftAssets, loadDraft, loadDraftWithRelink, packDraft, relinkPackedDraft, saveDraft, unpackDraft } from "./drafts";
+import { inspectPackedDraftAssets, loadDraft, loadDraftWithRelink, packDraft, relinkPackedDraft, saveDraft, shouldPersistDraft, unpackDraft } from "./drafts";
 import type { Piece, Recipe } from "./doc";
 
 const summary = { id: "draft-1", name: "My project", createdAt: 10, updatedAt: 20 };
@@ -33,6 +33,19 @@ describe("editor draft serialization", () => {
     restored.release();
     restored.release();
     expect(revoke).toHaveBeenCalledTimes(1);
+  });
+
+  it("restores legacy drafts that do not have cover metadata", () => {
+    const row = packDraft("account-1", summary, recipe(), null);
+    const legacy = { ...row, cover: undefined } as never;
+    const restored = unpackDraft(legacy);
+    expect(restored.cover).toBeNull();
+    restored.release();
+  });
+
+  it("rejects a draft row belonging to another account", () => {
+    const row = packDraft("account-1", summary, recipe(), null);
+    expect(() => unpackDraft(row, "account-2")).toThrow("does not belong");
   });
 
   it("cleans created URLs if a draft references a missing file", () => {
@@ -70,11 +83,46 @@ describe("editor draft serialization", () => {
     expect(inspectPackedDraftAssets(row)).toEqual([{ asset: 0, name: "clip.mp4", type: "video/mp4", available: false }]);
   });
 
+  it("exposes missing referenced assets for recovery relinking", () => {
+    const row = packDraft("account-1", summary, recipe(), null);
+    row.pieces[0].asset = 7;
+    expect(inspectPackedDraftAssets(row)).toEqual([
+      { asset: 0, name: "clip.mp4", type: "video/mp4", available: true },
+      { asset: 7, name: "Missing asset 7", type: "", available: false },
+    ]);
+  });
+
+  it("reports malformed packed assets as unavailable instead of throwing", () => {
+    const row = packDraft("account-1", summary, recipe(), null);
+    (row.assets as unknown[])[0] = null;
+    expect(inspectPackedDraftAssets(row)).toEqual([{ asset: 0, name: "Missing asset 0", type: "", available: false }]);
+  });
+
+  it("repairs a referenced asset index missing from the packed table", () => {
+    const row = packDraft("account-1", summary, recipe(), null);
+    row.pieces[0].asset = 7;
+    const repaired = relinkPackedDraft(row, [{ asset: 7, file: new File(["replacement"], "relinked.mp4", { type: "video/mp4" }) }]);
+    const restored = unpackDraft(repaired);
+    expect(restored.recipe.pieces[0].file.name).toBe("relinked.mp4");
+    restored.release();
+  });
+
   it("requires an account and reports unavailable storage", async () => {
     expect(() => packDraft("", summary, recipe(), null)).toThrow("account");
     await expect(saveDraft("account-1", summary, recipe(), null)).rejects.toThrow("not available");
     await expect(loadDraft("account-1", "draft-1")).rejects.toThrow("not available");
     await expect(loadDraftWithRelink("account-1", "draft-1", [])).rejects.toThrow("not available");
+  });
+
+  it("rejects non-finite timestamps before a draft can enter persistence", () => {
+    expect(() => packDraft("account-1", { ...summary, updatedAt: Number.NaN }, recipe(), null)).toThrow("valid creation and update timestamps");
+    expect(() => packDraft("account-1", { ...summary, createdAt: Number.POSITIVE_INFINITY }, recipe(), null)).toThrow("valid creation and update timestamps");
+  });
+
+  it("rejects corrupted timestamp metadata during recovery", () => {
+    const row = packDraft("account-1", summary, recipe(), null);
+    row.updatedAt = Number.NaN;
+    expect(() => unpackDraft(row)).toThrow("invalid creation or update timestamps");
   });
 
   it("uses an owner-scoped Web Lock when the browser provides one", async () => {
@@ -88,6 +136,13 @@ describe("editor draft serialization", () => {
       if (original) Object.defineProperty(navigator, "locks", original);
       else Reflect.deleteProperty(navigator, "locks");
     }
+  });
+
+  it("prevents an older cross-tab snapshot from replacing newer persisted state", () => {
+    expect(shouldPersistDraft({ updatedAt: 30 }, { updatedAt: 20 })).toBe(false);
+    expect(shouldPersistDraft({ updatedAt: 20 }, { updatedAt: 30 })).toBe(true);
+    expect(shouldPersistDraft(undefined, { updatedAt: 20 })).toBe(true);
+    expect(shouldPersistDraft({ updatedAt: Number.NaN }, { updatedAt: 20 })).toBe(true);
   });
 
   it("records the owner separately even when different accounts use the same draft ID", () => {

@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Piece, Recipe } from "./doc";
 
-const observed = vi.hoisted(() => ({ frames: [] as number[], sourceTimes: [] as number[], audio: [] as number[], peak: [] as number[], fills: [] as string[], closed: 0, disposed: 0, cancelled: 0, failVideo: false, failAudio: false, noAudio: false, origin: 0 }));
+const observed = vi.hoisted(() => ({ frames: [] as number[], sourceTimes: [] as number[], audio: [] as number[], peak: [] as number[], fills: [] as string[], closed: 0, disposed: 0, cancelled: 0, failVideo: false, failAudio: false, noAudio: false, origin: 0, probeBlocked: false, probeRelease: undefined as (() => void) | undefined }));
 vi.mock("mediabunny", () => {
   class Input {
     async getPrimaryVideoTrack() { return { canDecode: async () => true }; }
-    async getPrimaryAudioTrack() { return observed.noAudio ? null : { canDecode: async () => true, getNumberOfChannels: async () => 2, getSampleRate: async () => 10 }; }
+    async getPrimaryAudioTrack() { if (observed.probeBlocked) await new Promise<void>(resolve => { observed.probeRelease = resolve; }); return observed.noAudio ? null : { canDecode: async () => true, getNumberOfChannels: async () => 2, getSampleRate: async () => 10 }; }
     async getFirstTimestamp() { return observed.origin; }
     dispose() { observed.disposed += 1; }
   }
@@ -53,7 +53,7 @@ const clip = (muted: boolean): Piece => ({ id: "a", file: new File([], "a.mp4"),
 const recipe = (muted: boolean): Recipe => ({ pieces: [clip(muted)], words: [], look: "original", music: [], voice: null });
 
 beforeEach(() => {
-  observed.frames.length = 0; observed.sourceTimes.length = 0; observed.audio.length = 0; observed.peak.length = 0; observed.fills.length = 0; observed.closed = 0; observed.disposed = 0; observed.cancelled = 0; observed.failVideo = false; observed.failAudio = false; observed.noAudio = false; observed.origin = 0;
+  observed.frames.length = 0; observed.sourceTimes.length = 0; observed.audio.length = 0; observed.peak.length = 0; observed.fills.length = 0; observed.closed = 0; observed.disposed = 0; observed.cancelled = 0; observed.failVideo = false; observed.failAudio = false; observed.noAudio = false; observed.origin = 0; observed.probeBlocked = false; observed.probeRelease = undefined;
   vi.stubGlobal("document", { createElement: () => ({ getContext: () => ({ fillRect() {}, get fillStyle() { return observed.fills.at(-1) ?? ""; }, set fillStyle(value: string) { observed.fills.push(value); } }) }) });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -69,6 +69,15 @@ describe("offline export orchestration with fake codecs", () => {
     expect(observed.audio.length).toBeGreaterThan(1);
     expect(observed.closed).toBeGreaterThan(4);
     expect(observed.disposed).toBeGreaterThan(0);
+  });
+  it("honours cancellation while probing a long project's audio tracks", async () => {
+    observed.probeBlocked = true;
+    const controller = new AbortController();
+    const pending = exportOfflinePrototype(recipe(false), { width: 2, height: 2, fps: 2, signal: controller.signal });
+    await Promise.resolve();
+    controller.abort();
+    observed.probeRelease?.();
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
   });
   it("rebases a non-zero source timestamp origin onto a zero-based VFR-safe output clock", async () => {
     observed.origin = 37.25;

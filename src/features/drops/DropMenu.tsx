@@ -29,8 +29,8 @@ import {
 } from "lucide-react";
 import { FaRegCommentDots } from "react-icons/fa6";
 import { Avatar } from "@/components/ui/Avatar";
+import { cn } from "@/utils/cn";
 import { Modal, ConfirmDialog } from "@/components/overlays/Modal";
-import { SheetRow } from "@/features/profile/parts";
 import { ReportSheet } from "@/features/report/ReportSheet";
 import { ApiError, errorMessage } from "@/utils/errors";
 import { mediaBlob } from "@/utils/mediaCache";
@@ -70,6 +70,7 @@ export function DropMenu({
   onStats,
   onPlaylist,
   onChanged,
+  onUpdated,
   anchor,
   placement = "sheet",
 }: {
@@ -89,6 +90,8 @@ export function DropMenu({
   onPlaylist?: () => void;
   /** Something about this row changed — the card should ask again. */
   onChanged?: () => void;
+  /** The server's own row after a write, so the card draws it at once. */
+  onUpdated?: (drop: Drop) => void;
 }) {
   const { toast } = useToast();
   const navigate = useNavigate();
@@ -117,7 +120,11 @@ export function DropMenu({
   }
 
   function failed(error: unknown) {
-    toast({ title: "That did not work", description: errorMessage(error), tone: "error" });
+    toast({
+      title: "That did not work",
+      description: errorMessage(error),
+      tone: "error",
+    });
   }
 
   const hide = useMutation({
@@ -145,6 +152,7 @@ export function DropMenu({
     onSuccess: () => {
       onClose();
       setMutedChoice(true);
+      void queryClient.invalidateQueries({ queryKey: ["drops"] });
       onChanged?.();
       toast({
         title: `Nothing more from ${name}.`,
@@ -179,7 +187,10 @@ export function DropMenu({
 
   const less = useMutation({
     mutationFn: () => dropsService.muteFormat(drop.format ?? ""),
-    onSuccess: () => done(`Fewer ${drop.format_label} from now on.`),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["drops"] });
+      done(`Fewer ${drop.format_label} from now on.`);
+    },
     onError: failed,
   });
 
@@ -206,8 +217,9 @@ export function DropMenu({
     const next = !drop[field];
     setBusy(field);
     try {
-      await dropsService.edit(base, drop.id, { [field]: next });
-      void queryClient.invalidateQueries({ queryKey: ["drops"] });
+      const answer = await dropsService.edit(base, drop.id, { [field]: next });
+      const fresh = answer.drop ?? answer.vibe;
+      if (fresh) onUpdated?.(fresh);
       void queryClient.invalidateQueries({ queryKey: ["drop", drop.id] });
       onChanged?.();
       onClose();
@@ -234,10 +246,13 @@ export function DropMenu({
     const next = !pinned;
     setBusy("pin");
     try {
-      await dropsService.pin(base, drop.id, next);
-      void queryClient.invalidateQueries({ queryKey: ["drops"] });
+      const answer = await dropsService.pin(base, drop.id, next);
+      const fresh = answer.drop ?? answer.vibe;
+      if (fresh) onUpdated?.(fresh);
       void queryClient.invalidateQueries({ queryKey: ["drop", drop.id] });
-      void queryClient.invalidateQueries({ queryKey: ["pinned", drop.author.username] });
+      void queryClient.invalidateQueries({
+        queryKey: ["pinned", drop.author.username],
+      });
       onChanged?.();
       onClose();
       toast({
@@ -247,7 +262,10 @@ export function DropMenu({
     } catch (error) {
       if (error instanceof ApiError && error.code === "too_many_pins") {
         const cap = Number(error.fields?.max ?? 3) || 3;
-        toast({ title: `You can pin ${cap} per shelf. Unpin one first.`, tone: "error" });
+        toast({
+          title: `You can pin ${cap} per shelf. Unpin one first.`,
+          tone: "error",
+        });
       } else {
         failed(error);
       }
@@ -283,13 +301,23 @@ export function DropMenu({
       anchor.remove();
       URL.revokeObjectURL(href);
       onClose();
-      toast({ title: "Saved.", description: "It is in this computer's downloads.", tone: "success" });
+      toast({
+        title: "Saved.",
+        description: "It is in this computer's downloads.",
+        tone: "success",
+      });
     } catch (error) {
-      toast({ title: "Could not bring the picture down.", description: errorMessage(error), tone: "error" });
+      toast({
+        title: "Could not bring the picture down.",
+        description: errorMessage(error),
+        tone: "error",
+      });
     } finally {
       setBusy(null);
     }
   }
+
+  const dense = Boolean(anchor) || placement === "right";
 
   const Row = (props: {
     icon: ReactNode;
@@ -297,168 +325,186 @@ export function DropMenu({
     line?: string;
     onClick: () => void;
     danger?: boolean;
-  }) => (
-    <SheetRow
-      {...props}
-      icon={
-        <span className="flex size-[18px] items-center justify-center">
-          {props.icon}
-        </span>
-      }
-      dense={Boolean(anchor) || placement === "right"}
-    />
-  );
+    accent?: boolean;
+    trailing?: ReactNode;
+  }) => <MenuRow {...props} dense={dense} />;
 
   const rows = (
     <>
-          {/* One row on anybody's post as on my own: a save is not a reaction
-              and reaches nobody, so there is nothing about saving my own that
-              differs from saving somebody else's. */}
-          <Row
-            icon={
-              <Bookmark className={saved ? "size-[18px] fill-current" : "size-[18px]"} />
-            }
-            label={saved ? "Saved" : "Save"}
-            onClick={() => {
-              void toggleSaved(savedKindOf(drop), drop.id, !saved);
-              onChanged?.();
-            }}
+      <Row
+        accent={saved}
+        icon={
+          <Bookmark
+            className={saved ? "size-[18px] fill-current" : "size-[18px]"}
           />
+        }
+        label={saved ? "Saved" : "Save"}
+        onClick={() => {
+          void toggleSaved(savedKindOf(drop), drop.id, !saved);
+          onChanged?.();
+        }}
+      />
 
-          {drop.kind === "video" && !dropIsVibe(drop) ? (
-            <Row
-              icon={
-                <Clock
-                  className={
-                    later.has(drop.id) ? "size-[18px] fill-current" : "size-[18px]"
-                  }
-                />
+      {drop.kind === "video" && !dropIsVibe(drop) ? (
+        <Row
+          accent={later.has(drop.id)}
+          icon={
+            <Clock
+              className={
+                later.has(drop.id) ? "size-[18px] fill-current" : "size-[18px]"
               }
-              label={later.has(drop.id) ? "In Watch later" : "Watch later"}
-              onClick={() => {
-                void later.toggle(drop.id, !later.has(drop.id));
-                onChanged?.();
-              }}
             />
-          ) : null}
+          }
+          label={later.has(drop.id) ? "In Watch later" : "Watch later"}
+          onClick={() => {
+            void later.toggle(drop.id, !later.has(drop.id));
+            onChanged?.();
+          }}
+        />
+      ) : null}
 
-          {dropIsSound(drop) && onPlaylist ? (
-            <Row
-              icon={<ListPlus className="size-[18px]" />}
-              label="Add to a playlist"
-              onClick={() => {
-                onClose();
-                onPlaylist();
-              }}
-            />
-          ) : null}
+      {dropIsSound(drop) && onPlaylist ? (
+        <Row
+          icon={<ListPlus className="size-[18px]" />}
+          label="Add to a playlist"
+          onClick={() => {
+            onClose();
+            onPlaylist();
+          }}
+        />
+      ) : null}
 
-          {/* Only a single picture: a gallery is several files and one "save"
+      {/* Only a single picture: a gallery is several files and one "save"
               row over it would not say which, and a clip is a different kind of
               file with its own answer on a page. */}
-          {drop.kind === "image" && drop.asset?.content_url ? (
+      {drop.kind === "image" && drop.asset?.content_url ? (
+        <Row
+          icon={<ImageDown className="size-[18px]" />}
+          label="Save to gallery"
+          line="Keeps a copy in this computer's downloads."
+          onClick={() => void keepPicture()}
+        />
+      ) : null}
+
+      {drop.mine ? (
+        <>
+          {onStats ? (
             <Row
-              icon={<ImageDown className="size-[18px]" />}
-              label="Save to gallery"
-              line="Keeps a copy in this computer's downloads."
-              onClick={() => void keepPicture()}
+              icon={<ChartColumn className="size-[18px]" />}
+              label="See statistics"
+              onClick={() => {
+                onClose();
+                onStats();
+              }}
             />
           ) : null}
-
-          {drop.mine ? (
-            <>
-              {onStats ? (
-                <Row
-                  icon={<ChartColumn className="size-[18px]" />}
-                  label="See statistics"
-                  onClick={() => {
-                    onClose();
-                    onStats();
-                  }}
-                />
-              ) : null}
-              <Row
-                icon={<FaRegCommentDots className="size-[18px]" />}
-                label={drop.comments_off ? "Turn on comments" : "Turn off comments"}
-                onClick={() => void toggleDoor("comments_off")}
+          <Row
+            icon={<FaRegCommentDots className="size-[18px]" />}
+            label={drop.comments_off ? "Turn on comments" : "Turn off comments"}
+            trailing={<StatePill on={!drop.comments_off} />}
+            onClick={() => void toggleDoor("comments_off")}
+          />
+          <Row
+            icon={
+              drop.likes_off ? (
+                <Bell className="size-[18px]" />
+              ) : (
+                <BellOff className="size-[18px]" />
+              )
+            }
+            label={drop.likes_off ? "Show felt count" : "Hide felt count"}
+            line={drop.likes_off ? undefined : "Only you will see it."}
+            trailing={<StatePill on={!drop.likes_off} />}
+            onClick={() => void toggleDoor("likes_off")}
+          />
+          <Row
+            accent={pinned}
+            icon={
+              <Pin
+                className={pinned ? "size-[18px] fill-current" : "size-[18px]"}
               />
-              <Row
-                icon={drop.likes_off ? <Bell className="size-[18px]" /> : <BellOff className="size-[18px]" />}
-                label={drop.likes_off ? "Show felt count" : "Hide felt count"}
-                line={drop.likes_off ? undefined : "Only you will see it."}
-                onClick={() => void toggleDoor("likes_off")}
-              />
-              <Row
-                icon={<Pin className={pinned ? "size-[18px] fill-current" : "size-[18px]"} />}
-                label={pinned ? "Unpin from profile" : "Pin to profile"}
-                onClick={() => void togglePin()}
-              />
-              {onEdit ? (
-                <Row
-                  icon={<Pencil className="size-[18px]" />}
-                  label="Update"
-                  onClick={() => {
-                    onClose();
-                    onEdit();
-                  }}
-                />
-              ) : null}
-              <div className="mx-4 my-1.5 h-px bg-line" />
-              <Row
-                danger
-                icon={<Trash className="size-[18px]" />}
-                label="Take it down"
-                onClick={() => {
-                  onClose();
-                  setConfirmTrash(true);
-                }}
-              />
-            </>
-          ) : (
-            <>
-              <Row
-                icon={<UserRound className="size-[18px]" />}
-                label="About this account"
-                onClick={() => {
-                  onClose();
-                  navigate(`/app/u/${drop.author.username}`);
-                }}
-              />
-              <Row
-                icon={hidden ? <Eye className="size-[18px]" /> : <EyeOff className="size-[18px]" />}
-                label={hidden ? "Interested" : "Not interested"}
-                line={hidden ? undefined : "You will not be shown that again."}
-                onClick={() => hide.mutate(!hidden)}
-              />
-              {/* Only on a post the content read filed under a kind, because
+            }
+            label={pinned ? "Unpin from profile" : "Pin to profile"}
+            onClick={() => void togglePin()}
+          />
+          {onEdit ? (
+            <Row
+              icon={<Pencil className="size-[18px]" />}
+              label="Update"
+              onClick={() => {
+                onClose();
+                onEdit();
+              }}
+            />
+          ) : null}
+          <div className="mx-3 my-2 h-px bg-line" />
+          <Row
+            danger
+            icon={<Trash className="size-[18px]" />}
+            label="Take it down"
+            onClick={() => {
+              onClose();
+              setConfirmTrash(true);
+            }}
+          />
+        </>
+      ) : (
+        <>
+          <Row
+            icon={<UserRound className="size-[18px]" />}
+            label="About this account"
+            onClick={() => {
+              onClose();
+              navigate(`/app/u/${drop.author.username}`);
+            }}
+          />
+          <Row
+            icon={
+              hidden ? (
+                <Eye className="size-[18px]" />
+              ) : (
+                <EyeOff className="size-[18px]" />
+              )
+            }
+            label={hidden ? "Interested" : "Not interested"}
+            line={hidden ? undefined : "You will not be shown that again."}
+            onClick={() => hide.mutate(!hidden)}
+          />
+          {/* Only on a post the content read filed under a kind, because
                   there is nothing to say no to on an unfiled one — and the row
                   names the kind with the server's own word for it, so the menu
                   never offers to mute a string nobody can see. */}
-              {drop.format && drop.format_label ? (
-                <Row
-                  icon={<ThumbsDown className="size-[18px]" />}
-                  label={`Less ${drop.format_label}`}
-                  line="You will see fewer of these. Nothing else changes."
-                  onClick={() => less.mutate()}
-                />
-              ) : null}
-              <Row
-                icon={muted ? <Bell className="size-[18px]" /> : <BellOff className="size-[18px]" />}
-                label={muted ? "Unmute" : "Mute"}
-                onClick={() => (muted ? void unmute() : mute.mutate())}
-              />
-              <div className="mx-4 my-1.5 h-px bg-line" />
-              <Row
-                icon={<Flag className="size-[18px]" />}
-                label="Report"
-                line={`A moderator looks at it. ${name} is not told.`}
-                onClick={() => {
-                  onClose();
-                  setReport(true);
-                }}
-              />
-            </>
-          )}
+          {drop.format && drop.format_label ? (
+            <Row
+              icon={<ThumbsDown className="size-[18px]" />}
+              label={`Less ${drop.format_label}`}
+              line="You will see fewer of these. Nothing else changes."
+              onClick={() => less.mutate()}
+            />
+          ) : null}
+          <Row
+            icon={
+              muted ? (
+                <Bell className="size-[18px]" />
+              ) : (
+                <BellOff className="size-[18px]" />
+              )
+            }
+            label={muted ? "Unmute" : "Mute"}
+            onClick={() => (muted ? void unmute() : mute.mutate())}
+          />
+          <div className="mx-3 my-2 h-px bg-line" />
+          <Row
+            icon={<Flag className="size-[18px]" />}
+            label="Report"
+            line={`A moderator looks at it. ${name} is not told.`}
+            onClick={() => {
+              onClose();
+              setReport(true);
+            }}
+          />
+        </>
+      )}
     </>
   );
 
@@ -466,7 +512,11 @@ export function DropMenu({
     <>
       {anchor ? (
         open ? (
-          <AnchoredMenu anchor={anchor} label={`${name} menu`} onClose={onClose}>
+          <AnchoredMenu
+            anchor={anchor}
+            label={`${name} menu`}
+            onClose={onClose}
+          >
             {rows}
           </AnchoredMenu>
         ) : null
@@ -491,7 +541,7 @@ export function DropMenu({
           size="sm"
           lead={<Avatar user={drop.author} size={36} />}
         >
-          <div className="py-1">{rows}</div>
+          <div className="px-2 py-2">{rows}</div>
         </Modal>
       )}
 
@@ -519,6 +569,85 @@ export function DropMenu({
         icon={<Trash className="size-4" />}
       />
     </>
+  );
+}
+
+function MenuRow({
+  icon,
+  label,
+  line,
+  onClick,
+  danger,
+  accent,
+  trailing,
+  dense,
+}: {
+  icon: ReactNode;
+  label: string;
+  line?: string;
+  onClick: () => void;
+  danger?: boolean;
+  accent?: boolean;
+  trailing?: ReactNode;
+  dense?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "group flex w-full items-center rounded-lg text-left transition-colors duration-150 hover:bg-ink-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
+        dense ? "min-h-8 gap-2.5 px-2 py-1" : "min-h-9 gap-3 px-3 py-2",
+      )}
+    >
+      <span
+        className={cn(
+          "grid size-[18px] shrink-0 place-items-center",
+          danger
+            ? "text-bad"
+            : accent
+              ? "text-accent"
+              : "text-dim group-hover:text-ink",
+        )}
+      >
+        {icon}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span
+          className={cn(
+            "block font-medium",
+            dense ? "text-[13px]" : "text-[14px]",
+            danger ? "text-bad" : "text-ink",
+          )}
+        >
+          {label}
+        </span>
+        {line ? (
+          <span
+            className={cn(
+              "block text-dim",
+              dense ? "mt-px text-[11px] leading-[1.35]" : "mt-0.5 text-[12px] leading-[1.4]",
+            )}
+          >
+            {line}
+          </span>
+        ) : null}
+      </span>
+      {trailing ? <span className="shrink-0">{trailing}</span> : null}
+    </button>
+  );
+}
+
+function StatePill({ on }: { on: boolean }) {
+  return (
+    <span
+      className={cn(
+        "text-[11px] font-semibold transition-colors duration-150",
+        on ? "text-accent" : "text-dim",
+      )}
+    >
+      {on ? "On" : "Off"}
+    </span>
   );
 }
 
@@ -572,9 +701,9 @@ function PopupMenu({
         role="dialog"
         aria-modal="true"
         aria-label={label}
-        className="absolute end-4 top-[88px] flex max-h-[min(74dvh,540px)] w-[min(320px,calc(100vw-32px))] flex-col overflow-hidden rounded-[12px] border border-line bg-card shadow-[0_18px_40px_rgb(0_0_0/0.5)] motion-safe:animate-pop-in"
+        className="absolute end-4 top-[88px] flex max-h-[min(74dvh,540px)] w-[min(320px,calc(100vw-32px))] flex-col overflow-hidden rounded-[16px] border border-line bg-card shadow-[0_18px_40px_rgb(0_0_0/0.5)] motion-safe:animate-pop-in"
       >
-        <header className="flex items-center gap-2.5 border-b border-line px-3 py-2.5">
+        <header className="flex items-center gap-2.5 border-b border-line px-3.5 py-3">
           <Avatar user={{ name, username: handle, avatar }} size={32} />
           <div className="min-w-0 flex-1">
             <p className="truncate text-[13.5px] font-medium">{name}</p>
@@ -590,7 +719,7 @@ function PopupMenu({
             <X className="size-[16px]" />
           </button>
         </header>
-        <div className="[scrollbar-width:thin] [scrollbar-color:color-mix(in_srgb,var(--dim)_30%,transparent)_transparent] min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5">
+        <div className="[scrollbar-width:thin] [scrollbar-color:color-mix(in_srgb,var(--dim)_30%,transparent)_transparent] min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
           {children}
         </div>
       </div>
@@ -622,7 +751,7 @@ function AnchoredMenu({
         onClose();
         return;
       }
-      const width = 264;
+      const width = 272;
       const left = Math.min(
         Math.max(8, rect.right - width),
         Math.max(8, window.innerWidth - width - 8),
@@ -681,7 +810,7 @@ function AnchoredMenu({
           right: box.right,
           maxHeight: `calc(100dvh - ${box.top + 12}px)`,
         }}
-        className="fixed z-[80] w-[264px] animate-fade-up overflow-x-hidden overflow-y-auto overscroll-contain rounded-[12px] border border-line bg-card p-1 shadow-[0_10px_28px_rgb(0_0_0/0.14)]"
+        className="fixed z-[80] w-[272px] animate-fade-up overflow-x-hidden overflow-y-auto overscroll-contain rounded-[14px] border border-line bg-card p-1.5 shadow-[0_10px_28px_rgb(0_0_0/0.14)]"
       >
         {children}
       </div>

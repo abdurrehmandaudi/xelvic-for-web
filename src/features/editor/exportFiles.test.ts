@@ -14,3 +14,25 @@ it('retains cleanup for retry if storage deletion fails', async () => {
   await expect(releaseExportFile(file)).rejects.toThrow('busy');
   await releaseExportFile(file); expect(cleanup).toHaveBeenCalledTimes(2);
 });
+it('shares concurrent cleanup and releases ownership exactly once', async () => {
+  const file = new Blob();
+  let resolve!: () => void;
+  const cleanup = vi.fn(() => new Promise<void>(done => { resolve = done; }));
+  retainExportFile(file, cleanup);
+  const first = releaseExportFile(file);
+  const second = releaseExportFile(file);
+  await Promise.resolve();
+  expect(cleanup).toHaveBeenCalledOnce();
+  resolve();
+  await Promise.all([first, second]);
+  await releaseExportFile(file);
+  expect(cleanup).toHaveBeenCalledOnce();
+});
+it('turns a synchronous disposer throw into a retryable cleanup failure', async () => {
+  const file = new Blob();
+  const cleanup = vi.fn().mockImplementationOnce(() => { throw new Error('closed'); }).mockResolvedValue(undefined);
+  retainExportFile(file, cleanup);
+  await expect(releaseExportFile(file)).rejects.toThrow('closed');
+  await releaseExportFile(file);
+  expect(cleanup).toHaveBeenCalledTimes(2);
+});

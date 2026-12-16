@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createMultiTrackTimeline, moveTimelineSelection, rippleDeleteTimelineSelection, rippleTimelineSelection, selectTimelineClips, snapTimelineTime, timelineRows } from "./multiTrackTimeline";
+import { addTimelineMarker, createMultiTrackTimeline, moveTimelineSelection, removeTimelineMarker, rippleDeleteTimelineSelection, rippleTimelineSelection, selectTimelineClips, setTimelineRange, snapTimelineTime, timelineGaps, timelineRows } from "./multiTrackTimeline";
 import type { StudioProject } from "./projectState";
 
 const project = (): StudioProject => {
@@ -11,11 +11,53 @@ const project = (): StudioProject => {
 };
 
 describe("active multi-track timeline state", () => {
+  it("keeps markers sorted, clamped and deduplicated", () => {
+    expect(addTimelineMarker([2, 0], 4, 3)).toEqual([0, 2, 3]);
+    expect(addTimelineMarker([0, 2], 2.02, 3)).toEqual([0, 2]);
+    expect(removeTimelineMarker([0, 2, 3], 2.02)).toEqual([0, 3]);
+    expect(addTimelineMarker([1], 1, 2, 0)).toEqual([1]);
+    expect(removeTimelineMarker([1, 2], 1, 0)).toEqual([2]);
+  });
+  it("keeps in and out points ordered within the project", () => {
+    const range = setTimelineRange({}, "out", 8, 10);
+    expect(setTimelineRange(range, "in", 12, 10)).toEqual({ inPoint: 8, outPoint: 8 });
+    expect(setTimelineRange({}, "in", 4, 10)).toEqual({ inPoint: 4 });
+    expect(setTimelineRange({ inPoint: 4 }, "out", 2, 10)).toEqual({ inPoint: 4, outPoint: 4 });
+  });
+  it("clamps restored range endpoints when project duration shrinks", () => {
+    expect(setTimelineRange({ inPoint: 2, outPoint: 20 }, "in", 1, 5)).toEqual({ inPoint: 1, outPoint: 5 });
+    expect(setTimelineRange({ inPoint: 20, outPoint: 30 }, "out", 1, 5)).toEqual({ inPoint: 5, outPoint: 5 });
+  });
   it("groups rows by ordered tracks and selects valid clips", () => {
     const state = createMultiTrackTimeline(project());
     expect(timelineRows(state.project).map(row => row.track.id)).toEqual(["v", "a"]);
     expect(selectTimelineClips(state, ["one", "missing"]).selectedClipIds).toEqual(["one"]);
     expect(selectTimelineClips(state, ["one"], true).selectedClipIds).toEqual(["one"]);
+  });
+  it("normalizes restored selection, track and playhead state", () => {
+    const state = createMultiTrackTimeline(project(), { selectedClipIds: ["one", "one", "missing"], selectedTrackId: "missing", playhead: 99, zoom: Number.NaN });
+    expect(state.selectedClipIds).toEqual(["one"]);
+    expect(state.selectedTrackId).toBe("v");
+    expect(state.playhead).toBe(2);
+    expect(state.zoom).toBe(1);
+  });
+  it("detects only meaningful gaps on the requested track", () => {
+    const base = project();
+    const template = base.composition.clips[0];
+    const next = { ...base, composition: { ...base.composition, clips: [
+      { ...template, id: "first", start: 0, duration: 1 },
+      { ...template, id: "tiny", start: 1.04, duration: 1 },
+      { ...template, id: "later", start: 2.5, duration: 1 },
+      { ...template, id: "other", trackId: "a", start: 8, duration: 1, kind: "audio" as const },
+    ] } };
+    expect(timelineGaps(next, "v")).toMatchObject([{ trackId: "v", start: 2.04, end: 2.5 }]);
+    expect(timelineGaps(next, "v")[0].duration).toBeCloseTo(0.46);
+    expect(timelineGaps(next, "missing")).toEqual([]);
+  });
+  it("reports a leading gap before the first clip", () => {
+    const base = project();
+    const shifted = { ...base, composition: { ...base.composition, clips: [{ ...base.composition.clips[0], start: 1.25 }] } };
+    expect(timelineGaps(shifted, "v")).toEqual([{ trackId: "v", start: 0, end: 1.25, duration: 1.25 }]);
   });
   it("snaps selected clips to nearby edges while preserving immutable state", () => {
     const initial = createMultiTrackTimeline(project(), { selectedClipIds: ["one"] });
@@ -85,6 +127,25 @@ describe("active multi-track timeline state", () => {
     expect(next.project.composition.clips.map(item => [item.id, item.start])).toEqual([["one", 0], ["later", 2]]);
     expect(next.project.composition.transitions).toEqual([]);
     expect(next.selectedClipIds).toEqual([]);
+  });
+  it("removes transitions invalidated when ripple deletion shifts an endpoint", () => {
+    const base = project();
+    const template = base.composition.clips[0];
+    const initial = createMultiTrackTimeline({
+      ...base,
+      composition: {
+        ...base.composition,
+        clips: [
+          { ...template, id: "before", duration: 5 },
+          { ...template, id: "remove", start: 2, duration: 1 },
+          { ...template, id: "after", start: 3.5, duration: 1 },
+        ],
+        transitions: [{ id: "t", outgoingId: "before", incomingId: "after", start: 3.5, duration: 1, kind: "dissolve" }],
+      },
+    });
+    const next = rippleDeleteTimelineSelection({ ...initial, selectedClipIds: ["remove"] });
+    expect(next.project.composition.clips.find(item => item.id === "after")?.start).toBe(2.5);
+    expect(next.project.composition.transitions).toEqual([]);
   });
 
   it("applies linked-group policy only to explicit group members", () => {

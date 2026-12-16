@@ -27,6 +27,16 @@ describe("template presets", () => {
     target.setItem(templateStorageKey("owner-a"), JSON.stringify([template, { nope: true }]));
     expect(loadSavedTemplates("owner-a", target)).toEqual([template]);
   });
+  it("filters malformed persisted word geometry instead of exposing it to the editor", () => {
+    const target = storage();
+    target.setItem(templateStorageKey("owner-a"), JSON.stringify([
+      template,
+      { ...template, id: "bad-size", word: { ...template.word, size: 0 } },
+      { ...template, id: "bad-x", word: { ...template.word, x: "NaN" } },
+      { ...template, id: "blank", word: { ...template.word, text: "   " } },
+    ]));
+    expect(loadSavedTemplates("owner-a", target)).toEqual([template]);
+  });
 
   it("normalizes template ids and strips timeline identity from a word", () => {
     expect(makeTemplateId("  Neon / Title! ")).toMatch(/^neon-title-/);

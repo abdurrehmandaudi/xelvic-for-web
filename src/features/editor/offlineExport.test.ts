@@ -21,6 +21,11 @@ describe("deterministic offline export boundaries", () => {
     expect(() => validateOfflinePrototype(recipe([{ ...piece(), span: 1800, end: 1800 }]), { ...options, width: 3840, height: 2160 })).not.toThrow();
     expect(() => validateOfflinePrototype(recipe([piece()]), { ...options, width: 1279 })).toThrow(/dimensions/);
   });
+  it("keeps the caller's options immutable during validation", () => {
+    const input = { ...options };
+    expect(() => validateOfflinePrototype(recipe([piece()]), input)).not.toThrow();
+    expect(input).toEqual(options);
+  });
   it("rejects non-finite or non-positive piece timing before codec setup", () => {
     expect(() => validateOfflinePrototype(recipe([{ ...piece(), speed: 0 }]), options)).toThrow(/Piece timing/);
     expect(() => validateOfflinePrototype(recipe([{ ...piece(), end: Number.NaN }]), options)).toThrow(/Piece timing/);
@@ -46,6 +51,13 @@ describe("deterministic offline export boundaries", () => {
   it("rejects a normalized composition that silently drops an editor item", () => {
     const composition: CompositionProject = { width: 1280, height: 720, background: "#000", tracks: [], clips: [] };
     expect(() => validateCompositionCoverage(recipe([piece()]), composition)).toThrow(/omitted editor items/);
+  });
+  it("rejects duplicate, unknown and mismatched normalized media references", () => {
+    const baseClip = { id: "a", trackId: "video", assetId: "a", kind: "video" as const, start: 0, duration: 10, sourceStart: 0, sourceEnd: 10, speed: 1, transform: { x: { value: .5 }, y: { value: .5 }, width: { value: 1 }, height: { value: 1 }, rotation: { value: 0 }, opacity: { value: 1 } }, volume: { value: 1 } };
+    const base: CompositionProject = { width: 1280, height: 720, background: "#000", tracks: [{ id: "video", kind: "visual", order: 0, hidden: false, muted: false, solo: false, locked: false }], clips: [baseClip] };
+    expect(() => validateCompositionCoverage(recipe([piece()]), { ...base, clips: [baseClip, { ...baseClip }] })).toThrow(/duplicate clip IDs/);
+    expect(() => validateCompositionCoverage(recipe([piece()]), { ...base, clips: [{ ...baseClip, assetId: "missing" }] })).toThrow(/unknown media/);
+    expect(() => validateCompositionCoverage(recipe([piece()]), { ...base, clips: [{ ...baseClip, kind: "image", assetId: "a" }] })).toThrow(/media kinds/);
   });
   it("plans bounded silent blocks when added audio is the only source", () => {
     expect(silentAudioBlockFrames(0, 9000)).toEqual([{ start: 0, count: 4096 }, { start: 4096, count: 4096 }, { start: 8192, count: 808 }]);

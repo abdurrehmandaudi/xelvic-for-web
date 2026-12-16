@@ -1,25 +1,50 @@
 import type { CompositionProject } from "./composition";
 import type { Recipe, VisualOverlay, Words } from "./doc";
+import type { NumberKeyframe } from "./keyframes";
+
+function shiftKeyframes(frames: readonly NumberKeyframe[] | undefined, delta: number): NumberKeyframe[] | undefined {
+  if (!frames?.length || !delta) return frames ? [...frames] : undefined;
+  return frames.map(frame => ({ ...frame, time: frame.time + delta }));
+}
+
+function shiftOverlayKeyframes(overlay: VisualOverlay, delta: number): VisualOverlay["keyframes"] {
+  if (!overlay.keyframes || !delta) return overlay.keyframes;
+  return Object.fromEntries(Object.entries(overlay.keyframes).map(([field, frames]) => [field, shiftKeyframes(frames, delta)])) as VisualOverlay["keyframes"];
+}
 
 export function isVisualClipVisible(id: string, composition?: CompositionProject): boolean {
   if (!composition) return true;
   const clip = composition.clips.find(item => item.id === id);
-  return !composition.tracks.find(track => track.id === clip?.trackId)?.hidden;
+  if (!clip) return false;
+  const track = composition.tracks.find(item => item.id === clip.trackId);
+  return Boolean(track && track.kind === "visual" && (clip.kind === "video" || clip.kind === "image") && !track.hidden);
 }
 
 /** Use track order consistently for editor rendering and offline export. */
 export function visibleOverlaysInTrackOrder(overlays: readonly VisualOverlay[], composition: CompositionProject): VisualOverlay[] {
   const tracks = new Map(composition.tracks.map(track => [track.id, track]));
   const clips = new Map(composition.clips.map(clip => [clip.id, clip]));
-  const trackOf = (id: string) => tracks.get(clips.get(id)?.trackId ?? "");
-  return overlays.filter(overlay => !trackOf(overlay.id)?.hidden).slice().sort((a, b) => (trackOf(a.id)?.order ?? 0) - (trackOf(b.id)?.order ?? 0));
+  const trackOf = (id: string) => {
+    const clip = clips.get(id);
+    return clip ? tracks.get(clip.trackId) : undefined;
+  };
+  return overlays.filter(overlay => {
+    const track = trackOf(overlay.id);
+    return Boolean(track && track.kind === "visual" && (clips.get(overlay.id)?.kind === "video" || clips.get(overlay.id)?.kind === "image") && !track.hidden);
+  }).slice().sort((a, b) => (trackOf(a.id)?.order ?? 0) - (trackOf(b.id)?.order ?? 0));
 }
 
 export function visibleWordsInTrackOrder(words: readonly Words[], composition: CompositionProject): Words[] {
   const tracks = new Map(composition.tracks.map(track => [track.id, track]));
   const clips = new Map(composition.clips.map(clip => [clip.id, clip]));
-  const trackOf = (id: string) => tracks.get(clips.get(id)?.trackId ?? "text-overlay");
-  return words.filter(word => !trackOf(word.id)?.hidden).slice().sort((a, b) => (trackOf(a.id)?.order ?? 0) - (trackOf(b.id)?.order ?? 0));
+  const trackOf = (id: string) => {
+    const clip = clips.get(id);
+    return clip ? tracks.get(clip.trackId) : undefined;
+  };
+  return words.filter(word => {
+    const track = trackOf(word.id);
+    return Boolean(track && track.kind === "visual" && clips.get(word.id)?.kind === "text" && !track.hidden);
+  }).slice().sort((a, b) => (trackOf(a.id)?.order ?? 0) - (trackOf(b.id)?.order ?? 0));
 }
 
 /** Apply normalized track policy to the legacy encoder contract without mutating the editor recipe. */
@@ -62,21 +87,30 @@ export function applyExportTimelinePolicy(recipe: Recipe, composition: Compositi
   const overlayTiming = (overlay: VisualOverlay): VisualOverlay => {
     const clip = clips.get(overlay.id);
     if (!clip) return overlay;
+    const delta = clip.start - overlay.start;
     return {
       ...overlay,
       start: Math.max(0, clip.start),
       end: Math.max(clip.start + 0.001, clip.start + clip.duration),
       sourceStart: Math.max(0, clip.sourceStart),
+      keyframes: shiftOverlayKeyframes(overlay, delta),
+      effectKeyframes: shiftKeyframes(overlay.effectKeyframes, delta),
+      adjustmentKeyframes: overlay.adjustmentKeyframes && delta
+        ? Object.fromEntries(Object.entries(overlay.adjustmentKeyframes).map(([field, frames]) => [field, shiftKeyframes(frames, delta)])) as VisualOverlay["adjustmentKeyframes"]
+        : overlay.adjustmentKeyframes,
     };
   };
   const layerTiming = (layer: Recipe["music"][number]): Recipe["music"][number] => {
     const clip = clips.get(layer.id);
     if (!clip) return layer;
+    const delta = clip.start - layer.at;
     return {
       ...layer,
       at: Math.max(0, clip.start),
       seconds: Math.max(0.001, clip.duration),
       sourceStart: Math.max(0, clip.sourceStart),
+      keyframes: shiftKeyframes(layer.keyframes, delta),
+      panKeyframes: shiftKeyframes(layer.panKeyframes, delta),
     };
   };
   const words = recipe.words.map(word => {

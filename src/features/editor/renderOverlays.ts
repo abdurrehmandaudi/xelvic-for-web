@@ -1,5 +1,5 @@
-import type { ColorAdjustments, CropRect, EffectPreset, NumberKeyframe, VisualOverlay } from "./doc";
-import { prepareKeyframes } from "./keyframes";
+import type { ColorAdjustments, CropRect, EffectPreset, VisualOverlay } from "./doc";
+import { prepareKeyframes, type NumberKeyframe } from "./keyframes";
 
 export const effectCssFor: Record<EffectPreset, string> = {
   none: "",
@@ -32,7 +32,7 @@ export const effectCssFor: Record<EffectPreset, string> = {
 };
 
 /** Resolve each color-control automation lane at a project time. */
-export function resolveColorAdjustments(adjustments?: ColorAdjustments, keyframes?: Partial<Record<keyof ColorAdjustments, NumberKeyframe[]>>, time = 0): ColorAdjustments | undefined {
+export function resolveColorAdjustments(adjustments?: ColorAdjustments, keyframes?: Partial<Record<keyof ColorAdjustments, readonly NumberKeyframe[]>>, time = 0): ColorAdjustments | undefined {
   if (!adjustments && !keyframes) return undefined;
   const result: ColorAdjustments = { ...(adjustments ?? {}) };
   for (const field of Object.keys(keyframes ?? {}) as (keyof ColorAdjustments)[]) {

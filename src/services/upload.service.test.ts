@@ -50,4 +50,17 @@ describe("upload service cleanup", () => {
       code: "upload_part_unconfirmed",
     });
   });
+
+  it("rejects a successful response that is not an asset", async () => {
+    post.mockResolvedValue({ data: { error: { code: "server_error", message: "Something went wrong." } } });
+    const form = new FormData();
+    await expect(uploadService.asset(form)).rejects.toMatchObject({ code: "upload_invalid_response" });
+  });
+
+  it("accepts both wrapped and bare asset responses", async () => {
+    post.mockResolvedValueOnce({ data: { asset: { id: "asset-1", kind: "video", content_url: null } } });
+    await expect(uploadService.asset(new FormData())).resolves.toMatchObject({ id: "asset-1", kind: "video" });
+    post.mockResolvedValueOnce({ data: { id: "asset-2", kind: "video", content_url: null } });
+    await expect(uploadService.asset(new FormData())).resolves.toMatchObject({ id: "asset-2", kind: "video" });
+  });
 });

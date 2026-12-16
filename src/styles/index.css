@@ -2,6 +2,29 @@
 @tailwind components;
 @tailwind utilities;
 
+@font-face {
+  font-family: "Fredoka";
+  src: url("/fonts/Fredoka.ttf") format("truetype-variations");
+  font-weight: 300 700;
+  font-display: swap;
+}
+
+@keyframes kid-fall {
+  from {
+    transform: translate3d(0, -10%, 0) rotate(0turn);
+    opacity: 1;
+  }
+  to {
+    transform: translate3d(var(--kid-drift, 0), 115vh, 0) rotate(var(--kid-spin, 0turn));
+    opacity: 1;
+  }
+}
+
+.kid-confetti {
+  top: 0;
+  animation: kid-fall 1500ms cubic-bezier(0.35, 0.1, 0.7, 1) forwards;
+}
+
 :root {
   --accent: #e31b66;
   --accent-rgb: 227 27 102;

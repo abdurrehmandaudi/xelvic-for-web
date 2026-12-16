@@ -13,7 +13,9 @@ export function pieceAudioGain(piece: Pick<Piece, "start" | "end" | "speed" | "g
 export function applyPieceAudioGain(data: Float32Array, piece: Parameters<typeof pieceAudioGain>[0] & Pick<Piece, "pan">, clipTime: number, frameRate: number): void {
   if (!Number.isInteger(frameRate) || frameRate <= 0 || data.length % 2) throw new RangeError("Invalid audio block.");
   const frames = data.length / 2;
-  const pan = Math.max(-1, Math.min(1, piece.pan ?? 0));
+  const rawPan = piece.pan ?? 0;
+  if (!Number.isFinite(rawPan)) throw new RangeError("Audio pan must be finite.");
+  const pan = Math.max(-1, Math.min(1, rawPan));
   const left = pan > 0 ? 1 - pan : 1;
   const right = pan < 0 ? 1 + pan : 1;
   for (let frame = 0; frame < frames; frame += 1) {

@@ -29,7 +29,7 @@ The original requirements have repeated variants and acceptance gates without a 
 
 Current evidence:
 
-- Full automated suite: **119 test files / 987 tests passed** (latest full regression, 2026-12-16).
+- Full automated suite: **119 test files / 1035 tests passed** (latest full regression, 2026-12-16).
 - TypeScript: **pass**.
 - Production build: **pass**; Vite emits only large-chunk warnings.
 - Targeted editor/VibeSlide lint: **pass**.
@@ -59,7 +59,7 @@ Current evidence:
 | GOAL-17 | Independent audit/gap closure | IN_PROGRESS | Audit artifacts exist; actionable gaps remain and must be fixed |
 | GOAL-18 | Final production verification | BLOCKED | Browser/media access required for final gates |
 
-Latest verification (2026-12-16): frontend regression **119 files / 987 tests passed** after deterministic import/export, same-origin multipart upload proxy fallback, upload retry metadata, unavailable-error normalization, caption, autosave, multi-track, keyframed/anchor-aware overlay geometry, keyframed drag editing, rotation-aware canvas selection, shared canvas snapping for overlays/text, keyframe-safe keyboard nudging, original-clip gain/fade/pan parity with draft round-trip, color/effect/audio timeline automation markers, multi-file audio/overlay import, missing-audio duration handling, normalized layer timing projection into export snapshots, metadata-probe lifecycle coverage, offset video-overlay audio-window correction and long-media QA work. PostgreSQL/R2 publishing and some browser accessibility/memory gates remain unverified.
+Latest verification (2026-12-16): frontend regression **119 files / 1018 tests passed** after deterministic import/export, same-origin multipart upload proxy fallback, upload retry metadata, unavailable-error normalization, caption, autosave, multi-track, keyframed/anchor-aware overlay geometry, keyframed drag editing, rotation-aware canvas selection, shared canvas snapping for overlays/text, keyframe-safe keyboard nudging, original-clip gain/fade/pan parity with draft round-trip, color/effect/audio timeline automation markers, multi-file audio/overlay import, missing-audio duration handling, normalized layer timing projection into export snapshots, metadata-probe lifecycle coverage, offset video-overlay audio-window correction and long-media QA work, stable normalized track ordering, non-finite audio-gain/pan rejection, persisted snapping settings, marker/range contracts, validated timeline ripple wiring, live movement transition pruning, ripple-delete transition revalidation, normalized timeline restoration, transition invalidation after clip movement, transition boundary drop resolution with visible clickable markers, finite draft timestamp save/load guards, normalized project timestamp recovery guards, immutable export preflight, normalized effect keyframe preflight, legacy draft-cover recovery, cross-account project/draft isolation, missing-asset recovery descriptors with sparse-index relinking, stable track-order compaction, and concurrent export cleanup ownership. PostgreSQL/R2 publishing and some browser accessibility/memory gates remain unverified.
 
 Latest implementation increment (2026-12-14): creative effect presets now include deterministic intensity-scaled pixelation, mosaic, noise, film grain, RGB split, glitch, light leak and chromatic aberration in the shared preview/export path, with inspector controls and renderer assertions. Browser pixel and real-media acceptance remain unverified.
 

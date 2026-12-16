@@ -20,7 +20,10 @@ import {
   DropPage,
   DropsPage,
   InsightsPage,
+  KidsGamePage,
+  KidsLevelsPage,
   KidsPage,
+  KidsPlayPage,
   LivePage,
   MomentsPage,
   MutedPage,
@@ -135,6 +138,9 @@ export default function App() {
         <Route path="videos/watch-later" element={<LazyPage page={WatchLaterPage} />} />
         <Route path="videos/w/:videoId" element={<LazyPage page={VideoWatchPage} />} />
         <Route path="kids" element={<LazyPage page={KidsPage} />} />
+        <Route path="kids/play" element={<LazyPage page={KidsPlayPage} />} />
+        <Route path="kids/play/:game" element={<LazyPage page={KidsLevelsPage} />} />
+        <Route path="kids/play/:game/:level" element={<LazyPage page={KidsGamePage} />} />
         <Route path="live" element={<LazyPage page={LivePage} />} />
         <Route path="live/:id" element={<LazyPage page={RoomPage} />} />
         <Route path="u/:username" element={<LazyPage page={ProfilePage} />} />

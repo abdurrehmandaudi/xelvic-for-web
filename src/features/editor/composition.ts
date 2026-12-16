@@ -207,9 +207,12 @@ export function prepareComposition(project: CompositionProject): (time: number) 
     if ((clip.kind === "video" || clip.kind === "audio") && clip.freezeSourceTime == null && clip.duration * clip.speed > clip.sourceEnd - clip.sourceStart + 1e-7) throw new RangeError("Clip exceeds its source range.");
     const evaluator = (property: AnimatedNumber) => prepareKeyframes(property.keyframes ?? [], property.value);
     const pan = clip.pan ? evaluator(clip.pan) : () => 0;
+    // Compile every normalized animated property up front. This keeps malformed
+    // StudioProject snapshots from failing only after the first rendered frame.
+    const effectAmount = clip.effectAmount ? evaluator(clip.effectAmount) : () => 1;
     const volume = evaluator(clip.volume);
     const envelope = audioEnvelope(clip.duration, 1, clip.fadeIn ?? 0, clip.fadeOut ?? 0);
-    return { clip, track, sequence, x: evaluator(clip.transform.x), y: evaluator(clip.transform.y), width: evaluator(clip.transform.width), height: evaluator(clip.transform.height), rotation: evaluator(clip.transform.rotation), opacity: evaluator(clip.transform.opacity), volume: (time: number) => volume(time) * envelope.valueAt(time - clip.start), pan };
+    return { clip, track, sequence, x: evaluator(clip.transform.x), y: evaluator(clip.transform.y), width: evaluator(clip.transform.width), height: evaluator(clip.transform.height), rotation: evaluator(clip.transform.rotation), opacity: evaluator(clip.transform.opacity), effectAmount, volume: (time: number) => volume(time) * envelope.valueAt(time - clip.start), pan };
   });
   // A visual track may carry the original audio of a video clip as well.
   const solo = [...tracks.values()].some(track => track.solo && !track.muted);
@@ -239,8 +242,7 @@ export function prepareComposition(project: CompositionProject): (time: number) 
     for (const item of compiled) {
       const sourceTime = sourceTimeAt(item.clip, time);
       if (sourceTime === null) continue;
-      const effectAmount = item.clip.effectAmount ? prepareKeyframes(item.clip.effectAmount.keyframes ?? [], item.clip.effectAmount.value)(time) : 1;
-      const normalizedEffectAmount = Math.max(0, Math.min(1, effectAmount));
+      const normalizedEffectAmount = Math.max(0, Math.min(1, item.effectAmount(time)));
       const zoom = item.clip.effect === "zoom" ? 1 + 0.2 * normalizedEffectAmount : 1;
       const resolved = { clip: item.clip, track: item.track, projectTime: time, sourceTime, x: item.x(time), y: item.y(time), width: item.width(time) * zoom, height: item.height(time) * zoom, rotation: item.rotation(time), opacity: Math.max(0, Math.min(1, item.opacity(time))) * (item.clip.effect === "fade" ? 1 - normalizedEffectAmount : 1), volume: Math.max(0, item.volume(time)), pan: Math.max(-1, Math.min(1, item.pan(time))), effect: item.clip.effect, effectAmount: normalizedEffectAmount, effectStack: item.clip.effectStack, adjustments: resolveColorAdjustments(item.clip.adjustments, item.clip.adjustmentKeyframes, time), sequence: item.sequence };
       if (item.track.kind === "visual" && !item.track.hidden) visuals.push(resolved);

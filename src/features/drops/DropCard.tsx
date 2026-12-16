@@ -9,7 +9,6 @@ import {
   type ReactNode,
 } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useQueryClient } from "@tanstack/react-query";
 import {
   Bookmark,
   EllipsisVertical,
@@ -109,7 +108,6 @@ export function DropCard({
   const [boom, setBoom] = useState(false);
   const { toast } = useToast();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
 
   const { has, toggle: toggleSaved } = useSaved();
   const saved = has(savedKindOf(drop), drop.id);
@@ -342,6 +340,12 @@ export function DropCard({
               <span className="truncate">{collabLabel}</span>
             </p>
           ) : null}
+          {drop.place ? (
+            <p className="mt-px flex items-center gap-1 truncate text-[11.5px] text-dim">
+              <MapPin className="size-3 shrink-0" aria-hidden />
+              {drop.place}
+            </p>
+          ) : null}
           {tune ? (
             <p className="mt-px flex items-center gap-1 text-[11px] font-semibold text-dim">
               <Music2 className="size-3 shrink-0" aria-hidden />
@@ -362,12 +366,6 @@ export function DropCard({
                   ))}
                 </span>
               </span>
-            </p>
-          ) : null}
-          {drop.place ? (
-            <p className="mt-px flex items-center gap-1 truncate text-[11.5px] text-dim">
-              <MapPin className="size-3 shrink-0" aria-hidden />
-              {drop.place}
             </p>
           ) : null}
         </div>
@@ -485,8 +483,10 @@ export function DropCard({
         onRemoved={() => onRemoved?.(drop.id)}
         onEdit={() => navigate(`/app/drops?edit=${drop.id}`)}
         onStats={() => setStatsOpen(true)}
+        onUpdated={(next) => {
+          setDrop((current) => ({ ...current, ...next }));
+        }}
         onChanged={() => {
-          void queryClient.invalidateQueries({ queryKey: ["drops"] });
           onChanged?.();
         }}
       />
@@ -601,13 +601,7 @@ function endRect(root: HTMLElement, index: number): DOMRect | null {
   return null;
 }
 
-function Words({
-  body,
-  poll,
-}: {
-  body: string;
-  poll: boolean;
-}) {
+function Words({ body, poll }: { body: string; poll: boolean }) {
   const [open, setOpen] = useState(false);
   const [folds, setFolds] = useState(false);
   const [whole, setWhole] = useState(0);

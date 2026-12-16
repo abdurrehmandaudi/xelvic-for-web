@@ -28,6 +28,17 @@ export interface DirectTicket {
   };
 }
 
+function assetFromResponse(body: { asset?: Asset } & Partial<Asset>): Asset {
+  const candidate = body?.asset ?? body;
+  if (!candidate || typeof candidate !== "object" || !candidate.id || !candidate.kind) {
+    throw new ApiError("The server returned an invalid upload response.", {
+      code: "upload_invalid_response",
+      body,
+    });
+  }
+  return candidate as Asset;
+}
+
 /**
  * Files on their way to the server.
  *
@@ -52,8 +63,7 @@ export const uploadService = {
         : undefined,
     });
     options.onProgress?.(100);
-    const body = response.data;
-    return body.asset ?? body;
+    return assetFromResponse(response.data);
   },
 
   begin: async (
@@ -82,7 +92,7 @@ export const uploadService = {
       form,
       { signal: options.signal, timeout: UPLOAD_TIMEOUT_MS },
     );
-    return response.data.asset ?? response.data;
+    return assetFromResponse(response.data);
   },
 
   /**
@@ -95,7 +105,7 @@ export const uploadService = {
     upload: string,
     number: number,
     bytes: Blob,
-    options: { signal?: AbortSignal } = {},
+    options: { signal?: AbortSignal; onProgress?: (sent: number) => void } = {},
   ): Promise<{ number: number; etag: string }> => {
     const response = await api.post<{ number?: number; etag?: string }>(
       `/chat/assets/upload/${upload}/part/${number}/`,

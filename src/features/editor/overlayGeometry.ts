@@ -50,6 +50,26 @@ export function nudgeOverlayAtTime(item: VisualOverlay, time: number, dx: number
   });
 }
 
+/** Reset an overlay's canvas transform while retaining its media, crop, timing and effects. */
+export function resetOverlayGeometry(item: VisualOverlay): VisualOverlay {
+  const width = Math.max(0.001, Math.min(1, Number.isFinite(item.width) ? item.width : 1));
+  const height = Math.max(0.001, Math.min(1, Number.isFinite(item.height) ? item.height : 1));
+  return {
+    ...item,
+    x: Math.max(0, (1 - width) / 2),
+    y: Math.max(0, (1 - height) / 2),
+    width,
+    height,
+    rotation: 0,
+    opacity: 1,
+    anchorX: 0.5,
+    anchorY: 0.5,
+    flipX: false,
+    flipY: false,
+    keyframes: undefined,
+  };
+}
+
 /** Convert a canvas pointer into the overlay's unrotated local space. */
 export function overlayLocalPoint(item: OverlayGeometry, x: number, y: number) {
   const anchorX = Math.max(0, Math.min(1, item.anchorX ?? 0.5));

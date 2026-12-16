@@ -2,14 +2,27 @@
 
 ## Latest automated evidence
 
-- Frontend regression (2026-12-16): **119 test files / 992 tests passed** (`npm test -- --run --reporter=dot`).
-- API-body 5xx recovery (2026-12-16): a generic video upload 5xx now exercises one multipart same-origin proxy retry before rewrite; the retry is cleaned on failure and covered by the full 992-test baseline.
+- Frontend regression (2026-12-16): **119 test files / 1035 tests passed** (`npm test -- --run --reporter=dot`).
+- Offline export preflight focus: **12/12** passed, including normalized asset-reference, duplicate-ID and media-kind guards.
+- Transition records are now pruned when clip movement invalidates their overlap window; the regression is covered in the full suite.
+- Sparse-index draft relinking is now covered: a referenced asset missing from the packed table can be repaired without rewriting clip metadata.
+- Normalized project owner isolation, missing referenced-asset recovery descriptors, and stale timeline-state normalization are covered in the latest full regression.
+- Cross-account draft isolation, persisted-order track reordering and synchronous export cleanup retry are covered in the latest full regression.
+- Track-order compaction and concurrent export cleanup ownership are covered in the latest full regression; timeline UI marker/range mutations now call the shared validated contracts.
+- Composition effect-keyframe preflight and legacy draft-cover recovery are covered in the latest full regression; malformed normalized effect animation now fails during preparation and missing legacy cover metadata restores as `null`.
+- API-body 5xx recovery (2026-12-16): a generic video upload 5xx now exercises one multipart same-origin proxy retry before rewrite; the retry is cleaned on failure and covered by the full 998-test baseline.
+- Normalized project integrity (2026-12-16): project/timeline focused suites pass **23/23** after enforcing unique non-negative track ordering, stable model-level track insertion, transition cleanup on clip removal, relink validation and unused-asset pruning.
+- Offline audio safety (2026-12-16): offline audio mixer focused suite passes **8/8** after rejecting non-finite automation gains before PCM encoding.
+- Draft settings persistence (2026-12-16): draft round-trip focused suite passes **14/14** with timeline snapping preserved across IndexedDB serialization and restore paths.
+- Timeline marker/range contracts (2026-12-16): focused timeline suite passes **13/13** with clamped, sorted, tolerance-deduplicated markers and ordered in/out ranges.
+- Export preflight immutability (2026-12-16): focused export validation coverage remains **25 tests across 3 suites**; caller-owned export options are unchanged after validation.
+- Original audio pan safety (2026-12-16): focused piece-audio coverage passes **3/3** and rejects non-finite pan before stereo PCM encoding.
 - Multipart storage acknowledgement (2026-12-16): signed-part PUT handling now accepts any successful 2xx response (including gateways that return 204 No Content) while still requiring a confirmed ETag; the new regression is included in the 988-test baseline.
 - Original-clip audio parity: gain/fade envelopes are covered in `pieceAudio.test.ts` and are applied by both live preview and deterministic PCM export.
 - Timeline drag/drop parity: track targets accept media-library clip drags and preserve the normalized snapping/ripple movement path.
 - Original clip pan: sound panel exposes per-clip pan, live Web Audio uses a per-clip StereoPannerNode, and deterministic PCM routing covers centered and hard-right stereo attenuation; live browser inspection remains open.
 - Coverage instrumentation (2026-12-16): `npm run test:coverage -- --silent` passed with V8 coverage: **63.81% statements, 59.42% branches, 62.40% functions, 66.88% lines** across the frontend. The generated `coverage/` directory is ignored; low-coverage areas are primarily browser-only UI, media services and live integrations that require runtime/browser fixtures.
-- TypeScript project build: passed with `npx tsc --noEmit --pretty false --skipLibCheck`.
+- TypeScript project build: passed with strict `tsc -b` through `npm run build` (and the no-emit/skip-lib-check check).
 - Production Vite build: passed; only the existing large-chunk advisory was
   emitted.
 - Production dependency audit (2026-12-16): `npm audit --omit=dev` is clean (**0 vulnerabilities**) after upgrading `react-router-dom` to the patched `^7.18.7` range.

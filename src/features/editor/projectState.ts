@@ -95,9 +95,10 @@ export function renameProjectTrack(project: StudioProject, trackId: string, name
 
 /** Reorder a track while preserving a stable, contiguous z/audio order. */
 export function reorderProjectTrack(project: StudioProject, trackId: string, targetIndex: number): StudioProject {
-  const current = project.composition.tracks.findIndex(item => item.id === trackId);
-  if (current < 0 || !Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex >= project.composition.tracks.length) throw new Error("Track position is invalid.");
-  const tracks = [...project.composition.tracks];
+  const ordered = [...project.composition.tracks].sort((left, right) => left.order - right.order);
+  const current = ordered.findIndex(item => item.id === trackId);
+  if (current < 0 || !Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex >= ordered.length) throw new Error("Track position is invalid.");
+  const tracks = ordered;
   const [item] = tracks.splice(current, 1);
   tracks.splice(targetIndex, 0, item);
   return changed(project, { ...project.composition, tracks: tracks.map((track, order) => ({ ...track, order })) });
@@ -136,7 +137,29 @@ export function removeEmptyProjectTrack(project: StudioProject, trackId: string)
   if (!track) throw new Error("Track does not exist.");
   if (track.locked) throw new Error("Unlock this track first.");
   if (project.composition.clips.some(clip => clip.trackId === trackId)) throw new Error("Remove the track's clips first.");
-  return changed(project, { ...project.composition, tracks: project.composition.tracks.filter(item => item.id !== trackId) });
+  const tracks = project.composition.tracks
+    .filter(item => item.id !== trackId)
+    .sort((left, right) => left.order - right.order)
+    .map((item, order) => ({ ...item, order }));
+  return changed(project, { ...project.composition, tracks });
+}
+
+/** Remove transition records whose clips no longer share a valid overlap. */
+export function pruneInvalidProjectTransitions(project: StudioProject): StudioProject {
+  const byId = new Map(project.composition.clips.map(clip => [clip.id, clip]));
+  const transitions = (project.composition.transitions ?? []).filter(transition => {
+    const outgoing = byId.get(transition.outgoingId);
+    const incoming = byId.get(transition.incomingId);
+    if (!outgoing || !incoming || outgoing.trackId !== incoming.trackId || outgoing.kind === "audio" || incoming.kind === "audio") return false;
+    const overlapStart = Math.max(outgoing.start, incoming.start);
+    const overlapEnd = Math.min(outgoing.start + outgoing.duration, incoming.start + incoming.duration);
+    return transition.start >= overlapStart - 1e-7 && transition.start + transition.duration <= overlapEnd + 1e-7;
+  });
+  if (!project.composition.transitions || transitions.length === project.composition.transitions.length) {
+    validateProject(project);
+    return project;
+  }
+  return changed(project, { ...project.composition, transitions });
 }
 
 /** Move only: overlaps are intentional, visual layers and audio are composited/mixed. */
@@ -150,5 +173,5 @@ export function moveProjectClip(project: StudioProject, clipId: string, trackId:
   if (target.kind !== clipTrackKind) throw new Error("Clip and track kinds are incompatible.");
   if (!Number.isFinite(start) || start < 0) throw new RangeError("Clip timing is invalid.");
   const clips: CompositionClip[] = project.composition.clips.map(item => item.id === clipId ? { ...item, trackId, start } : item);
-  return changed(project, { ...project.composition, clips });
+  return pruneInvalidProjectTransitions({ ...project, composition: { ...project.composition, clips }, modifiedAt: Date.now() });
 }

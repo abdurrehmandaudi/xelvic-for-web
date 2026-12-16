@@ -11,7 +11,6 @@ import {
   BarChart3,
   Bell,
   BellOff,
-  Bookmark,
   Clapperboard,
   ImagePlus,
   MoreVertical,
@@ -50,23 +49,55 @@ import {
 import { dropIsClip } from "@/features/drops/model";
 import {
   dismissKind,
+  fetchSuggestions,
   loadSuggestState,
   rememberShown,
   suggestShelfSpots,
   type SuggestSpot,
 } from "@/features/drops/suggest";
 import { chatService } from "@/services/chat.service";
-import { socialService } from "@/services/social.service";
+import { socialService, type Suggestion } from "@/services/social.service";
 import { cn } from "@/utils/cn";
+import { errorMessage } from "@/utils/errors";
 import { count, timeAgoShort } from "@/utils/format";
 import { useAuth } from "@/hooks/useAuth";
-import { useTheme } from "@/hooks/useTheme";
+import { useToast } from "@/hooks/useToast";
 import { useWideScreen } from "@/hooks/useWideScreen";
 import { dropsService } from "@/services/drops.service";
-import type { Drop, Page } from "@/types/api";
+import type { Drop, Page, UserCard } from "@/types/api";
 
-function Aside() {
-  const { design } = useTheme();
+type Around = { person: UserCard; what: string };
+
+function whatTheyDid(drop: Drop): string {
+  if (drop.kind === "text") {
+    const note = (drop.body ?? "").trim().split("\n")[0];
+    return note || "posted a note";
+  }
+  const did =
+    drop.kind === "audio"
+      ? "shared a sound"
+      : drop.kind === "video" || drop.kind === "vibe"
+        ? "shared a clip"
+        : drop.kind === "image"
+          ? (drop.gallery?.length ?? 0) > 1
+            ? `shared ${drop.gallery?.length} photos`
+            : "shared a photo"
+          : drop.kind === "poll"
+            ? "asked the crowd"
+            : "posted";
+  const who = drop.collab?.people?.[0];
+  const beside = who
+    ? `with ${((who.name ?? "").trim() || who.username).split(/\s+/)[0]}`
+    : drop.place
+      ? `in ${drop.place}`
+      : "";
+  return beside ? `${did} ${beside}` : did;
+}
+
+function Aside({ people }: { people: Around[] }) {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
   const threads = useQuery({
     queryKey: ["threads-aside"],
     queryFn: () => chatService.threads(),
@@ -77,8 +108,53 @@ function Aside() {
     queryFn: () => socialService.requestCount(),
     retry: false,
   });
+  const suggested = useQuery({
+    queryKey: ["aside-keep"],
+    queryFn: () => fetchSuggestions("popular", 5),
+    staleTime: 5 * 60_000,
+  });
+  const [kept, setKept] = useState<Set<string>>(new Set());
+  const [requested, setRequested] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState<Set<string>>(new Set());
+
   const recent = threads.data?.threads?.slice(0, 5) ?? [];
   const pending = requests.data?.pending ?? 0;
+  const keepable = (suggested.data ?? []).slice(0, 5);
+
+  async function keep(person: Suggestion) {
+    const id = String(person.id);
+    if (busy.has(id) || person.following || kept.has(id) || requested.has(id)) {
+      return;
+    }
+    setBusy((current) => new Set(current).add(id));
+    try {
+      const answer = await socialService.follow<{
+        relation?: { following?: boolean; requested?: boolean } | null;
+      }>(id);
+      const following = answer.relation?.following === true;
+      const asked = answer.relation?.requested === true;
+      setKept((current) => (following ? new Set(current).add(id) : current));
+      setRequested((current) =>
+        asked && !following ? new Set(current).add(id) : current,
+      );
+      if (following) {
+        void queryClient.invalidateQueries({ queryKey: ["drops"] });
+        void queryClient.invalidateQueries({ queryKey: ["profile", person.username] });
+      }
+    } catch (error) {
+      toast({
+        title: "That did not work",
+        description: errorMessage(error),
+        tone: "error",
+      });
+    } finally {
+      setBusy((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
+    }
+  }
 
   return (
     <aside className="hidden w-[300px] shrink-0 xl:col-start-4 xl:block">
@@ -86,7 +162,7 @@ function Aside() {
         {pending > 0 ? (
           <Link
             to="/app/alerts"
-            className="mb-5 flex items-center gap-2.5 text-[13px] text-dim transition-colors hover:text-ink"
+            className="mb-4 flex items-center gap-2.5 text-[13px] text-dim transition-colors hover:text-ink"
           >
             <span
               className="size-1.5 shrink-0 rounded-full bg-accent"
@@ -100,11 +176,41 @@ function Aside() {
           </Link>
         ) : null}
 
+        {people.length ? (
+          <section aria-labelledby="drops-aside-around" className="mb-2">
+            <h2
+              id="drops-aside-around"
+              className="mb-2 text-[14px] font-semibold tracking-[-0.01em]"
+            >
+              Around now
+            </h2>
+            <div className="flex gap-2">
+              {people.slice(0, 4).map(({ person, what }) => {
+                const label = (person.name ?? "").trim() || person.username;
+                const short = label.split(/\s+/)[0];
+                return (
+                  <Link
+                    key={person.id}
+                    to={`/app/u/${encodeURIComponent(person.username)}`}
+                    aria-label={`${label} · ${what}`}
+                    title={`${label} · ${what}`}
+                    className="group flex w-14 min-w-0 flex-col items-center gap-1 rounded-lg py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    <Avatar user={person} size={44} />
+                    <span className="w-full truncate text-center text-[11.5px] font-medium text-dim transition-colors group-hover:text-ink">
+                      {short}
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
+
         <section
           aria-labelledby="drops-aside-convos"
-          className="rounded-[16px] border border-line bg-card"
         >
-          <div className="flex items-baseline justify-between px-4 pt-4 pb-2">
+          <div className="flex items-baseline justify-between pb-1">
             <h2
               id="drops-aside-convos"
               className="text-[14px] font-semibold tracking-[-0.01em]"
@@ -131,7 +237,7 @@ function Aside() {
               ))}
             </div>
           ) : recent.length ? (
-            <ul className="pb-2">
+            <ul className="">
               {recent.map((thread) => {
                 const person = thread.member ?? thread.members?.[0]?.user;
                 const title =
@@ -140,7 +246,7 @@ function Aside() {
                   <li key={thread.id}>
                     <Link
                       to={`/app/convo/${thread.id}`}
-                      className="flex items-center gap-3 px-4 py-2 transition-colors hover:bg-ink-4"
+                      className="flex items-center gap-3 py-1.5 transition-colors hover:bg-ink-4"
                     >
                       <Avatar
                         user={person}
@@ -196,42 +302,75 @@ function Aside() {
           )}
         </section>
 
-        <div className="mt-6 border-t border-line pt-5">
-          <h2 className="mb-3 text-[14px] font-semibold tracking-[-0.01em]">
-            Your shelf
-          </h2>
-          <div className="grid grid-cols-2 gap-2">
-            <Link
-              to="/app/saved"
-              className="flex items-center gap-2 rounded-[12px] px-2.5 py-2 text-[13px] text-dim transition-colors hover:bg-ink-4 hover:text-ink"
-            >
-              <Bookmark className="size-4 shrink-0" /> Saved
-            </Link>
-            <Link
-              to="/app/sparks"
-              className="flex items-center gap-2 rounded-[12px] px-2.5 py-2 text-[13px] text-dim transition-colors hover:bg-ink-4 hover:text-ink"
-            >
-              <Sparkles className="size-4 shrink-0" /> Sparks
-            </Link>
-          </div>
-          <Link
-            to="/app/settings?section=appearance"
-            className="mt-2 flex items-center gap-3 rounded-[12px] p-2 transition-colors hover:bg-ink-4"
+        {keepable.length ? (
+          <section
+            aria-labelledby="drops-aside-keep"
+            className="mt-2 border-t border-line pt-2"
           >
-            <img
-              src={design.cover}
-              alt=""
-              className="size-10 shrink-0 rounded-[10px] object-cover"
-            />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[13px] font-medium">
-                {design.name}
-              </span>
-              <span className="block truncate text-[12px] text-dim">Theme</span>
-            </span>
-            <ArrowRight className="size-3.5 shrink-0 text-dim" />
-          </Link>
-        </div>
+            <div className="mb-1 flex items-baseline justify-between">
+              <h2
+                id="drops-aside-keep"
+                className="text-[14px] font-semibold tracking-[-0.01em]"
+              >
+                People to keep
+              </h2>
+              <button
+                type="button"
+                onClick={() => navigate("/app/search")}
+                className="text-[12px] text-dim transition-colors hover:text-ink"
+              >
+                See more
+              </button>
+            </div>
+            <ul className="pb-1">
+              {keepable.map((person) => {
+                const id = String(person.id);
+                const label = (person.name ?? "").trim() || person.username;
+                const isKept = person.following === true || kept.has(id);
+                const isRequested = requested.has(id);
+                const isBusy = busy.has(id);
+                return (
+                  <li key={id} className="flex items-center gap-2.5 py-1.5">
+                    <Link
+                      to={`/app/u/${encodeURIComponent(person.username)}`}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                    >
+                      <Avatar user={person} name={label} size={32} />
+                      <span className="min-w-0">
+                        <span className="-mt-1 block truncate text-[13px] font-medium">
+                          {label}
+                        </span>
+                        <span className="-mt-0.5 block truncate text-[11.5px] text-dim">
+                          @{person.username}
+                        </span>
+                      </span>
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => void keep(person)}
+                      disabled={isKept || isRequested || isBusy}
+                      aria-pressed={isKept}
+                      className={cn(
+                        "h-7 flex-none rounded-full px-2.5 text-[11.5px] font-semibold transition-colors",
+                        isKept || isRequested
+                          ? "text-dim"
+                          : "text-accent hover:bg-accent-5",
+                      )}
+                    >
+                      {isBusy
+                        ? "..."
+                        : isKept
+                          ? "Kept"
+                          : isRequested
+                            ? "Asked"
+                            : "Keep"}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ) : null}
       </div>
     </aside>
   );
@@ -610,6 +749,25 @@ export function DropsPage() {
     [filling, shelf, woven],
   );
 
+  const around = useMemo<Around[]>(() => {
+    const freshest = new Map<string, Drop>();
+    for (const drop of drops) {
+      if (!drop.author.online) continue;
+      const id = String(drop.author.id);
+      const held = freshest.get(id);
+      if (!held || Date.parse(drop.created_at) > Date.parse(held.created_at)) {
+        freshest.set(id, drop);
+      }
+    }
+    return [...freshest.values()]
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
+      .slice(0, 4)
+      .map((drop) => ({
+        person: drop.author,
+        what: whatTheyDid(drop),
+      }));
+  }, [drops]);
+
   const account = user?.username ?? "";
   const [memory, setMemory] = useState(() => loadSuggestState(account));
   useEffect(() => {
@@ -930,7 +1088,7 @@ export function DropsPage() {
               )}
             </section>
           </div>
-          {wide ? <Aside /> : null}
+          {wide ? <Aside people={around} /> : null}
         </div>
       </div>
 

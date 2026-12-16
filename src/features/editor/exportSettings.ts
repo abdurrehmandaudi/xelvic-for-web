@@ -14,6 +14,7 @@ export type ExportSettingsInput = Partial<ExportSettings> & Pick<ExportSettings,
 
 /** Normalize UI settings without silently advertising unsupported formats. */
 export function normalizeExportSettings(input: ExportSettingsInput): ExportSettings {
+  if (input.format !== undefined && input.format !== "mp4") throw new Error("Deterministic publishing supports MP4 only.");
   const width = input.width;
   const height = input.height;
   const fps = input.fps;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitTransitionWindow, transitionDuration, transitionMix } from "./transitions";
+import { fitTransitionWindow, transitionDropPair, transitionDuration, transitionMix } from "./transitions";
 
 describe("transition calculation", () => {
   it("crossfades incoming over outgoing and clamps endpoints", () => {
@@ -35,5 +35,11 @@ describe("transition calculation", () => {
     expect(fitTransitionWindow(4, 0, 5, 3, 4)).toEqual({ start: 3, duration: 2 });
     expect(fitTransitionWindow(1, 0, 2, 3, 2)).toBeNull();
     expect(() => fitTransitionWindow(NaN, 0, 1, 0, 1)).toThrow(/finite/);
+  });
+  it("resolves transition drops to the boundary on the correct side", () => {
+    expect(transitionDropPair(109, 100, 20, { id: "b" }, { id: "a" }, { id: "c" })).toEqual({ outgoingId: "a", incomingId: "b" });
+    expect(transitionDropPair(118, 100, 20, { id: "b" }, { id: "a" }, { id: "c" })).toEqual({ outgoingId: "b", incomingId: "c" });
+    expect(transitionDropPair(118, 100, 20, { id: "b" }, { id: "a" })).toBeNull();
+    expect(transitionDropPair(Number.NaN, 100, 20, { id: "b" }, { id: "a" }, { id: "c" })).toBeNull();
   });
 });

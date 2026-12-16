@@ -16,4 +16,9 @@ describe("editor import validation", () => {
     const files = Array.from({ length: 3 }, (_, index) => new File(["x"], `clip-${index}.mp4`, { type: "video/mp4" }));
     expect(validateImportSelection(files, 2).rejected.map(file => file.name)).toEqual(["clip-2.mp4"]);
   });
+
+  it("rejects invalid batch limits explicitly", () => {
+    expect(() => validateImportSelection([], 0)).toThrow("positive integer");
+    expect(() => validateImportSelection([], Number.NaN)).toThrow("positive integer");
+  });
 });
