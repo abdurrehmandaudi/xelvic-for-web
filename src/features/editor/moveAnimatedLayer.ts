@@ -42,8 +42,11 @@ export function splitAudioLayer(layer: Layer, splitAt: number): [Layer, Layer] |
   };
   const [gainFirst, gainSecond] = partition(layer.keyframes, layer.gain);
   const [panFirst, panSecond] = partition(layer.panKeyframes, layer.pan ?? 0);
-  const first = { ...layer, seconds: offset, keyframes: gainFirst, panKeyframes: panFirst };
-  const second = { ...layer, id: `${layer.id}-split`, at: splitAt, sourceStart: (layer.sourceStart ?? 0) + offset, seconds: Math.max(0.001, layer.seconds - offset), keyframes: gainSecond, panKeyframes: panSecond };
+  // Keep edge fades attached to the original media boundaries.  Copying the
+  // full layer metadata to both segments would apply the same fade-in/out
+  // twice and audibly dip the split point.
+  const first = { ...layer, seconds: offset, fadeOut: 0, keyframes: gainFirst, panKeyframes: panFirst };
+  const second = { ...layer, id: `${layer.id}-split`, at: splitAt, sourceStart: (layer.sourceStart ?? 0) + offset, seconds: Math.max(0.001, layer.seconds - offset), fadeIn: 0, keyframes: gainSecond, panKeyframes: panSecond };
   return [first, second];
 }
 

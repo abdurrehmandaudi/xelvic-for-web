@@ -204,7 +204,7 @@ function mediaTitle(drop: Drop, t: (key: string) => string): string {
   const words = String(drop.body ?? "").trim();
   return (
     String(drop.title ?? "").trim() ||
-    (isSound(drop) ? soundName(drop, t("Audio")) : words) ||
+    (isSound(drop) ? soundName(drop, t("Wave")) : words) ||
     t("A drop")
   );
 }
@@ -359,7 +359,7 @@ function AudioCard({ drop }: { drop: Drop }) {
 
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[14px] font-semibold">
-          {soundName(drop, t("Audio"))}
+          {soundName(drop, t("Wave"))}
         </span>
         <span className="mt-0.5 block truncate text-[12px] text-dim">
           @{drop.author?.username ?? ""}
@@ -378,7 +378,7 @@ function AudioCard({ drop }: { drop: Drop }) {
 
 
 function kindLabel(drop: Drop, t: (key: string) => string): string {
-  if (isSound(drop)) return t("Audio");
+  if (isSound(drop)) return t("Wave");
   if (drop.kind === "video" || drop.kind === "vibe") return t("Vibe");
   if (drop.kind === "image") return t("Photo");
   if (drop.kind === "poll") return t("Poll");
@@ -427,7 +427,7 @@ function PinnedTile({ drop }: { drop: Drop }) {
   const words = String(drop.body ?? "").trim();
   const title =
     String(drop.title ?? "").trim() ||
-    (sound ? soundName(drop, t("Audio")) : words) ||
+    (sound ? soundName(drop, t("Wave")) : words) ||
     t("A drop");
 
   return (
@@ -559,7 +559,7 @@ export function ProfileShelf({
     { key: "drops", label: t("Drops"), icon: LayoutGrid },
     { key: "vibes", label: t("Vibes"), icon: Play },
     ...(hasShowcase ? [{ key: "showcase" as const, label: t("Showcase"), icon: Store }] : []),
-    { key: "audios", label: t("Audios"), icon: AudioLines },
+    { key: "audios", label: t("Waves"), icon: AudioLines },
   ];
 
   const spinner = (
@@ -648,7 +648,7 @@ export function ProfileShelf({
     return line(
       mine
         ? tab === "audios"
-          ? t("No audios yet")
+          ? t("No waves yet")
           : t("Nothing dropped yet")
         : t("Nothing here yet."),
     );

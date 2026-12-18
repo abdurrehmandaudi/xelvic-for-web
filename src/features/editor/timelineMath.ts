@@ -32,3 +32,15 @@ export function timelineTime(seconds: number, step: number): string {
   const fraction = Math.round((value - whole) * 10 ** digits);
   return `${base}.${String(fraction).padStart(digits, "0")}`;
 }
+
+/** Signed keyboard trim step used by normalized timeline clips. */
+export function keyboardTrimDelta(direction: "left" | "right", fine = false): number {
+  const step = fine ? 1 / 30 : 1 / 10;
+  return direction === "left" ? -step : step;
+}
+
+/** Convert pointer movement over a clip's own rendered width into timeline seconds. */
+export function pointerTrimDelta(deltaPixels: number, clipWidth: number, clipDuration: number): number {
+  if (!Number.isFinite(deltaPixels) || !Number.isFinite(clipWidth) || clipWidth <= 0 || !Number.isFinite(clipDuration) || clipDuration <= 0) return 0;
+  return deltaPixels * clipDuration / clipWidth;
+}

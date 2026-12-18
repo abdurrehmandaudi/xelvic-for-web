@@ -86,13 +86,13 @@ const primary = [
   },
   {
     to: "/app/videos",
-    label: "Videos",
+    label: "Flicks",
     icon: Clapperboard,
     page: "videos" as ShellPage,
   },
   {
     to: "/app/audio",
-    label: "Audio",
+    label: "Wave",
     icon: Headphones,
     page: "audio" as ShellPage,
   },

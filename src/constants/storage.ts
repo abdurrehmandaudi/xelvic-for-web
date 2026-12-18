@@ -35,6 +35,7 @@ export const STORAGE_KEYS = {
   /** Client state that belongs to this device rather than to the account. */
   vibesEnd: "xelvic.vibes.end",
   recentSearches: "xelvic.searches",
+  kidsSearches: "xelvic.kids.searches",
   /** The emoji the composer's picker last handed over, newest first. */
   recentEmoji: "xelvic.emoji.recent",
   callsSeen: "xelvic.calls.seen",

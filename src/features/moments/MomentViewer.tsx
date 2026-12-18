@@ -350,7 +350,7 @@ export function MomentViewer({
       return {
         kind: "sound",
         id: item.sound_source?.id ? String(item.sound_source.id) : "",
-        where: item.sound_source?.title?.trim() || soundName(item.sound.original_name) || "Audio",
+        where: item.sound_source?.title?.trim() || soundName(item.sound.original_name) || "Wave",
       };
     if (moment.source_id)
       return { kind: "source", id: String(moment.source_id), where: "what it came from" };

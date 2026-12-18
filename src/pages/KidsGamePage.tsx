@@ -1,8 +1,18 @@
 import { useCallback, useState, type ReactElement } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { kidActivity } from "@/features/kids/activity";
-import { KidOutOfTime, KidWinPanel, KidsBar, KID, kidHeading } from "@/features/kids/style";
-import { KID_GAMES, clampLevel, type KidGame } from "@/features/kids/tuning";
+import {
+  KidOutOfTime,
+  KidSticker,
+  KidWinPanel,
+  KidsBar,
+  KidsMat,
+  KidsShell,
+  KidsStars,
+  KID,
+  kidHeading,
+} from "@/features/kids/style";
+import { KID_GAMES, KID_LAST_LEVEL, clampLevel, type KidGame } from "@/features/kids/tuning";
 import { kidProgress, useKidProgress } from "@/features/kids/progress";
 import type { KidGameOutcome, KidGameProps } from "@/features/kids/games/types";
 import { MemoryGame } from "@/features/kids/games/MemoryGame";
@@ -79,7 +89,7 @@ export function KidsGamePage() {
 
   return (
     <div className="relative min-h-dvh" style={{ background: KID.sky }}>
-      <div className="mx-auto w-full max-w-[720px]">
+      <KidsShell className="pb-4">
         <KidsBar
           title={activity.label}
           onBack={() => navigate(`/app/kids/play/${picked}`)}
@@ -92,8 +102,46 @@ export function KidsGamePage() {
             </span>
           }
         />
-        <Board key={`${picked}-${at}-${attempt}`} level={at} onFinish={finish} onTimeout={timeout} />
-      </div>
+        <KidsMat>
+          <div className="flex min-h-0 flex-1 flex-col gap-4 lg:flex-row lg:gap-6">
+            <div className="flex min-h-0 flex-1 flex-col">
+              <Board key={`${picked}-${at}-${attempt}`} level={at} onFinish={finish} onTimeout={timeout} />
+            </div>
+            <aside
+              className="hidden w-[236px] shrink-0 flex-col justify-center rounded-[24px] p-3.5 lg:flex"
+              style={{ background: KID.sky }}
+            >
+              <span
+                className="grid aspect-[5/4] w-full place-items-center rounded-[18px]"
+                style={{ background: activity.wash }}
+              >
+                {activity.face ? (
+                  <KidSticker src={activity.face} size="80%" />
+                ) : (
+                  <activity.icon size={54} color={KID.ink} aria-hidden />
+                )}
+              </span>
+              <p className="mt-3" style={kidHeading(20)}>
+                {activity.label}
+              </p>
+              <p className="mt-0.5" style={kidHeading(13, KID.quiet)}>
+                Level {at} of {KID_LAST_LEVEL}
+              </p>
+              <div className="mt-2">
+                <KidsStars stars={kidProgress.stars(picked, at)} size={22} empty="#C7D6EE" />
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate(`/app/kids/play/${picked}`)}
+                className="mt-4 w-full rounded-full px-4 py-2.5 text-[12.5px] font-extrabold focus-visible:outline-none focus-visible:ring-2"
+                style={{ background: KID.card, color: KID.blue }}
+              >
+                All levels
+              </button>
+            </aside>
+          </div>
+        </KidsMat>
+      </KidsShell>
       {outcome ? (
         <KidWinPanel
           level={at}

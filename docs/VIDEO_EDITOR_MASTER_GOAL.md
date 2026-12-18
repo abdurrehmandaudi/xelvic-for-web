@@ -4,7 +4,15 @@ Master goal ID: `XELVIC-VIDEO-EDITOR-MASTER`
 Status: **ACTIVE / IN_PROGRESS**  
 Created: 11 December 2026 (Asia/Calcutta)
 
+Current authoritative regression refresh (2026-12-18): **128 test files / 1167 tests passed**, including `drafts.test.ts`; older counts remain historical snapshots.
+
 Latest QA note (2026-12-16): browser verification reached the Videos → Create → New video flow and opened the native picker successfully. No file was submitted; production API/R2 upload and publishing remain deployment-gated. Backend is explicitly frozen and its working tree is clean.
+
+Latest regression note (2026-12-18): **127 test files / 1159 tests passed, including `drafts.test.ts`**; its pending-write fixture now removes settled entries so worker teardown completes. Transient upload 408/425/429 responses remain retryable, queued export leases dispose at most once on success or explicit dismissal, music/voiceover normalization, persisted ducking, per-layer EQ/noise reduction, gain-automation preservation, legacy draft migration guards, image/video-overlay chroma-key and validated 3D LUT application are integrated. Typecheck, lint and production build pass; browser media/R2/publishing acceptance remains open.
+
+Latest browser note (2026-12-17): the local QA harness completed a 125-second 1080p moving/audio export (**2,534,970 bytes / 125.013 s**, expected pulse and RGB probes, **52 MiB** heap). The 1857-second browser attempt reloaded under memory pressure before completion; no long-run pass is claimed.
+
+Representative-media note (2026-12-17): optimized deterministic fixture generation now completes the 1857-second file-backed moving/audio browser run (**32,392,515 bytes / 1857.003 s**, expected pulse/RGB probes, **397 MiB** heap). Real user-media, R2 and publishing gates remain active.
 
 ## Objective
 
@@ -29,7 +37,7 @@ The original requirements have repeated variants and acceptance gates without a 
 
 Current evidence:
 
-- Full automated suite: **119 test files / 1035 tests passed** (latest full regression, 2026-12-16).
+- Latest broad automated suite: **127 test files / 1159 tests passed, including `drafts.test.ts`** (2026-12-18); waveform sample-metadata validation, normalized adapter duplicate-ID validation, canvas-ratio, draft migration/tombstone, codec probing, ranged export seeking, multipart upload safety, malformed draft/project-row recovery, Unicode-safe subtitle splitting, template geometry validation, browser lease guards, strict multipart ticket/response validation, clip-local pointer trim scaling, muxer startup ownership, cover-generation handoff invalidation, non-finite decoder-origin rejection across audio/video export, cancellation-safe multipart starts, explicit horizontal slider semantics, strict persisted-asset recovery validation, transition-safe ripple deletion, thumbnail queue cleanup, audio normalization, persisted ducking, deterministic EQ/noise reduction, gain-automation preservation, legacy draft migration guards, image/video-overlay chroma-key and 3D LUT included.
 - TypeScript: **pass**.
 - Production build: **pass**; Vite emits only large-chunk warnings.
 - Targeted editor/VibeSlide lint: **pass**.
@@ -49,7 +57,7 @@ Current evidence:
 | GOAL-07 | Text, captions and graphics | PARTIAL | Timed text/SRT/VTT, rich normalized text-style rendering and built-in vector/sticker primitives now exist; imported sticker/template library and actual output acceptance remain open |
 | GOAL-08 | Live transitions | IN_PROGRESS | Timeline authoring, normalized transition records, preview motion/overlay state and deterministic export are integrated; browser pixel/media acceptance remains open |
 | GOAL-09 | Integrated keyframes | IN_PROGRESS | Primary/overlay transform/effect and audio-gain authoring, interpolation, timeline indicators/navigation, drafts/history and shared preview/export evaluation are integrated; browser/media acceptance remains open |
-| GOAL-10 | Effects/color/masks | IN_PROGRESS | Active clip/overlay effect presets, intensity keyframes, masks, blend modes and extended per-clip color controls (brightness through gamma) share normalized preview/export rendering; HSL/curves/wheels/LUT and browser pixel acceptance remain open |
+| GOAL-10 | Effects/color/masks | IN_PROGRESS | Active clip/overlay effect presets, intensity keyframes, masks, blend modes, extended per-clip color controls (brightness through gamma) and validated 3D `.cube` LUT application share normalized preview/export rendering; HSL/curves/wheels and browser pixel acceptance remain open |
 | GOAL-11 | Persistence/recovery | PARTIAL | Manual drafts and recovery autosave exist; reload/crash/quota/relink matrix open |
 | GOAL-12 | Professional export | PARTIAL | MP4 settings/capability/OPFS path, format/resolution/FPS/bitrate and Draft–Master quality presets exist; browser output and media acceptance remain open |
 | GOAL-13 | Professional UI/UX | PARTIAL | Workspace exists; complete library/panels/responsive/accessibility acceptance open |

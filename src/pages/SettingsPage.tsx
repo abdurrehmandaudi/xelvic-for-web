@@ -177,7 +177,9 @@ export function SettingsPage() {
    */
   const marketTab = searchParams.get("tab");
   const marketOpensOn: MarketTab =
-    marketTab === "logos" || marketTab === "themes" ? marketTab : "drip";
+    marketTab === "logos" || marketTab === "themes" || marketTab === "rewards"
+      ? marketTab
+      : "drip";
 
   /**
    * The picture the shop stands on.

@@ -395,13 +395,13 @@ export function SoundPicker({
       <section
         role="dialog"
         aria-modal="true"
-        aria-label="Audio"
+        aria-label="Wave"
         className="flex max-h-[86%] min-h-[52%] w-full flex-col rounded-t-[28px] bg-card pb-[max(8px,env(safe-area-inset-bottom))] text-ink shadow-lg"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mx-auto mt-1 h-1.5 w-12 rounded-full bg-[color-mix(in_srgb,var(--ink)_15%,transparent)]" />
         <div className="flex items-center justify-between px-5 pb-1">
-          <h2 className="text-[24px] font-black tracking-tight">Audio</h2>
+          <h2 className="text-[24px] font-black tracking-tight">Wave</h2>
           {allowUpload ? (
             <button
               type="button"

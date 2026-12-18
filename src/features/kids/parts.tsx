@@ -26,7 +26,7 @@ import {
   kidsPoster,
   type KidsShelfKey,
 } from "./model";
-import { LOOK, KidSticker, lookHeading } from "@/features/kids/style";
+import { LOOK, lookHeading } from "@/features/kids/style";
 import { KID_ACTIVITIES } from "@/features/kids/activity";
 
 const MARKS = {
@@ -114,30 +114,6 @@ export function KidsRoundMark({
   );
 }
 
-export function KidsCloud({ width }: { width: number }) {
-  const puff = (w: number, h: number, extra: string) => (
-    <span
-      key={extra}
-      className="absolute rounded-full"
-      style={{
-        width: w,
-        height: h,
-        bottom: 0,
-        left: extra === "a" ? 0 : extra === "b" ? undefined : width * 0.22,
-        right: extra === "b" ? 0 : undefined,
-        background: "rgba(255,255,255,0.72)",
-      }}
-    />
-  );
-  return (
-    <span aria-hidden className="pointer-events-none relative block" style={{ width, height: width * 0.42 }}>
-      {puff(width * 0.62, width * 0.34, "a")}
-      {puff(width * 0.56, width * 0.3, "b")}
-      {puff(width * 0.48, width * 0.42, "c")}
-    </span>
-  );
-}
-
 export function KidsStill({ drop, className }: { drop: Drop; className?: string }) {
   const poster = kidsPoster(drop);
   const clip = kidsIsClip(drop);
@@ -180,12 +156,31 @@ export function KidsStill({ drop, className }: { drop: Drop; className?: string 
   );
 }
 
-export function KidsWideCard({ drop }: { drop: Drop }) {
+export function KidsWideCard({
+  drop,
+  onOpen,
+}: {
+  drop: Drop;
+  onOpen?: (drop: Drop) => void;
+}) {
   const name = kidsName(drop);
   const who = authorOf(drop);
   const label = [name, who].filter(Boolean).join(", ") || "A kids post";
   return (
-    <Link to={kidsDoor(drop)} aria-label={label} title={label} className="group block min-w-0">
+    <Link
+      to={kidsDoor(drop)}
+      aria-label={label}
+      title={label}
+      className="group block min-w-0"
+      onClick={
+        onOpen
+          ? (event) => {
+              event.preventDefault();
+              onOpen(drop);
+            }
+          : undefined
+      }
+    >
       <span className="block aspect-video overflow-hidden rounded-[14px]">
         <KidsStill drop={drop} />
       </span>
@@ -203,7 +198,17 @@ export function KidsWideCard({ drop }: { drop: Drop }) {
   );
 }
 
-export function KidsShortCard({ drop, width = 138, fill = false }: { drop: Drop; width?: number; fill?: boolean }) {
+export function KidsShortCard({
+  drop,
+  width = 138,
+  fill = false,
+  onOpen,
+}: {
+  drop: Drop;
+  width?: number;
+  fill?: boolean;
+  onOpen?: (drop: Drop) => void;
+}) {
   const name = kidsName(drop);
   const who = authorOf(drop);
   const label = [name, who].filter(Boolean).join(", ") || "A kids clip";
@@ -214,6 +219,14 @@ export function KidsShortCard({ drop, width = 138, fill = false }: { drop: Drop;
       title={label}
       className={fill ? "group block w-full" : "group block shrink-0"}
       style={fill ? undefined : { width }}
+      onClick={
+        onOpen
+          ? (event) => {
+              event.preventDefault();
+              onOpen(drop);
+            }
+          : undefined
+      }
     >
       <span className="block aspect-[9/16] overflow-hidden rounded-[14px]">
         <KidsStill drop={drop} />
@@ -242,7 +255,11 @@ export function KidsChips({
   onGames: () => void;
 }) {
   return (
-    <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 py-1" role="group" aria-label="Kids shelves">
+    <div
+      className="no-scrollbar flex gap-2 overflow-x-auto py-1 sm:grid sm:grid-cols-6 sm:gap-2.5 sm:overflow-visible"
+      role="group"
+      aria-label="Kids shelves"
+    >
       {KIDS_SHELVES.map((shelf) => {
         const Mark = MARKS[shelf.key];
         const picked = shelf.key === value;
@@ -252,17 +269,17 @@ export function KidsChips({
             type="button"
             aria-pressed={picked}
             onClick={() => (shelf.key === "games" ? onGames() : onChange(shelf.key))}
-            className="flex h-[58px] w-[76px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl transition-colors focus-visible:outline-none focus-visible:ring-2"
+            className="flex h-[62px] w-[78px] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl transition-colors focus-visible:outline-none focus-visible:ring-2 sm:h-[78px] sm:w-auto sm:gap-1.5 sm:rounded-[20px]"
             style={{
               background: picked ? LOOK.pink : LOOK.card,
               color: picked ? LOOK.card : LOOK.ink,
             }}
           >
-            <Mark size={20} color={picked ? LOOK.card : LOOK.blue} aria-hidden />
+            <Mark size={22} color={picked ? LOOK.card : LOOK.blue} aria-hidden />
             <span
-              className="w-full px-0.5 text-center leading-[1.1]"
+              className="w-full px-1 text-center leading-[1.1]"
               style={{
-                fontSize: 10,
+                fontSize: 11,
                 fontWeight: 700,
                 display: "-webkit-box",
                 WebkitLineClamp: 2,
@@ -292,11 +309,11 @@ export function KidsSectionHead({
 }) {
   const Mark = mark;
   return (
-    <div className="flex items-center gap-2 px-4">
-      <span className="grid size-7 place-items-center rounded-[9px]" style={{ background: wash }}>
-        <Mark size={17} color={LOOK.ink} aria-hidden />
+    <div className="flex items-center gap-2">
+      <span className="grid size-8 place-items-center rounded-[10px]" style={{ background: wash }}>
+        <Mark size={18} color={LOOK.ink} aria-hidden />
       </span>
-      <h2 className="min-w-0 flex-1 truncate" style={lookHeading(18)}>
+      <h2 className="min-w-0 flex-1 truncate" style={lookHeading("clamp(17px, 1.4vw, 21px)")}>
         {title}
       </h2>
       {onSeeAll ? (
@@ -316,7 +333,7 @@ export function KidsSectionHead({
 
 export function KidsActivityStrip() {
   return (
-    <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-4">
+    <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 sm:gap-2.5 md:grid-cols-6">
       {KID_ACTIVITIES.map((activity) => {
         const Mark = activity.icon;
         return (
@@ -325,15 +342,15 @@ export function KidsActivityStrip() {
             to={`/app/kids/play/${activity.game}`}
             aria-label={activity.label}
             title={activity.label}
-            className="flex h-[92px] w-[84px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-2xl"
+            className="flex h-[92px] flex-col items-center justify-center gap-1.5 rounded-2xl transition-colors hover:brightness-[0.97] focus-visible:outline-none focus-visible:ring-2 sm:h-[104px]"
             style={{ background: activity.wash }}
           >
-            <Mark size={25} color={LOOK.ink} aria-hidden />
+            <Mark size={26} color={LOOK.ink} aria-hidden />
             <span
               className="w-full px-1 text-center leading-[1.15]"
               style={{
                 color: LOOK.ink,
-                fontSize: 10,
+                fontSize: 10.5,
                 fontWeight: 700,
                 display: "-webkit-box",
                 WebkitLineClamp: 2,
@@ -377,60 +394,59 @@ export function KidsPillButton({
   );
 }
 
-export function KidsHero({
-  title,
-  line,
-  onStart,
-  start = false,
-}: {
-  title: string;
-  line: string;
-  onStart: () => void;
-  start: boolean;
-}) {
+export function KidsHero({ onStart, start }: { onStart: () => void; start: boolean }) {
   return (
-    <div className="mx-4 mt-2 overflow-hidden rounded-[26px]" style={{ background: LOOK.hero, height: 208 }}>
-      <div className="relative size-full">
-        <span className="absolute left-2.5 top-2.5">
-          <KidsCloud width={76} />
-        </span>
-        <span className="absolute bottom-5 right-6">
-          <KidsCloud width={58} />
-        </span>
-        <div className="absolute left-4 top-5 right-[112px]">
-          <p className="line-clamp-3" style={lookHeading(22)}>
-            {title}
-          </p>
-          <p className="mt-1.5 line-clamp-2 text-[11.5px] font-semibold" style={{ color: LOOK.ink }}>
-            {line}
-          </p>
-          {start ? (
-            <div className="mt-3.5">
-              <KidsPillButton onClick={onStart} background={LOOK.yellow} foreground={LOOK.ink} icon={Play}>
-                Start Watching
-              </KidsPillButton>
-            </div>
-          ) : null}
-        </div>
-        <span className="absolute -bottom-2.5 -right-0.5">
-          <KidSticker src="/kids/kid_boy.png" size={102} />
-        </span>
-        <span className="absolute right-24 top-2">
-          <KidSticker src="/kids/kid_rocket.png" size={52} />
-        </span>
-      </div>
+    <div className="relative mt-2">
+      <h1 className="sr-only">Kids Zone — Let’s Explore Kids World!</h1>
+      <img
+        src="/kids/kids-world-banner.png"
+        alt="Watch, Learn, Play, Enjoy"
+        width={2172}
+        height={724}
+        fetchPriority="high"
+        draggable={false}
+        className="block h-auto w-full select-none"
+      />
+      {/* The yellow button is part of the artwork. Scale its hit area with the image. */}
+      <button
+        type="button"
+        disabled={!start}
+        onClick={onStart}
+        className={cn(
+          "absolute left-[5.89%] top-[65.19%] h-[16.85%] w-[24.36%] rounded-full",
+          "after:absolute after:inset-x-0 after:top-1/2 after:h-full after:min-h-11 after:-translate-y-1/2",
+          "transition-colors enabled:hover:bg-white/15 enabled:active:bg-black/10 disabled:cursor-not-allowed",
+          "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800",
+        )}
+      >
+        <span className="sr-only">Start Watching</span>
+      </button>
     </div>
   );
 }
 
-export function KidsGrid({ rows, portrait = false }: { rows: Drop[]; portrait?: boolean }) {
+export function KidsGrid({
+  rows,
+  portrait = false,
+  onOpen,
+}: {
+  rows: Drop[];
+  portrait?: boolean;
+  onOpen?: (drop: Drop) => void;
+}) {
   return (
-    <div className="grid grid-cols-2 gap-x-2.5 gap-y-3 px-4 md:grid-cols-3">
+    <div
+      className={
+        portrait
+          ? "grid grid-cols-2 gap-x-2.5 gap-y-4 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-6"
+          : "grid grid-cols-2 gap-x-2.5 gap-y-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
+      }
+    >
       {rows.map((drop) =>
         portrait ? (
-          <KidsShortCard key={String(drop.id)} drop={drop} fill />
+          <KidsShortCard key={String(drop.id)} drop={drop} fill onOpen={onOpen} />
         ) : (
-          <KidsWideCard key={String(drop.id)} drop={drop} />
+          <KidsWideCard key={String(drop.id)} drop={drop} onOpen={onOpen} />
         ),
       )}
     </div>
@@ -439,7 +455,7 @@ export function KidsGrid({ rows, portrait = false }: { rows: Drop[]; portrait?: 
 
 export function KidsSkeleton() {
   return (
-    <div className="grid animate-pulse grid-cols-2 gap-2.5 px-4 md:grid-cols-3" aria-hidden>
+    <div className="grid animate-pulse grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5" aria-hidden>
       {Array.from({ length: 6 }).map((_, index) => (
         <div key={index} className="space-y-2">
           <div className="aspect-video rounded-[14px]" style={{ background: "rgba(255,255,255,0.7)" }} />
@@ -463,7 +479,7 @@ export function KidsNote({
   action?: { label: string; onClick: () => void };
 }) {
   return (
-    <div className="mx-4 mt-4.5 rounded-[20px] border px-5 py-5 text-center" style={{ background: LOOK.card, borderColor: LOOK.line }}>
+    <div className="mt-4.5 rounded-[20px] border px-5 py-5 text-center" style={{ background: LOOK.card, borderColor: LOOK.line }}>
       <Mark size={40} color="rgba(35,49,77,0.3)" className="mx-auto" aria-hidden />
       <p className="mt-2.5 text-[15px] font-bold" style={{ color: LOOK.ink }}>
         {title}

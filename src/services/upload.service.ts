@@ -30,7 +30,7 @@ export interface DirectTicket {
 
 function assetFromResponse(body: { asset?: Asset } & Partial<Asset>): Asset {
   const candidate = body?.asset ?? body;
-  if (!candidate || typeof candidate !== "object" || !candidate.id || !candidate.kind) {
+  if (!candidate || typeof candidate !== "object" || typeof candidate.id !== "string" || !candidate.id.trim() || typeof candidate.kind !== "string" || !candidate.kind.trim()) {
     throw new ApiError("The server returned an invalid upload response.", {
       code: "upload_invalid_response",
       body,
@@ -49,6 +49,10 @@ function assetFromResponse(body: { asset?: Asset } & Partial<Asset>): Asset {
  */
 export const uploadService = {
   asset: async (form: FormData, options: UploadCallOptions = {}): Promise<Asset> => {
+    // Axios may emit more than one terminal progress event (for example when
+    // a browser flushes a final buffered chunk). Keep the lifecycle callback
+    // edge-triggered so callers do not start the server-reading phase twice.
+    let sentNotified = false;
     const response = await api.post<{ asset?: Asset } & Asset>("/chat/assets/", form, {
       signal: options.signal,
       // The default 120s is a conversation's patience; a 600 MB clip is not.
@@ -57,7 +61,10 @@ export const uploadService = {
         ? (event) => {
             if (!event.total) return;
             const percent = Math.round((event.loaded / event.total) * 100);
-            if (percent >= 100) options.onSent?.();
+            if (percent >= 100 && !sentNotified) {
+              sentNotified = true;
+              options.onSent?.();
+            }
             options.onProgress?.(Math.min(99, percent));
           }
         : undefined,
@@ -74,7 +81,17 @@ export const uploadService = {
       signal: options.signal,
       timeout: UPLOAD_TIMEOUT_MS,
     });
-    return response.data;
+    const ticket = response.data;
+    if (!ticket || typeof ticket !== "object") {
+      throw new ApiError("The server returned an invalid upload ticket.", {
+        code: "upload_invalid_response",
+        body: ticket,
+      });
+    }
+    // A deduplicated upload may finish during begin. Validate that fast path
+    // exactly like the normal and complete endpoints.
+    if (ticket.asset) assetFromResponse({ asset: ticket.asset });
+    return ticket;
   },
 
   complete: async (
@@ -121,6 +138,13 @@ export const uploadService = {
           : undefined,
       },
     );
+    const reportedNumber = response.data?.number;
+    if (reportedNumber !== undefined && (!Number.isSafeInteger(reportedNumber) || reportedNumber !== number)) {
+      throw new ApiError("The server confirmed the wrong upload part.", {
+        code: "upload_part_unconfirmed",
+        body: response.data,
+      });
+    }
     const etag = String(response.data?.etag ?? "").replace(/"/g, "").trim();
     if (!etag) {
       throw new ApiError("The server did not confirm this upload part.", {

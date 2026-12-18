@@ -174,6 +174,7 @@ import {
   type LinkPreview,
 } from "@/services/links.service";
 import { cachedThread } from "@/store/seed";
+import { patchDropLikes } from "@/store/likes";
 import { dropsService } from "@/services/drops.service";
 import { momentsService } from "@/services/moments.service";
 import {
@@ -1853,6 +1854,7 @@ function ChatDropCard({
       const response = await dropsService.like(base, dropId, next);
       setLiked(response.liked);
       setLikes(response.likes);
+      patchDropLikes(queryClient, dropId, response.likes, response.liked);
     } catch (error) {
       setLiked(!next);
       setLikes((value) => Math.max(0, value + (next ? -1 : 1)));

@@ -287,7 +287,7 @@ export function PlaylistPage() {
         ) : detail.isError ? (
           <div className="rounded-control border border-line bg-card"><ErrorState error={detail.error} onRetry={() => void detail.refetch()} /></div>
         ) : !playlist ? (
-          <div className="rounded-control border border-line bg-card"><EmptyState icon={<ListMusic className="size-6" />} title="This playlist is not here" body="It may have been taken down, or the link may be wrong." action={<Button onClick={() => navigate("/app/audio")}>Back to Audio</Button>} /></div>
+          <div className="rounded-control border border-line bg-card"><EmptyState icon={<ListMusic className="size-6" />} title="This playlist is not here" body="It may have been taken down, or the link may be wrong." action={<Button onClick={() => navigate("/app/audio")}>Back to Wave</Button>} /></div>
         ) : (
           <>
             <section className="relative overflow-hidden rounded-[24px] border border-line bg-[color-mix(in_srgb,var(--accent)_10%,var(--card))] p-5">

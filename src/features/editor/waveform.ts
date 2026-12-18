@@ -24,18 +24,38 @@ export class WaveformAccumulator {
 export interface WaveformResult { peaks: Float32Array; duration: number; startTime: number }
 export interface WaveformOptions { bins?: number; signal?: AbortSignal; onProgress?: (fraction: number) => void }
 
+/** Validate decoder sample metadata before allocating/copying PCM planes. */
+export function validateWaveformSample(numberOfChannels: number, sampleRate: number): void {
+  if (!Number.isInteger(numberOfChannels) || numberOfChannels < 1 || numberOfChannels > 32 || !Number.isFinite(sampleRate) || sampleRate <= 0) {
+    throw new Error("Unsupported audio sample layout.");
+  }
+}
+
 const WAVEFORM_CACHE_LIMIT = 24;
 const waveformCache = new Map<string, WaveformResult>();
+const blobIdentity = new WeakMap<object, number>();
+let nextBlobIdentity = 1;
 
 /** Stable identity for a local file; names alone are not sufficient after replacement. */
 export function waveformCacheKey(file: Blob, bins = 1024): string {
   const candidate = file as Blob & { name?: string; lastModified?: number };
-  return [candidate.name ?? "", file.size, candidate.lastModified ?? 0, file.type, bins].join("|");
+  let identity = blobIdentity.get(file);
+  if (identity === undefined) {
+    identity = nextBlobIdentity++;
+    blobIdentity.set(file, identity);
+  }
+  return [identity, candidate.name ?? "", file.size, candidate.lastModified ?? 0, file.type, bins].join("|");
 }
 
 export function cachedWaveform(file: Blob, bins = 1024): WaveformResult | null {
-  const result = waveformCache.get(waveformCacheKey(file, bins));
-  return result ? { ...result, peaks: result.peaks.slice() } : null;
+  const key = waveformCacheKey(file, bins);
+  const result = waveformCache.get(key);
+  if (!result) return null;
+  // Reads participate in the LRU policy: a waveform visible in the editor
+  // should remain hot even when many other tracks are decoded afterwards.
+  waveformCache.delete(key);
+  waveformCache.set(key, result);
+  return { ...result, peaks: result.peaks.slice() };
 }
 
 export function cacheWaveform(file: Blob, result: WaveformResult, bins = result.peaks.length): void {
@@ -91,7 +111,7 @@ export async function extractWaveform(file: Blob, options: WaveformOptions = {})
     for await (const sample of sink.samples()) {
       try {
         if (signal?.aborted) throw abortError();
-        if (sample.numberOfChannels > 32 || sample.sampleRate <= 0) throw new Error("Unsupported audio channel layout.");
+        validateWaveformSample(sample.numberOfChannels, sample.sampleRate);
         const CHUNK_FRAMES = 16384;
         for (let offset = 0; offset < sample.numberOfFrames; offset += CHUNK_FRAMES) {
           if (signal?.aborted) throw abortError();

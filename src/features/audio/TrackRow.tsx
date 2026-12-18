@@ -1,12 +1,38 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Heart, ListMusic, Pause, Play, Trash2 } from "lucide-react";
 import { AuthedImage } from "@/components/media/Media";
-import { audioService } from "@/services/audio.service";
 import { cn } from "@/utils/cn";
 import { count, duration } from "@/utils/format";
 import { usePlayer } from "@/hooks/usePlayer";
-import { useToast } from "@/hooks/useToast";
 import type { Track } from "@/types/api";
+import { LikeButton, RowLike } from "./rows";
+
+function TrackHeart({ track }: { track: Track }) {
+  const drop = track.source === "drop" || track.kind === "sound";
+  const slot = useRef<HTMLSpanElement>(null);
+  const [near, setNear] = useState(() => typeof IntersectionObserver === "undefined");
+
+  useEffect(() => {
+    if (!drop || near || !slot.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setNear(true);
+    }, { rootMargin: "160px 0px" });
+    observer.observe(slot.current);
+    return () => observer.disconnect();
+  }, [drop, near]);
+
+  return (
+    <span ref={slot} className="grid size-10 shrink-0 place-items-center rounded-full hover:bg-ink-6 [&>button]:size-10">
+      {!drop ? (
+        <LikeButton id={track.id} liked={track.liked} />
+      ) : near ? (
+        <RowLike id={track.id} liked={track.liked} drop poll={false} />
+      ) : (
+        <Heart className="size-4 text-dim opacity-40" aria-hidden />
+      )}
+    </span>
+  );
+}
 
 export function TrackRow({
   track,
@@ -24,30 +50,8 @@ export function TrackRow({
   compact?: boolean;
 }) {
   const player = usePlayer();
-  const { toast } = useToast();
-  const [liked, setLiked] = useState(Boolean(track.liked));
-  const [busy, setBusy] = useState(false);
   const active = player.current?.id === track.id;
   const cover = track.cover_url || track.cover?.thumbnail_url || track.cover?.content_url;
-
-  useEffect(() => setLiked(Boolean(track.liked)), [track.liked, track.id]);
-
-  async function toggleLike() {
-    if (busy) return;
-    setBusy(true);
-    try {
-      const next = await audioService.like<{ liked: boolean }>(track.id);
-      setLiked(next.liked);
-    } catch (error) {
-      toast({
-        title: "That heart did not stick",
-        description: error instanceof Error ? error.message : "Try again.",
-        tone: "error",
-      });
-    } finally {
-      setBusy(false);
-    }
-  }
 
   return (
     <div
@@ -101,15 +105,7 @@ export function TrackRow({
       </button>
       <span className="hidden text-[10px] tabular-nums text-dim sm:block">{duration(track.seconds)}</span>
       {!compact ? <span className="hidden text-[10px] tabular-nums text-dim md:block">{count(track.plays)} plays</span> : null}
-      <button
-        type="button"
-        onClick={() => void toggleLike()}
-        disabled={busy}
-        className={cn("inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]", liked ? "text-accent" : "text-dim hover:text-ink")}
-        aria-label={liked ? "Remove from felt" : "Felt this"} title={liked ? "Remove from felt" : "Felt this"}
-      >
-        <Heart className={cn("size-4", liked && "fill-current")} />
-      </button>
+      <TrackHeart track={track} />
       {onRemove ? (
         <button type="button" onClick={onRemove} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 active:scale-[0.94] text-dim hover:text-[var(--bad)]" aria-label="Remove from playlist" title="Remove from playlist">
           <Trash2 className="size-4" />

@@ -781,7 +781,7 @@ function PlayerBody({
       <div className="flex items-center justify-center gap-1.5 px-4 pt-2">
         <span className="text-[11.5px] text-dim">Playing from</span>
         <span className="truncate text-[11.5px] font-medium">
-          {source || "Audio"}
+          {source || "Wave"}
         </span>
       </div>
 
@@ -2098,11 +2098,11 @@ export function AudioPanel({
         aria-hidden={!open}
         aria-label={
           !view
-            ? "Audio"
+            ? "Wave"
             : view.kind === "playlist"
               ? "Playlist"
               : view.kind === "drops"
-                ? "Audio drops"
+                ? "Wave drops"
                 : view.kind === "downloads"
                   ? "Downloaded"
                   : "Player"

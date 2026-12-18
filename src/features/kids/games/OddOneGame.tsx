@@ -86,7 +86,7 @@ function OddOneBoard({ level, onFinish, onTimeout }: KidGameProps) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pb-8">
+    <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col justify-center px-2 pb-2">
       <div className="flex min-h-11 items-center justify-between gap-3">
         <span
           className="inline-flex items-center gap-1 rounded-full px-3.5 py-1.5"

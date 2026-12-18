@@ -94,7 +94,7 @@ export function PartChooser({
   const [windowOpen, setWindowOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const title = (track?.title ?? "").trim() || "Audio";
+  const title = (track?.title ?? "").trim() || "Wave";
 
   /**
    * Open on the file's own length and the caller's own part.

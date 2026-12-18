@@ -1,40 +1,45 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AtSign,
   BadgeCheck,
   Bell,
-  Bookmark,
   Check,
   Circle,
   CloudOff,
-  Film,
+  Compass,
   Forward,
-  Grid3X3,
+  Gift,
+  Handshake,
   Heart,
+  ListChecks,
   Megaphone,
   MessageCircle,
   MonitorSmartphone,
+  MoreVertical,
   PhoneMissed,
   PlayCircle,
   PlusCircle,
+  Quote,
   Radio,
+  RefreshCw,
   Sparkles,
   StickyNote,
   Store,
+  Trash2,
   Trophy,
   UserPlus,
-  X,
+  Users,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/Avatar";
 import { Blank } from "@/components/ui/Blank";
 import { Spinner } from "@/components/ui/Button";
 import { PageHeader } from "@/components/layout/Page";
+import { ConfirmDialog } from "@/components/overlays/Modal";
 import { cn } from "@/utils/cn";
 import { AuthedImage } from "@/components/media/Media";
 import { CommentsModal } from "@/features/drops/CommentsModal";
-import { inkOn } from "@/features/convo/skin";
 import { stamp } from "@/features/convo/model";
 import {
   alertMarkLabel,
@@ -42,29 +47,43 @@ import {
   alertPath,
   alertQuote,
   alertSelfSpoken,
-  alertSubject,
   alertTail,
-  alertTone,
   alertWho,
   dayMark,
 } from "@/features/alerts/model";
 import {
   ALERTS_KEY,
   alertKeptBack,
+  alertPutAllBack,
+  alertPutBack,
+  alertPutManyBack,
+  alertTakeMany,
+  alertTakenOut,
+  alertTookAll,
+  answerAlertGroup,
   answerAlertKeep,
+  clearAlertsOnServer,
   markAlertsRead,
+  removeAlertOnServer,
 } from "@/store/alerts";
 import { useAlerts } from "@/hooks/useAlerts";
 import { apiPathFrom } from "@/config/urls";
 import { dropsService } from "@/services/drops.service";
 import { errorMessage } from "@/utils/errors";
-import { useTheme } from "@/hooks/useTheme";
 import { useToast } from "@/hooks/useToast";
 import { alertsService } from "@/services/alerts.service";
 import { socialService } from "@/services/social.service";
 import type { Alert, AlertsPageData, Drop } from "@/types/api";
 
-function KindGlyph({ alert, className }: { alert: Alert; className?: string }) {
+function KindGlyph({
+  alert,
+  className,
+  strokeWidth = 2,
+}: {
+  alert: Alert;
+  className?: string;
+  strokeWidth?: number;
+}) {
   const Icon =
     alert.kind === "like"
       ? Heart
@@ -74,50 +93,58 @@ function KindGlyph({ alert, className }: { alert: Alert; className?: string }) {
           ? StickyNote
           : alert.kind === "share"
             ? Forward
-            : alert.kind === "face"
-              ? Sparkles
-              : alert.kind === "mention"
-                ? AtSign
-                : alert.kind === "keep"
-                  ? alert.kept
-                    ? Check
-                    : UserPlus
-                  : alert.kind === "keep_request"
-                    ? UserPlus
-                    : alert.kind === "call"
-                      ? PhoneMissed
-                      : alert.kind === "live"
-                        ? Radio
-                        : alert.kind === "post"
-                          ? PlusCircle
-                          : alert.kind === "verify"
-                            ? BadgeCheck
-                            : alert.kind === "login"
-                              ? MonitorSmartphone
-                              : alert.kind === "staff"
-                                ? Megaphone
-                                : alert.kind === "friend_moment"
-                                  ? Circle
-                                  : alert.kind === "studio"
-                                    ? Store
-                                    : alert.kind === "achievement"
-                                      ? Trophy
-                                      : Bell;
-  return <Icon className={className} aria-hidden />;
+            : alert.kind === "repost"
+              ? RefreshCw
+              : alert.kind === "quote"
+                ? Quote
+                : alert.kind === "face"
+                  ? Sparkles
+                  : alert.kind === "mention"
+                    ? AtSign
+                    : alert.kind === "keep"
+                      ? alert.kept
+                        ? Check
+                        : UserPlus
+                      : alert.kind === "keep_request"
+                        ? UserPlus
+                        : alert.kind === "group_add_request"
+                          ? Users
+                          : alert.kind === "call"
+                            ? PhoneMissed
+                            : alert.kind === "live"
+                              ? Radio
+                              : alert.kind === "post"
+                                ? PlusCircle
+                                : alert.kind === "verify"
+                                  ? BadgeCheck
+                                  : alert.kind === "login"
+                                    ? MonitorSmartphone
+                                    : alert.kind === "staff"
+                                      ? Megaphone
+                                      : alert.kind === "friend_moment"
+                                        ? Circle
+                                        : alert.kind === "studio"
+                                          ? Store
+                                          : alert.kind === "gift"
+                                            ? Gift
+                                            : alert.kind === "achievement"
+                                              ? Trophy
+                                              : alert.kind === "onboarding"
+                                                ? Compass
+                                                : alert.kind.startsWith("deal_")
+                                                  ? Handshake
+                                                  : Bell;
+  return (
+    <Icon
+      className={cn("shrink-0", className)}
+      strokeWidth={strokeWidth}
+      aria-hidden
+    />
+  );
 }
 
-function SubjectGlyph({ about }: { about: string }) {
-  if (about === "moment")
-    return <Sparkles className="size-[9px]" aria-hidden />;
-  if (about === "vibe") return <Film className="size-[9px]" aria-hidden />;
-  if (about === "memory")
-    return <Bookmark className="size-[9px]" aria-hidden />;
-  if (about === "drop") return <Grid3X3 className="size-[9px]" aria-hidden />;
-  return null;
-}
-
-const TILE_W = 58;
-const TILE_H = 76;
+const HAIRLINE =
+  "border-[color-mix(in_srgb,var(--line)_55%,transparent)]";
 
 const RING =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
@@ -137,6 +164,126 @@ function TryAgain({ onClick }: { onClick: () => void }) {
   );
 }
 
+function SwipeCard({
+  onDelete,
+  onLongPress,
+  disabled = false,
+  children,
+}: {
+  onDelete: () => void;
+  onLongPress: (anchor: HTMLElement | null) => void;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
+  const [offset, setOffset] = useState(0);
+  const shell = useRef<HTMLDivElement | null>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const hold = useRef(0);
+  const quiet = useRef(0);
+
+  useEffect(() => {
+    return () => window.clearTimeout(hold.current);
+  }, []);
+
+  useEffect(() => {
+    if (!disabled) return;
+    window.clearTimeout(hold.current);
+    start.current = null;
+    setOffset(0);
+  }, [disabled]);
+
+  function begin(x: number, y: number) {
+    start.current = { x, y };
+    window.clearTimeout(hold.current);
+    hold.current = window.setTimeout(() => {
+      quiet.current = Date.now() + 450;
+      onLongPress(shell.current);
+    }, 520);
+  }
+
+  function move(x: number, y: number) {
+    const origin = start.current;
+    if (!origin) return;
+    const dx = x - origin.x;
+    const dy = y - origin.y;
+    if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) {
+      window.clearTimeout(hold.current);
+      start.current = null;
+      setOffset(0);
+      return;
+    }
+    if (Math.abs(dx) > 6) window.clearTimeout(hold.current);
+    setOffset(Math.max(-120, Math.min(80, dx)));
+  }
+
+  function end() {
+    window.clearTimeout(hold.current);
+    start.current = null;
+    if (offset <= -96) {
+      setOffset(-120);
+      window.setTimeout(() => {
+        setOffset(0);
+        onDelete();
+      }, 150);
+      return;
+    }
+    setOffset(0);
+  }
+
+  return (
+    <div ref={shell} className="relative overflow-hidden">
+      {!disabled ? (
+        <div
+          className="absolute inset-0 flex items-center justify-end pr-4 text-[var(--bad)]"
+          style={{
+            backgroundColor: "color-mix(in srgb, var(--bad) 12%, transparent)",
+            opacity: offset === 0 ? 0 : 1,
+            transition: "opacity 140ms ease",
+          }}
+          aria-hidden
+        >
+          <Trash2 className="size-5" />
+        </div>
+      ) : null}
+      <div
+        className="relative touch-pan-y"
+        style={{
+          transform: `translateX(${offset}px)`,
+          transition: offset === 0 ? "transform 160ms ease" : undefined,
+        }}
+        onPointerDown={
+          disabled
+            ? undefined
+            : (event) => {
+                if (event.button !== 0) return;
+                begin(event.clientX, event.clientY);
+              }
+        }
+        onPointerMove={
+          disabled ? undefined : (event) => move(event.clientX, event.clientY)
+        }
+        onPointerUp={disabled ? undefined : end}
+        onPointerCancel={disabled ? undefined : end}
+        onPointerLeave={
+          disabled
+            ? undefined
+            : () => {
+                if (start.current) end();
+              }
+        }
+        onClickCapture={(event) => {
+          if (Date.now() < quiet.current) {
+            event.stopPropagation();
+            event.preventDefault();
+          }
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export function AlertsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -150,6 +297,25 @@ export function AlertsPage() {
   const [notesOpen, setNotesOpen] = useState(false);
   const [freshCount, setFreshCount] = useState(0);
   const [more, setMore] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [menu, setMenu] = useState<{
+    alert: Alert;
+    left: number;
+    top: number;
+  } | null>(null);
+  const [selecting, setSelecting] = useState(false);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  useEffect(() => {
+    if (!menu) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMenu(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menu]);
 
   useEffect(() => {
     const found = alerts.data?.results;
@@ -174,16 +340,7 @@ export function AlertsPage() {
     toast({ title, description, tone });
   }
 
-  /**
-   * Go where a row points.
-   *
-   * The table itself lives in `alertPath`, beside the model, because the strip
-   * over the page and a background tab's system row ask it the same question —
-   * and a second copy here would be a second chance to send one row to two
-   * places. A row with no answer there has nowhere to go, and a tap on it does
-   * nothing rather than pretending.
-   */
-  async function openAlert(alert: Alert) {
+  function openAlert(alert: Alert) {
     const href = alertPath(alert);
     if (href) navigate(href);
   }
@@ -216,7 +373,10 @@ export function AlertsPage() {
     if (busy) return;
     setBusy(alert.id);
     try {
-      const said = await answerAlertKeep(queryClient, alert, keep);
+      const said =
+        alert.kind === "group_add_request"
+          ? await answerAlertGroup(queryClient, alert, keep)
+          : await answerAlertKeep(queryClient, alert, keep);
       if (said) say(said.line);
       void queryClient.invalidateQueries({ queryKey: ["threads"] });
       void queryClient.invalidateQueries({ queryKey: ["requests-count"] });
@@ -252,6 +412,128 @@ export function AlertsPage() {
     }
   }
 
+  async function removeAlert(alert: Alert) {
+    const at = alertTakenOut(queryClient, alert.id);
+    if (at === null) return;
+    toast({
+      title: "Notification removed.",
+      action: {
+        label: "Undo",
+        onAction: () => alertPutBack(queryClient, alert, at),
+      },
+    });
+    try {
+      await removeAlertOnServer(queryClient, alert.id);
+    } catch {
+      alertPutBack(queryClient, alert, at);
+      toast({ title: "Nothing took. Try again.", tone: "error" });
+    }
+  }
+
+  async function clearAll() {
+    if (clearing) return;
+    setClearing(true);
+    const before = alertTookAll(queryClient);
+    toast({
+      title: "Notifications cleared.",
+      action: {
+        label: "Undo",
+        onAction: () => alertPutAllBack(queryClient, before),
+      },
+    });
+    try {
+      await clearAlertsOnServer(queryClient);
+    } catch {
+      alertPutAllBack(queryClient, before);
+      toast({ title: "Nothing took. Try again.", tone: "error" });
+    } finally {
+      setClearing(false);
+      setClearOpen(false);
+    }
+  }
+
+  function openMenu(alert: Alert, anchor: HTMLElement | null) {
+    const box = anchor?.getBoundingClientRect();
+    const width = 176;
+    const height = 92;
+    const left = box
+      ? Math.min(Math.max(8, box.right - width), window.innerWidth - width - 8)
+      : window.innerWidth / 2 - width / 2;
+    const under = box ? box.bottom + 6 : 120;
+    const top =
+      under + height > window.innerHeight
+        ? Math.max(8, (box?.top ?? 260) - height - 6)
+        : under;
+    setMenu({ alert, left, top });
+  }
+
+  function startSelect(alert?: Alert) {
+    setSelecting(true);
+    setPicked(new Set(alert ? [alert.id] : []));
+    setMenu(null);
+  }
+
+  function leaveSelect() {
+    setSelecting(false);
+    setPicked(new Set());
+  }
+
+  function togglePick(id: string) {
+    setPicked((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAll() {
+    const all = alerts.data?.results ?? [];
+    setPicked((current) =>
+      current.size === all.length
+        ? new Set()
+        : new Set(all.map((row) => row.id)),
+    );
+  }
+
+  async function deletePicked() {
+    if (bulkBusy) return;
+    const ids = [...picked];
+    if (!ids.length) return;
+    setBulkBusy(true);
+    const taken = alertTakeMany(queryClient, ids);
+    toast({
+      title: taken.length === 1 ? "Notification removed." : `${taken.length} removed.`,
+      action: {
+        label: "Undo",
+        onAction: () => alertPutManyBack(queryClient, taken),
+      },
+    });
+    let failed = 0;
+    const lost: { row: Alert; at: number }[] = [];
+    for (const entry of taken) {
+      try {
+        await removeAlertOnServer(queryClient, entry.row.id);
+      } catch {
+        failed += 1;
+        lost.push(entry);
+      }
+    }
+    if (lost.length) {
+      alertPutManyBack(queryClient, lost);
+      toast({
+        title:
+          failed === 1
+            ? "One could not be removed"
+            : `${failed} could not be removed`,
+        tone: "error",
+      });
+    }
+    setBulkBusy(false);
+    if (!lost.length) leaveSelect();
+    else setPicked(new Set(lost.map((entry) => entry.row.id)));
+  }
+
   async function loadMore() {
     const next = apiPathFrom(alerts.data?.next);
     if (!next || more) return;
@@ -283,11 +565,6 @@ export function AlertsPage() {
     }
   }
 
-  // The app scrolls for more rather than offering a button — see `_maybeMore`
-  // and its four-hundred-point threshold — so the foot of the list is watched
-  // and the next page is asked for when it comes close to the eye. A ref to the
-  // loader rather than the loader itself, because the observer is rebuilt when
-  // the page's `next` changes and not on every render.
   const loadMoreRef = useRef(loadMore);
   loadMoreRef.current = loadMore;
   const sentinel = useRef<HTMLDivElement | null>(null);
@@ -299,9 +576,6 @@ export function AlertsPage() {
         if (entries.some((entry) => entry.isIntersecting))
           void loadMoreRef.current();
       },
-      // A longer lead than the old 400px: the next page's first byte is the
-      // slowest part, and a notifications list that stops at a spinner is a
-      // list somebody stops reading.
       { rootMargin: "1400px 0px" },
     );
     observer.observe(node);
@@ -309,13 +583,14 @@ export function AlertsPage() {
   }, [alerts.data?.next]);
 
   const rows = Array.isArray(alerts.data?.results) ? alerts.data.results : [];
+  const days: { label: string; rows: Alert[] }[] = [];
   let above: string | null | undefined;
-  const items: (string | Alert)[] = [];
   for (const row of rows) {
-    const day = dayMark(row.at, above);
-    if (day) items.push(day);
+    const label = dayMark(row.at, above);
     above = row.at;
-    items.push(row);
+    if (label) days.push({ label, rows: [] });
+    if (!days.length) days.push({ label: "", rows: [] });
+    days[days.length - 1].rows.push(row);
   }
 
   return (
@@ -323,9 +598,41 @@ export function AlertsPage() {
       <PageHeader
         title="Notifications"
         back
-        width="max-w-full"
+        width="w-full"
         actions={
-          freshCount > 0 ? (
+          selecting ? (
+            <>
+              <button
+                type="button"
+                onClick={leaveSelect}
+                className="rounded-full px-3 py-2 text-[14px] font-medium text-dim transition-colors hover:text-ink"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!picked.size || bulkBusy}
+                onClick={() => void deletePicked()}
+                className="rounded-full px-3 py-2 text-[14px] font-semibold text-[var(--bad)] transition-colors hover:bg-[color-mix(in_srgb,var(--bad)_8%,transparent)] disabled:opacity-45"
+              >
+                {bulkBusy ? (
+                  <Spinner className="size-4" />
+                ) : picked.size ? (
+                  `Delete ${picked.size}`
+                ) : (
+                  "Delete"
+                )}
+              </button>
+            </>
+          ) : rows.length ? (
+            <button
+              type="button"
+              onClick={() => setClearOpen(true)}
+              className="rounded-full px-3 py-2 text-[14px] font-semibold text-accent transition-colors hover:bg-[var(--accent-soft)]"
+            >
+              Clear all
+            </button>
+          ) : freshCount > 0 ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] px-2.5 py-1 text-[11.5px] font-bold tabular-nums text-accent">
               <span className="size-1.5 rounded-full bg-accent" aria-hidden />
               {freshCount} new
@@ -333,24 +640,39 @@ export function AlertsPage() {
           ) : null
         }
       />
-      <div className="mx-auto w-full max-w-[760px] px-3 pb-8 pt-1 sm:px-4 md:px-7">
+      <div className="mx-auto w-full max-w-[912px] px-4 pb-7 pt-1">
+        {selecting && rows.length ? (
+          <div className="flex items-center justify-between pb-1 pt-3">
+            <span className="text-[12px] tabular-nums text-dim">
+              {picked.size} selected
+            </span>
+            <button
+              type="button"
+              onClick={toggleAll}
+              className="text-[12px] font-semibold text-accent transition-opacity hover:opacity-80"
+            >
+              {picked.size === rows.length ? "Clear selection" : "Select all"}
+            </button>
+          </div>
+        ) : null}
         {alerts.isLoading ? (
           <div aria-hidden>
             {[0, 1, 2, 3, 4].map((row) => (
               <div
                 key={row}
-                className="flex items-center gap-3 border-b border-line px-2 py-3"
+                className={cn("flex items-start gap-3 border-b py-3 pl-3", HAIRLINE)}
               >
-                <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] size-11 rounded-full" />
-                <div className="flex-1 space-y-2">
-                  <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] h-3 w-3/5 rounded-full" />
-                  <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] h-2.5 w-4/5 rounded-full" />
+                <div className="size-10 shrink-0 rounded-full bg-[color-mix(in_srgb,var(--ink)_7%,transparent)]" />
+                <div className="min-w-0 flex-1 space-y-2 pt-1">
+                  <div className="h-3 w-3/5 rounded-full bg-[color-mix(in_srgb,var(--ink)_7%,transparent)]" />
+                  <div className="h-2.5 w-2/5 rounded-full bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]" />
                 </div>
-                <div className="relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-[''] h-[76px] w-[58px] rounded-[10px]" />
+                <div className="h-14 w-11 shrink-0 rounded-[6px] bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]" />
+                <div className="h-2.5 w-7 shrink-0 rounded-full bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]" />
               </div>
             ))}
           </div>
-        ) : alerts.isError ? (
+        ) : alerts.isError && !rows.length ? (
           <Blank
             top=""
             icon={<CloudOff className="size-[46px]" />}
@@ -367,41 +689,53 @@ export function AlertsPage() {
           />
         ) : (
           <div>
-            {items.map((item, index) =>
-              typeof item === "string" ? (
-                <h2
-                  key={`day-${index}-${item}`}
-                  className="flex items-center gap-2.5 pb-2 pt-4 first:pt-1"
-                >
-                  <span className="text-[11px] font-bold uppercase tracking-[0.12em] text-dim">
-                    {item}
-                  </span>
-                  <span
-                    className="h-px flex-1 bg-[color-mix(in_srgb,var(--line)_70%,transparent)]"
-                    aria-hidden
-                  />
-                </h2>
-              ) : (
-                <AlertBubble
-                  key={item.id}
-                  alert={item}
-                  unseen={!item.read || fresh.current.has(item.id)}
-                  covered={
-                    item.preview?.sensitive === true && !opened.has(item.id)
-                  }
-                  busy={busy === item.id}
-                  onOpen={() => void openAlert(item)}
-                  onMark={() => void markDoor(item)}
-                  onAnswer={(keep) => void answerKeep(item, keep)}
-                  onOpenPerson={(username) =>
-                    navigate(`/app/u/${encodeURIComponent(username)}`)
-                  }
-                  onOpenCover={() =>
-                    setOpened((current) => new Set(current).add(item.id))
-                  }
-                />
-              ),
-            )}
+            {days.map((day, index) => (
+              <section
+                key={`${day.label}-${index}`}
+                className="lg:grid lg:grid-cols-[104px_minmax(0,1fr)] lg:gap-8"
+              >
+                {day.label ? (
+                  <h2 className="flex items-center gap-2 pb-2 pt-5 text-[12px] text-dim lg:sticky lg:top-[68px] lg:z-10 lg:block lg:self-start lg:pt-6 lg:text-right">
+                    <span className="lg:block lg:text-[12.5px] lg:font-semibold lg:text-ink">
+                      {day.label}
+                    </span>
+                    <span className="h-px flex-1 bg-line lg:hidden" aria-hidden />
+                  </h2>
+                ) : null}
+                <div>
+                  {day.rows.map((row) => (
+                    <SwipeCard
+                      key={row.id}
+                      disabled={selecting}
+                      onDelete={() => void removeAlert(row)}
+                      onLongPress={(anchor) => openMenu(row, anchor)}
+                    >
+                      <AlertBubble
+                        alert={row}
+                        unseen={!row.read || fresh.current.has(row.id)}
+                        covered={
+                          row.preview?.sensitive === true && !opened.has(row.id)
+                        }
+                        busy={busy === row.id}
+                        selecting={selecting}
+                        picked={picked.has(row.id)}
+                        onPick={() => togglePick(row.id)}
+                        onMore={(anchor) => openMenu(row, anchor)}
+                        onOpen={() => openAlert(row)}
+                        onMark={() => void markDoor(row)}
+                        onAnswer={(keep) => void answerKeep(row, keep)}
+                        onOpenPerson={(username) =>
+                          navigate(`/app/u/${encodeURIComponent(username)}`)
+                        }
+                        onOpenCover={() =>
+                          setOpened((current) => new Set(current).add(row.id))
+                        }
+                      />
+                    </SwipeCard>
+                  ))}
+                </div>
+              </section>
+            ))}
             {alerts.data?.next ? (
               <div ref={sentinel} className="flex justify-center py-4">
                 {more ? <Spinner className="size-5 text-accent" /> : null}
@@ -426,6 +760,60 @@ export function AlertsPage() {
           }
         />
       ) : null}
+      <ConfirmDialog
+        open={clearOpen}
+        onClose={() => {
+          if (!clearing) setClearOpen(false);
+        }}
+        onConfirm={() => void clearAll()}
+        title="Clear all notifications?"
+        body="This removes every notification from your list."
+        confirmLabel="Clear all"
+        destructive
+        loading={clearing}
+        icon={<Trash2 className="size-4" />}
+      />
+      {menu ? (
+        <div
+          className="fixed inset-0 z-50"
+          onClick={() => setMenu(null)}
+          onContextMenu={(event) => {
+            event.preventDefault();
+            setMenu(null);
+          }}
+        >
+          <div
+            role="menu"
+            aria-label="Notification actions"
+            className="absolute overflow-hidden rounded-[12px] border border-line bg-card p-1 shadow-[0_10px_30px_rgba(17,17,26,0.16)]"
+            style={{ left: menu.left, top: menu.top, width: 176 }}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              role="menuitem"
+              className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-[13.5px] font-medium text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]"
+              onClick={() => startSelect(menu.alert)}
+            >
+              <ListChecks className="size-4 text-dim" aria-hidden />
+              Select
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-[13.5px] font-medium text-[var(--bad)] transition-colors hover:bg-[color-mix(in_srgb,var(--bad)_8%,transparent)]"
+              onClick={() => {
+                const one = menu.alert;
+                setMenu(null);
+                void removeAlert(one);
+              }}
+            >
+              <Trash2 className="size-4" aria-hidden />
+              Delete
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -435,6 +823,10 @@ function AlertBubble({
   unseen,
   covered,
   busy,
+  selecting,
+  picked,
+  onPick,
+  onMore,
   onOpen,
   onMark,
   onAnswer,
@@ -445,66 +837,85 @@ function AlertBubble({
   unseen: boolean;
   covered: boolean;
   busy: boolean;
+  selecting: boolean;
+  picked: boolean;
+  onPick: () => void;
+  onMore: (anchor: HTMLElement) => void;
   onOpen: () => void;
   onMark: () => void;
   onAnswer: (keep: boolean) => void;
   onOpenPerson: (username: string) => void;
   onOpenCover: () => void;
 }) {
-  const { accentAt } = useTheme();
   const selfSpoken = alertSelfSpoken(alert);
   const quote = alertQuote(alert);
   const caption = covered ? "" : (alert.preview?.caption ?? "").trim();
-  const subject = alertSubject(alert.about);
   const preview = alert.preview?.thumb ? alert.preview : null;
   const subjectIsPost =
     alert.target?.kind === "drop" || alert.target?.kind === "vibe";
   const hasMark =
     alert.kind === "keep"
       ? alert.kept !== true
-      : (alert.kind === "respond" || alert.kind === "note") && subjectIsPost;
+      : alert.kind === "respond" || alert.kind === "note"
+        ? subjectIsPost
+        : false;
+  const isQuestion =
+    alert.kind === "keep_request" || alert.kind === "group_add_request";
 
-  // An unseen row carries a whisper of the accent laid straight on the page,
-  // so the new rows read as the deeper ones without turning each into a card.
-  const ground = unseen
-    ? "color-mix(in srgb, var(--accent) 6%, var(--page))"
-    : "var(--page)";
-  // The badge's colour, off the theme's ladder rather than the single accent:
-  // this is a mark on a face saying *what* happened, and the phone's `Alert.tone`
-  // is the same index. `inkOn` answers which ink is legible on it, the same
-  // question `X.inkOn` answers on the phone.
-  const tone = accentAt(alertTone(alert));
-  const onTone = inkOn(tone);
+  const badge = (
+    <span
+      className="flex size-5 items-center justify-center rounded-full text-on-accent"
+      style={{
+        backgroundColor: "var(--accent)",
+        border: "2px solid var(--page)",
+      }}
+    >
+      {busy ? (
+        <Spinner className="size-3" />
+      ) : (
+        <KindGlyph alert={alert} className="size-3" strokeWidth={2.4} />
+      )}
+    </span>
+  );
 
   return (
     <article
-      onClick={onOpen}
+      onClick={selecting ? onPick : onOpen}
       className={cn(
-        "group relative flex cursor-pointer items-center border-b border-line px-2 py-3 transition-colors duration-150 last:border-b-0",
-        unseen
-          ? "bg-[color-mix(in_srgb,var(--accent)_6%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]"
-          : "hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]",
+        "relative flex cursor-pointer select-none items-center gap-3 border-b bg-transparent py-3 pl-3 pr-1 transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_3%,transparent)]",
+        picked && "bg-[color-mix(in_srgb,var(--accent)_7%,transparent)] hover:bg-[color-mix(in_srgb,var(--accent)_9%,transparent)]",
+        HAIRLINE,
       )}
     >
-      {unseen ? (
+      {unseen && !selecting ? (
         <span
-          className="pointer-events-none absolute inset-y-2 start-0 w-[3px] rounded-r-full bg-accent"
+          className="absolute left-0 top-3 h-5 w-[2px] rounded-full bg-accent"
           aria-hidden
         />
       ) : null}
-      <div className="relative flex size-12 shrink-0 items-center justify-center">
+      {selecting ? (
+        <span
+          className={cn(
+            "flex size-5 shrink-0 items-center justify-center rounded-full border transition-colors",
+            picked
+              ? "border-accent bg-accent text-on-accent"
+              : "border-line bg-card text-transparent",
+          )}
+          aria-hidden
+        >
+          <Check className="size-3" strokeWidth={3} />
+        </span>
+      ) : null}
+      <div className="relative flex size-10 shrink-0 items-center justify-center">
         {selfSpoken ? (
-          // The app talking about the reader's own account arrives with no actor
-          // in front of it: its own glyph stands where a face would. See
-          // `Alert.selfSpoken`.
           <span
-            className="flex size-11 items-center justify-center rounded-full text-accent"
+            className="flex size-10 items-center justify-center rounded-full text-accent"
             style={{
               backgroundColor:
                 "color-mix(in srgb, var(--accent) 14%, transparent)",
             }}
           >
-            <KindGlyph alert={alert} className="size-[22px]" />
+            <KindGlyph alert={alert} className="size-5" />
           </span>
         ) : (
           <Avatar
@@ -518,13 +929,10 @@ function AlertBubble({
                 : null
             }
             name={alertWho(alert)}
-            size={44}
+            size={40}
           />
         )}
-        {/* The person's own door, under everything drawn over it, so whatever is
-            on top wins the tap. A row the app speaks about the reader's own
-            account has nobody in front of it and no profile to open. */}
-        {!selfSpoken && alert.actor ? (
+        {!selfSpoken && alert.actor && !selecting ? (
           <button
             type="button"
             className={cn("absolute inset-0 rounded-full", RING)}
@@ -536,41 +944,32 @@ function AlertBubble({
             title={alertWho(alert)}
           />
         ) : null}
-        {/* The badge is a mark, not a door: twenty points, in its own colour of
-            the theme's ladder, ringed in the card's own ground so it reads as
-            sitting on the face rather than as a second face beside it. The door
-            that shares its corner is the twenty-eight point circle below, and
-            the two are separate shapes — see `alertMarkTapSide`. */}
         {!selfSpoken ? (
-          <span
-            className="pointer-events-none absolute bottom-0 right-0 flex size-5 items-center justify-center rounded-full"
-            style={{
-              backgroundColor: tone,
-              color: onTone,
-              border: `2px solid ${ground}`,
-            }}
-            aria-hidden
-          >
-            <KindGlyph alert={alert} className="size-[11px]" />
-          </span>
-        ) : null}
-        {!selfSpoken && hasMark ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={(event) => {
-              event.stopPropagation();
-              onMark();
-            }}
-            className={cn(
-              "absolute -bottom-1 -right-1 flex size-7 items-center justify-center rounded-full transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] disabled:opacity-60",
-              RING,
-            )}
-            aria-label={alertMarkLabel(alert)}
-            title={alertMarkLabel(alert)}
-          >
-            {busy ? <Spinner className="size-3.5" /> : null}
-          </button>
+          hasMark && !selecting ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={(event) => {
+                event.stopPropagation();
+                onMark();
+              }}
+              className={cn(
+                "absolute -bottom-[3px] -right-[3px] flex size-[26px] items-center justify-center rounded-full transition-transform duration-[160ms] ease-out-soft active:scale-[0.92] disabled:opacity-60",
+                RING,
+              )}
+              aria-label={alertMarkLabel(alert)}
+              title={alertMarkLabel(alert)}
+            >
+              {badge}
+            </button>
+          ) : (
+            <span
+              className="pointer-events-none absolute bottom-0 right-0 flex"
+              aria-hidden
+            >
+              {badge}
+            </span>
+          )
         ) : null}
       </div>
 
@@ -578,22 +977,24 @@ function AlertBubble({
         type="button"
         onClick={(event) => {
           event.stopPropagation();
-          onOpen();
+          if (selecting) onPick();
+          else onOpen();
         }}
-        className={cn(
-          "ml-3 min-w-0 flex-1 rounded-[12px] px-3 py-2 text-left",
-          RING,
-        )}
+        className={cn("min-w-0 flex-1 rounded-[6px] pt-0.5 text-left", RING)}
       >
-        <p className="text-[14px] leading-[1.35] text-ink">
+        <p className="text-[14px] leading-[1.4] text-ink">
           {selfSpoken ? (
             <span>{alertTail(alert)}</span>
           ) : (
             <>
               {alert.actor ? (
                 <span
-                  className="cursor-pointer font-bold hover:underline"
+                  className={cn(
+                    "font-semibold",
+                    !selecting && "cursor-pointer hover:underline",
+                  )}
                   onClick={(event) => {
+                    if (selecting) return;
                     event.stopPropagation();
                     onOpenPerson(alert.actor!.username);
                   }}
@@ -601,77 +1002,119 @@ function AlertBubble({
                   {alertWho(alert)}
                 </span>
               ) : (
-                <span className="font-bold">{alertWho(alert)}</span>
+                <span className="font-semibold">{alertWho(alert)}</span>
               )}
               {alert.actor?.verified ? (
                 <BadgeCheck
-                  className="mr-1 inline size-[13px] -translate-y-px text-accent"
+                  className="ml-1 mr-1 inline size-[13px] -translate-y-px text-accent"
                   aria-label="Verified"
                 />
               ) : (
                 " "
               )}
-              <span className="text-dim">{alertTail(alert)}</span>
+              <span
+                className={
+                  unseen
+                    ? "text-[color-mix(in_srgb,var(--ink)_72%,transparent)]"
+                    : "text-dim"
+                }
+              >
+                {alertTail(alert)}
+              </span>
             </>
           )}
-          <span className="text-[12.5px] tabular-nums text-dim md:hidden">
-            {"  "}
-            {stamp(alert.at)}
-          </span>
         </p>
         {quote ? (
-          <p className="mt-1.5 line-clamp-3 text-[13.5px] leading-[1.35] text-ink">
+          <p className="mt-1 line-clamp-3 text-[13px] leading-[1.45] text-ink">
             {quote}
           </p>
         ) : null}
         {caption ? (
-          <p className="mt-1 line-clamp-2 text-[12.5px] leading-[1.3] text-dim">
+          <p className="mt-0.5 line-clamp-2 text-[12px] leading-[1.45] text-dim">
             {caption}
           </p>
         ) : null}
+        {isQuestion && !selecting ? (
+          <div
+            className="mt-1.5 flex items-center gap-4"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onAnswer(true)}
+              className={cn(
+                "inline-flex min-h-8 items-center gap-1.5 text-[12.5px] font-semibold text-accent underline-offset-2 hover:underline disabled:opacity-60",
+                RING,
+              )}
+            >
+              {busy ? <Spinner className="size-3" /> : null}
+              {alert.kind === "group_add_request" ? "Approve" : "Keep them"}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onAnswer(false)}
+              className={cn(
+                "inline-flex min-h-8 items-center text-[12.5px] font-medium text-dim transition-colors hover:text-ink disabled:opacity-60",
+                RING,
+              )}
+            >
+              {alert.kind === "group_add_request" ? "Reject" : "Not now"}
+            </button>
+          </div>
+        ) : null}
       </button>
 
-      {/* The right edge: the thing the row is *about*. One fixed portrait frame
-          cropped to it, because this is a column of thumbnails and a column
-          whose members changed shape per row would not be a column. A marked
-          still wears its cover here and is the one picture with no door of its
-          own — the veil's button is the reader's step across. */}
       {preview ? (
-        <div className="ml-2.5 flex w-[58px] shrink-0 flex-col items-center">
+        <div className="shrink-0">
           {covered ? (
-            <div
-              className="relative overflow-hidden rounded-[10px] bg-[color-mix(in_srgb,var(--ink)_6%,var(--card))]"
-              style={{ width: TILE_W, height: TILE_H }}
-            >
+            <div className="relative h-14 w-11 overflow-hidden rounded-[6px] bg-[color-mix(in_srgb,var(--ink)_6%,var(--card))] lg:h-[72px] lg:w-14">
               <AuthedImage
                 src={preview.thumb}
                 alt=""
                 className="h-full w-full scale-105 object-cover blur-xl"
               />
-              <span
-                className={cn(
-                  "absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-[10px] bg-black/25 text-[9px] font-bold text-white",
-                  RING,
-                )}
-                role="button"
-                tabIndex={0}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  onOpenCover();
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
+              {selecting ? (
+                <span className="absolute inset-0 rounded-[6px] bg-black/30" />
+              ) : (
+                <span
+                  className={cn(
+                    "absolute inset-0 flex items-center justify-center rounded-[6px] bg-black/30 text-[9px] font-semibold text-white",
+                    RING,
+                  )}
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Show sensitive preview"
+                  onClick={(event) => {
                     event.stopPropagation();
                     onOpenCover();
-                  }
-                }}
-              >
-                <span>Sensitive</span>
-                <span className="rounded-full bg-[color-mix(in_srgb,var(--card)_95%,transparent)] px-1.5 py-0.5 text-[8.5px] font-extrabold text-ink">
-                  Open
+                  }}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      onOpenCover();
+                    }
+                  }}
+                >
+                  Sensitive
                 </span>
-              </span>
+              )}
+            </div>
+          ) : selecting ? (
+            <div className="relative h-14 w-11 overflow-hidden rounded-[6px] bg-[color-mix(in_srgb,var(--ink)_6%,var(--card))] lg:h-[72px] lg:w-14">
+              <AuthedImage
+                src={preview.thumb}
+                alt=""
+                className="h-full w-full object-cover"
+              />
+              {preview.kind === "video" ? (
+                <PlayCircle
+                  className="absolute left-1/2 top-1/2 size-[18px] -translate-x-1/2 -translate-y-1/2 text-white drop-shadow lg:size-[22px]"
+                  aria-hidden
+                />
+              ) : null}
             </div>
           ) : (
             <button
@@ -681,10 +1124,9 @@ function AlertBubble({
                 onOpen();
               }}
               className={cn(
-                "relative overflow-hidden rounded-[10px] bg-[color-mix(in_srgb,var(--ink)_6%,var(--card))]",
+                "relative h-14 w-11 overflow-hidden rounded-[6px] bg-[color-mix(in_srgb,var(--ink)_6%,var(--card))] lg:h-[72px] lg:w-14",
                 RING,
               )}
-              style={{ width: TILE_W, height: TILE_H }}
               aria-label={alertOpenLabel(alert)}
               title={alertOpenLabel(alert)}
             >
@@ -695,100 +1137,35 @@ function AlertBubble({
               />
               {preview.kind === "video" ? (
                 <PlayCircle
-                  className="absolute left-1/2 top-1/2 size-[26px] -translate-x-1/2 -translate-y-1/2 text-white drop-shadow"
+                  className="absolute left-1/2 top-1/2 size-[18px] -translate-x-1/2 -translate-y-1/2 text-white drop-shadow lg:size-[22px]"
                   aria-hidden
                 />
               ) : null}
             </button>
           )}
-          {/* The word goes *under* the picture rather than over it: a tag laid
-              over the corner is capped by the tile's own width, and "Memory" in
-              a fifty-eight point tile is a tag with its last letter cut off. */}
-          {subject.label ? (
-            <span className="mt-[3px] flex w-[58px] items-center justify-center gap-[3px]">
-              <SubjectGlyph about={alert.about} />
-              <span className="truncate text-[9.5px] font-semibold leading-[1.1] text-dim">
-                {subject.label}
-              </span>
-            </span>
-          ) : null}
         </div>
       ) : null}
 
-      {/* A question is answered where it is read, at the row's far end and side by
-          side rather than stacked: two answers read level with the face they are
-          about, and a stacked pair would stand taller than the face and pull one
-          row of the list out of the line the others are read down. */}
-      {alert.kind === "keep_request" ? (
-        <div
-          className="ml-2 flex shrink-0 items-start gap-1.5"
-          onClick={(event) => event.stopPropagation()}
-        >
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onAnswer(true)}
-            className={cn(
-              "flex size-11 items-center justify-center rounded-full disabled:opacity-60",
-              RING,
-            )}
-            aria-label="Keep them back"
-            title="Keep back"
-          >
-            <span
-              className="flex size-[34px] items-center justify-center rounded-full"
-              style={{
-                backgroundColor:
-                  "color-mix(in srgb, var(--accent) 16%, transparent)",
-                color: "var(--accent)",
-              }}
-            >
-              {busy ? (
-                <Spinner className="size-4" />
-              ) : (
-                <Check className="size-[18px]" />
-              )}
-            </span>
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onAnswer(false)}
-            className={cn(
-              "flex size-11 items-center justify-center rounded-full disabled:opacity-60",
-              RING,
-            )}
-            aria-label="Not now"
-            title="Not now"
-          >
-            <span
-              className="flex size-[34px] items-center justify-center rounded-full"
-              style={{
-                backgroundColor:
-                  "color-mix(in srgb, var(--bad) 14%, transparent)",
-                color: "var(--bad)",
-              }}
-            >
-              <X className="size-[18px]" />
-            </span>
-          </button>
-        </div>
-      ) : null}
-
-      <span className="ml-3 hidden w-[56px] shrink-0 text-right text-[12.5px] tabular-nums text-dim md:block">
+      <span className="w-8 shrink-0 text-right text-[11.5px] tabular-nums text-dim">
         {stamp(alert.at)}
       </span>
 
-      {/* Whether it was new when this screen was opened: a dot at the far end,
-          level with the face, so a column of rows has its dots in a line. */}
-      {unseen ? (
-        <span className="ml-2 flex h-12 w-[9px] shrink-0 items-center justify-center">
-          <span
-            className="size-[9px] rounded-full bg-accent shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_18%,transparent)]"
-            aria-hidden
-          />
-          <span className="sr-only">New</span>
-        </span>
+      {!selecting ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            onMore(event.currentTarget);
+          }}
+          className={cn(
+            "-mr-1 flex size-7 shrink-0 items-center justify-center rounded-full text-dim transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-ink",
+            RING,
+          )}
+          aria-label="Notification actions"
+          title="Notification actions"
+        >
+          <MoreVertical className="size-4" aria-hidden />
+        </button>
       ) : null}
     </article>
   );

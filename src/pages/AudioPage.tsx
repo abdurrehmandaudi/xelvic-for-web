@@ -1542,7 +1542,7 @@ export function AudioPage() {
             <Avatar user={user} name={user?.name} size={36} />
           </Link>
           <h1 className="hidden min-w-0 shrink-0 truncate text-[22px] font-semibold tracking-[-0.02em] sm:block">
-            Audio
+            Wave
           </h1>
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-3">
             <div
@@ -1934,7 +1934,7 @@ export function AudioPage() {
 
                     {recoRows.length ? (
                       <section className="mt-5">
-                        <Heading>Audio drops</Heading>
+                        <Heading>Wave drops</Heading>
                         <div className="grid grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
                           {recoRows.map((row) => (
                             <ShelfCard

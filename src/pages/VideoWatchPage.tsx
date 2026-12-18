@@ -33,6 +33,7 @@ import { profileService } from "@/services/profile.service";
 import { useLater } from "@/hooks/useLater";
 import { useMiniVideo } from "@/hooks/useMiniVideo";
 import { useToast } from "@/hooks/useToast";
+import { patchDropLikes } from "@/store/likes";
 import { cn } from "@/utils/cn";
 import { count } from "@/utils/format";
 import type { Drop } from "@/types/api";
@@ -313,7 +314,7 @@ export function VideoWatchPage() {
           onClick={() => navigate("/app/videos")}
           className="rounded-full bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] px-4 py-2 text-[14px] font-medium"
         >
-          Back to Videos
+          Back to Flicks
         </button>
       </div>
     );
@@ -699,6 +700,7 @@ function FeltPill({ drop }: { drop: Drop }) {
   const [liked, setLiked] = useState(Boolean(drop.liked));
   const [likes, setLikes] = useState(drop.likes ?? 0);
   const busy = useRef(false);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     setLiked(Boolean(drop.liked));
@@ -716,6 +718,7 @@ function FeltPill({ drop }: { drop: Drop }) {
       const answer = await dropsService.like("drops", drop.id, wanted);
       setLiked(answer.liked);
       setLikes(answer.likes);
+      patchDropLikes(queryClient, drop.id, answer.likes, answer.liked);
     } catch {
       setLiked(!wanted);
       setLikes(before);

@@ -63,6 +63,8 @@ import {
   repostTrouble,
 } from "./model";
 import { useSaved } from "@/hooks/useSaved";
+import { useQueryClient } from "@tanstack/react-query";
+import { patchCachedDrop, patchDropLikes } from "@/store/likes";
 import { savedKindOf } from "@/store/saved";
 import type { Asset, Drop, Poll, UserCard } from "@/types/api";
 
@@ -110,6 +112,7 @@ export function DropCard({
   const navigate = useNavigate();
 
   const { has, toggle: toggleSaved } = useSaved();
+  const queryClient = useQueryClient();
   const saved = has(savedKindOf(drop), drop.id);
   // The ring on the author's face — their day is still unwatched. `drops.dart`
   // rings it on the feed the same way the person page and the convo row do.
@@ -163,6 +166,7 @@ export function DropCard({
       const answer = await dropsService.like(dropBase(drop), drop.id, want);
       setLiked(answer.liked);
       setLikes(answer.likes);
+      patchDropLikes(queryClient, drop.id, answer.likes, answer.liked);
     } catch (error) {
       setLiked(!want);
       setLikes((value) => Math.max(0, value + (want ? -1 : 1)));
@@ -200,6 +204,10 @@ export function DropCard({
         : await dropsService.repost(dropBase(drop), drop.id);
       setReposted(state.reposted);
       setReposts(state.reposts);
+      patchCachedDrop(queryClient, drop.id, {
+        reposted: state.reposted,
+        reposts: state.reposts,
+      });
       if (!state.reposted) toast({ title: "Repost removed", tone: "info" });
       onChanged?.();
     } catch (error) {
@@ -496,7 +504,10 @@ export function DropCard({
         open={shareOpen}
         onClose={() => setShareOpen(false)}
         onShared={(sent) => {
-          setShares((value) => value + sent);
+          setShares((value) => {
+            patchCachedDrop(queryClient, drop.id, { shares: value + sent });
+            return value + sent;
+          });
           onChanged?.();
         }}
       />
@@ -529,7 +540,10 @@ export function DropCard({
         open={commentsOpen}
         onClose={() => setCommentsOpen(false)}
         onCommented={() => {
-          setComments((value) => value + 1);
+          setComments((value) => {
+            patchCachedDrop(queryClient, drop.id, { comments: value + 1 });
+            return value + 1;
+          });
           onChanged?.();
         }}
       />
@@ -1213,7 +1227,7 @@ function SoundCard({ drop }: { drop: Drop }) {
   const media = useMediaUrl(drop.asset?.content_url);
   const still = dropStill(drop);
   const seconds = drop.asset?.duration_ms ? drop.asset.duration_ms / 1000 : 0;
-  const title = drop.title?.trim() || "Audio";
+  const title = drop.title?.trim() || "Wave";
   const [playing, setPlaying] = useState(false);
   const { muted, gate, setMuted } = useSoundSwitch();
   const [at, setAt] = useState(0);

@@ -312,7 +312,7 @@ export function ColoringGame({ level, onFinish, onTimeout }: KidGameProps) {
   const ready = filledCount >= plan.regions;
 
   return (
-    <div className="relative mx-auto w-full max-w-[560px] px-4 pb-8 pt-2">
+    <div className="relative mx-auto flex w-full max-w-[880px] flex-1 flex-col justify-center px-2 pb-2 pt-1">
       <div className="flex min-h-11 items-center justify-center pb-2">
         <span
           className="rounded-full px-3.5 py-[7px]"
@@ -357,7 +357,7 @@ export function ColoringGame({ level, onFinish, onTimeout }: KidGameProps) {
         </div>
       ) : null}
 
-      <div className="mx-auto w-full max-w-[420px]">
+      <div className="mx-auto w-full max-w-[420px] md:max-w-[520px]">
         <div
           className="overflow-hidden rounded-[24px] border-2"
           style={{

@@ -24,6 +24,10 @@ describe("composition evaluation", () => {
     expect(sourceTimeAt(a, 5.999)).toBeCloseTo(1.002, 3);
     expect(sourceTimeAt(a, 6)).toBeNull();
   });
+  it("fails closed when a direct source-time query receives malformed timing", () => {
+    expect(() => sourceTimeAt({ ...clip("bad", "one"), duration: Number.NaN }, 2)).toThrow(/duration/);
+    expect(() => sourceTimeAt({ ...clip("too-long", "one"), duration: 5 }, 2)).toThrow(/source range/);
+  });
   it("keeps a freeze source timestamp stable while the clip advances in project time", () => {
     const a = { ...clip("freeze", "one"), duration: 3, sourceStart: 4, sourceEnd: 4.001, freezeSourceTime: 4 };
     const evaluate = prepareComposition(project([track("one", 0)], [a]));
@@ -123,6 +127,16 @@ describe("composition evaluation", () => {
     expect(() => prepareComposition(project([track("a", 0)], [{ ...clip("stack", "a"), effectStack: [{ effect: "blur", amount: 2 }] }]))).toThrow(/Effect stack/);
     expect(() => prepareComposition(project([track("a", 0)], [{ ...clip("stack-window", "a"), effectStack: [{ effect: "blur", amount: 1, start: 0.8, end: 0.2 }] }]))).toThrow(/Effect stack/);
   });
+  it("rejects duplicate, fractional or negative track orders before evaluation", () => {
+    expect(() => prepareComposition(project([track("a", 0), track("b", 0)], [clip("a", "a")]))).toThrow(/Track orders/);
+    expect(() => prepareComposition(project([track("a", 0.5)], [clip("a", "a")]))).toThrow(/Track orders/);
+    expect(() => prepareComposition(project([track("a", -1)], [clip("a", "a")]))).toThrow(/Track orders/);
+  });
+  it("rejects blank persisted track and clip references before evaluation", () => {
+    expect(() => prepareComposition(project([track(" ", 0)], [clip("a", " ")]))).toThrow(/Track IDs/);
+    expect(() => prepareComposition(project([track("a", 0)], [{ ...clip(" ", "a") }]))).toThrow(/Clip IDs/);
+    expect(() => prepareComposition(project([track("a", 0)], [{ ...clip("a", "a"), assetId: " " }]))).toThrow(/Clip IDs/);
+  });
   it("evaluates a real overlap transition and keeps its overlay below higher tracks", () => {
     const p = { ...project([track("a", 0), track("b", 1)], [clip("out", "a"), clip("in", "a"), clip("top", "b")]), transitions: [{ id: "t", outgoingId: "out", incomingId: "in", start: 3, duration: 2, kind: "dip-black" as const }] };
     const evaluate = prepareComposition(p);
@@ -135,6 +149,13 @@ describe("composition evaluation", () => {
     renderCompositionFrame(context, p, quarter, layer => layer.clip.id as unknown as CanvasImageSource);
     expect(operations).toEqual(["fill", "out", "fill", "top"]);
     expect(evaluate(4).visuals[1].transitionOverlay?.opacity).toBe(1);
+  });
+  it("accepts a valid transition when persisted clip-array order differs from project time", () => {
+    const outgoing = { ...clip("out-time", "a"), start: 0 };
+    const incoming = { ...clip("in-time", "a"), start: 2 };
+    const p = { ...project([track("a", 0)], [incoming, outgoing]), transitions: [{ id: "t-order", outgoingId: outgoing.id, incomingId: incoming.id, start: 2, duration: 1, kind: "dissolve" as const }] };
+    expect(() => prepareComposition(p)).not.toThrow();
+    expect(prepareComposition(p)(2.5).visuals.map(layer => layer.clip.id)).toEqual([incoming.id, outgoing.id]);
   });
   it("evaluates slide transition motion for overlapping clips", () => {
     const p = { ...project([track("a", 0)], [clip("out", "a"), clip("in", "a")]), transitions: [{ id: "t", outgoingId: "out", incomingId: "in", start: 3, duration: 2, kind: "slide-left" as const }] };
@@ -172,6 +193,12 @@ describe("composition evaluation", () => {
     const p = project([track("a", 0)], [clip("out", "a"), clip("in", "a")]);
     expect(() => prepareComposition({ ...p, transitions: [{ id: "t", outgoingId: "out", incomingId: "in", start: 1, duration: 2, kind: "dissolve" }] })).toThrow(/overlap/);
     expect(() => prepareComposition({ ...p, clips: [...p.clips, clip("third", "a")], transitions: [{ id: "t", outgoingId: "out", incomingId: "in", start: 3, duration: 1, kind: "dissolve" }] })).toThrow(/third clip/);
+  });
+  it("rejects duplicate or blank transition IDs before evaluation", () => {
+    const p = project([track("a", 0)], [clip("out", "a"), clip("in", "a")]);
+    const base = { outgoingId: "out", incomingId: "in", start: 3, duration: 1, kind: "dissolve" as const };
+    expect(() => prepareComposition({ ...p, transitions: [{ ...base, id: "" }] })).toThrow(/unique and non-empty/);
+    expect(() => prepareComposition({ ...p, transitions: [{ ...base, id: "same" }, { ...base, id: "same" }] })).toThrow(/unique and non-empty/);
   });
   it("draws actual overlapping sources in track order with balanced context state", () => {
     const calls: string[] = [];

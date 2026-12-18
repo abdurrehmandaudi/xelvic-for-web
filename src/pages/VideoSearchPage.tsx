@@ -78,7 +78,7 @@ export function VideoSearchPage() {
     <div className="min-h-dvh text-ink">
       <header className="sticky top-0 z-30 border-b border-line bg-[color-mix(in_srgb,var(--page)_92%,transparent)] backdrop-blur-xl">
         <div className={cn(SHELL, "flex h-14 items-center gap-2")}>
-          <Link to="/app/videos" aria-label="Back to Videos" title="Back to Videos" className={BACK}>
+          <Link to="/app/videos" aria-label="Back to Flicks" title="Back to Flicks" className={BACK}>
             <ArrowLeft className="size-[19px]" aria-hidden />
           </Link>
           <SearchSuggest
@@ -128,7 +128,7 @@ export function VideoSearchPage() {
             <Blank
               icon={<Clapperboard className="size-11" />}
               title={`Nothing for “${q}”`}
-              line="Try another word, or a shelf from the Videos tab."
+              line="Try another word, or a shelf from the Flicks tab."
             />
           ) : (
             <>

@@ -12,7 +12,7 @@ import { useToast } from "@/hooks/useToast";
 import type { AudioLanguage, AudioMood, AudioRow } from "@/types/api";
 
 /**
- * One shelf of the reco engine, opened from a chip on the Audio tab.
+ * One shelf of the reco engine, opened from a chip on the Wave tab.
  *
  * Ported from `screens/audio_category.dart`. Ten rows a page, the next page
  * appended as the foot is neared, a spinner while it is on its way, and a quiet

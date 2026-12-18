@@ -528,6 +528,7 @@ export function DropsPage() {
   const navigate = useNavigate();
   const wide = useWideScreen();
   const { user } = useAuth();
+  const { toast } = useToast();
   const [params, setParams] = useSearchParams();
   const [createOpen, setCreateOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -651,7 +652,7 @@ export function DropsPage() {
     if (vibes.isLoading || carried.current === vibeParam) return;
     carried.current = vibeParam;
     void dropsService
-      .detail<{ vibe?: Drop; drop?: Drop }>("vibes", vibeParam)
+      .detail<{ vibe?: Drop; drop?: Drop }>("drops/vibes", vibeParam)
       .then((answer) => {
         const one = answer.vibe ?? answer.drop;
         if (!one) return;
@@ -659,10 +660,9 @@ export function DropsPage() {
         setVibeIndex(0);
       })
       .catch(() => {
-        // A clip that will not come is a link that opens the feed, which is
-        // still a page rather than a screen with nothing on it.
+        toast({ title: "That is not there any more.", tone: "error" });
       });
-  }, [vibeParam, shelf, vibes.isLoading]);
+  }, [vibeParam, shelf, vibes.isLoading, toast]);
 
   function closeVibe() {
     setVibeIndex(null);
@@ -1130,7 +1130,7 @@ export function DropsPage() {
           <CreateRow
             icon={<Video className="size-4" />}
             label="Video"
-            line="Goes to the Videos tab"
+            line="Goes to the Flicks tab"
             onClick={() => {
               setCreateOpen(false);
               openComposer("video");

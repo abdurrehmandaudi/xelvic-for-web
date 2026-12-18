@@ -45,7 +45,8 @@ import { EmptyState, ErrorState } from "@/components/ui/States";
 import { personLabel } from "@/utils/format";
 import { AlertsManageModal } from "@/features/alerts/AlertsManageModal";
 import { AlertsRow } from "@/features/alerts/AlertsRow";
-import { alertWhen } from "@/features/alerts/model";
+import { alertPath, alertSummary, alertWhen, alertWho } from "@/features/alerts/model";
+import { alertsService } from "@/services/alerts.service";
 import { useAlerts } from "@/hooks/useAlerts";
 import { ConvoRow } from "@/features/convo/ConvoRow";
 import { handOffFiles } from "@/features/convo/dropHandoff";
@@ -1175,6 +1176,12 @@ export function ConvoPage({
     staleTime: 20_000,
   });
   const alerts = useAlerts();
+  const alertSearch = useQuery({
+    queryKey: ["alert-search", deferredSearch],
+    queryFn: () => alertsService.search(deferredSearch),
+    enabled: searchOpen && deferredSearch.length >= 2,
+    staleTime: 20_000,
+  });
   const sparks = useQuery({
     queryKey: ["sparks"],
     queryFn: () => sparksService.list(),
@@ -1782,6 +1789,59 @@ export function ConvoPage({
                 ) : null}
               </label>
               {searchOpen && deferredSearch.length >= 2 ? (
+                <>
+                {alertSearch.data?.results?.length ? (
+                  <div className="mt-1.5 rounded-[12px] border border-line bg-card p-1.5 shadow-[0_6px_18px_rgba(17,17,26,0.05)]">
+                    <div className="flex items-center justify-between px-2 py-1">
+                      <span className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-dim">
+                        Notifications
+                      </span>
+                      <span className="text-[9px] font-semibold tabular-nums text-dim">
+                        {alertSearch.data.results.length}
+                      </span>
+                    </div>
+                    <div className="max-h-56 overflow-y-auto">
+                      {alertSearch.data.results.map((row) => {
+                        const href = alertPath(row);
+                        return (
+                          <button
+                            key={row.id}
+                            type="button"
+                            onClick={() => {
+                              if (!href) return;
+                              setSearchOpen(false);
+                              setListSearch("");
+                              navigate(href);
+                            }}
+                            className="flex w-full items-start gap-2.5 rounded-[10px] px-2 py-2 text-left transition hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]"
+                          >
+                            <Avatar
+                              user={
+                                row.actor
+                                  ? {
+                                      name: row.actor.name,
+                                      username: row.actor.username,
+                                      avatar: row.actor.avatar ?? null,
+                                    }
+                                  : null
+                              }
+                              name={alertWho(row)}
+                              size={30}
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="mt-0.5 block line-clamp-2 text-[11.5px] leading-4 text-ink">
+                                {alertSummary(row)}
+                              </span>
+                              <span className="mt-0.5 block text-[9px] tabular-nums text-dim">
+                                {stamp(row.at)}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
                 <div className="mt-1.5 rounded-[12px] border border-line bg-card p-1.5 shadow-[0_6px_18px_rgba(17,17,26,0.05)]">
                   <div className="flex items-center justify-between px-2 py-1">
                     <span className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-dim">
@@ -1861,6 +1921,7 @@ export function ConvoPage({
                     </div>
                   )}
                 </div>
+                </>
               ) : null}
             </div>
           </div>

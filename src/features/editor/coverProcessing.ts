@@ -2,15 +2,17 @@ export type CoverAspect = "source" | "1:1" | "16:9" | "9:16";
 export type CoverFilter = "none" | "grayscale" | "sepia" | "contrast";
 
 export function coverCropRect(width: number, height: number, aspect: CoverAspect): { x: number; y: number; width: number; height: number } {
-  const target = aspect === "1:1" ? 1 : aspect === "16:9" ? 16 / 9 : aspect === "9:16" ? 9 / 16 : width / Math.max(1, height);
-  const source = width / Math.max(1, height);
-  if (Math.abs(target - source) < 0.0001) return { x: 0, y: 0, width, height };
+  const safeWidth = Number.isFinite(width) && width > 0 ? width : 1;
+  const safeHeight = Number.isFinite(height) && height > 0 ? height : 1;
+  const target = aspect === "1:1" ? 1 : aspect === "16:9" ? 16 / 9 : aspect === "9:16" ? 9 / 16 : safeWidth / safeHeight;
+  const source = safeWidth / safeHeight;
+  if (Math.abs(target - source) < 0.0001) return { x: 0, y: 0, width: safeWidth, height: safeHeight };
   if (source > target) {
-    const cropWidth = height * target;
-    return { x: (width - cropWidth) / 2, y: 0, width: cropWidth, height };
+    const cropWidth = safeHeight * target;
+    return { x: (safeWidth - cropWidth) / 2, y: 0, width: cropWidth, height: safeHeight };
   }
-  const cropHeight = width / target;
-  return { x: 0, y: (height - cropHeight) / 2, width, height: cropHeight };
+  const cropHeight = safeWidth / target;
+  return { x: 0, y: (safeHeight - cropHeight) / 2, width: safeWidth, height: cropHeight };
 }
 
 /** Center-crop a custom cover in the browser; source aspect is a no-op. */

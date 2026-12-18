@@ -5,6 +5,36 @@ export interface SubtitleCue {
   text: string;
 }
 
+/** Split a timed cue at a project-time boundary while keeping both cues valid. */
+export function splitSubtitleCue(cue: SubtitleCue, splitMs: number): [SubtitleCue, SubtitleCue] {
+  if (!Number.isSafeInteger(cue.startMs) || !Number.isSafeInteger(cue.endMs) || cue.endMs <= cue.startMs) throw new Error("Invalid subtitle cue.");
+  if (!Number.isSafeInteger(splitMs) || splitMs <= cue.startMs || splitMs >= cue.endMs) throw new Error("Split point must be inside the subtitle cue.");
+  const text = cue.text.trim();
+  if (!text) throw new Error("Subtitle cue text is empty.");
+  // Use Unicode code points so a spread-array boundary never gets passed to
+  // String#slice as a UTF-16 code-unit index (which can split an emoji pair).
+  const characters = [...text];
+  // A single code-point cue cannot produce two non-empty subtitle halves.
+  // Reject it explicitly instead of returning an empty second cue that later
+  // fails export or silently disappears from the caption lane.
+  if (characters.length < 2) throw new Error("Subtitle cue text is too short to split.");
+  const target = Math.max(1, Math.min(characters.length - 1, Math.round(characters.length * (splitMs - cue.startMs) / (cue.endMs - cue.startMs))));
+  const boundaries = characters.map((character, index) => /\s/.test(character) ? index : -1).filter(index => index > 0 && index < characters.length - 1);
+  // Prefer a word boundary, but still partition a single long word when no
+  // whitespace exists. Returning the complete text in both halves makes a
+  // split caption duplicate speech and violates the split operation's
+  // timeline/text partition contract.
+  const boundary = boundaries.length
+    ? boundaries.reduce((best, index) => Math.abs(index - target) < Math.abs(best - target) ? index : best, boundaries[0])
+    : target;
+  const firstText = characters.slice(0, boundary).join("").trimEnd();
+  const secondText = characters.slice(boundary).join("").trimStart();
+  return [
+    { ...cue, text: firstText, endMs: splitMs },
+    { ...cue, text: secondText, startMs: splitMs },
+  ];
+}
+
 export type SubtitleFormat = "srt" | "vtt";
 
 function parseTime(raw: string): number {

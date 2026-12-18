@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { effectCss, renderOverlays, resolveColorAdjustments } from "./renderOverlays";
+import { effectCss, normalizeBlendMode, renderOverlays, resolveColorAdjustments } from "./renderOverlays";
 import type { VisualOverlay } from "./doc";
 
 describe("overlay renderer", () => {
+  it("fails closed to source-over for unsupported persisted blend modes", () => {
+    expect(normalizeBlendMode("not-a-canvas-mode" as GlobalCompositeOperation)).toBe("source-over");
+    expect(normalizeBlendMode("screen")).toBe("screen");
+  });
   it("resolves animated color adjustments at the project playhead", () => {
     const resolved = resolveColorAdjustments(
       { brightness: 0.1, contrast: 0 },

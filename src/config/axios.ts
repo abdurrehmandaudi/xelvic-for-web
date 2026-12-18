@@ -105,13 +105,17 @@ async function renewAccessToken(): Promise<boolean> {
         data?: { access?: string; refresh?: string };
       } | null;
       const access = body?.access ?? body?.data?.access;
-      if (!access) {
+      // Treat a truthy but malformed refresh response as a failed renewal;
+      // persisting a number/object here would poison every subsequent
+      // Authorization header and turn one bad API response into a session-wide
+      // cascade of opaque 401s.
+      if (typeof access !== "string" || !access.trim()) {
         session.expire();
         return false;
       }
       session.setAccess(access);
       const rotated = body?.refresh ?? body?.data?.refresh;
-      if (rotated) session.setRefresh(rotated);
+      if (typeof rotated === "string" && rotated.trim()) session.setRefresh(rotated);
       return true;
     } catch {
       session.expire();

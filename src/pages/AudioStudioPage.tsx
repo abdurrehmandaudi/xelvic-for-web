@@ -54,7 +54,7 @@ export function AudioStudioPage() {
     <div className="min-h-dvh pb-[calc(100px+env(safe-area-inset-bottom,0px))] md:pb-28">
       <PageHeader
         title="Studio"
-        subtitle="The numbers on the audio you made"
+        subtitle="The numbers on the Wave you made"
         back
         actions={refresh}
       />
@@ -87,14 +87,14 @@ export function AudioStudioPage() {
                 to="/app/audio"
                 className="mt-4 inline-flex h-10 items-center justify-center rounded-full bg-accent px-4 text-[13px] font-semibold text-on-accent transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98]"
               >
-                Open audio
+                Open Wave
               </Link>
             }
           />
         ) : (
           <>
             <div className="mt-3 flex items-baseline justify-between px-1">
-              <h2 className="text-[18px] font-semibold">Your audio</h2>
+              <h2 className="text-[18px] font-semibold">Your Wave</h2>
               <span className="text-[12px] tabular-nums text-dim">
                 {items.length} {items.length === 1 ? "item" : "items"}
               </span>

@@ -1458,6 +1458,12 @@ export interface Alert {
    * absent on every other kind, whose `target` already says where it opens.
    */
   route?: string;
+  request_id?: string;
+  group?: {
+    id: string;
+    title: string;
+    avatar?: string | null;
+  } | null;
 }
 
 export interface AlertsPageData {

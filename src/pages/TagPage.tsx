@@ -1,14 +1,25 @@
 import { useEffect, useMemo, useRef } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { CloudOff, Hash } from "lucide-react";
+import { ArrowLeft, Hash } from "lucide-react";
 import { Blank } from "@/components/ui/Blank";
-import { PageHeader } from "@/components/layout/Page";
+import { ErrorState } from "@/components/ui/States";
 import { Square } from "@/features/profile/ProfileShelf";
 import { apiPathFrom } from "@/config/urls";
 import { dropsService } from "@/services/drops.service";
-import { errorMessage } from "@/utils/errors";
-import { usePreferences } from "@/hooks/usePreferences";
+
+const GRID =
+  "grid grid-cols-3 gap-1.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8";
+
+function MosaicSkeleton({ tiles = 12 }: { tiles?: number }) {
+  return (
+    <div className={GRID} aria-hidden>
+      {Array.from({ length: tiles }, (_, at) => (
+        <div key={at} className="aspect-square rounded-[12px] bg-line-58" />
+      ))}
+    </div>
+  );
+}
 
 /**
  * Everything filed under one word, as a grid.
@@ -32,8 +43,8 @@ import { usePreferences } from "@/hooks/usePreferences";
  * used is a page with nothing on it yet, and it says so.
  */
 export function TagPage() {
+  const navigate = useNavigate();
   const { tag = "" } = useParams();
-  const { t } = usePreferences();
   // The server normalises the word itself (`/Sunset` and `/sunset` are one
   // shelf), so what is read is what was typed; what is *drawn* is the server's
   // own spelling once it answers.
@@ -86,52 +97,61 @@ export function TagPage() {
 
   return (
     <div className="min-h-dvh pb-[calc(92px+env(safe-area-inset-bottom,0px))] md:pb-16">
-      <PageHeader title={`#${shown}`} back />
-
-      {feed.isLoading ? (
-        <div className="flex items-center justify-center py-20">
-          <span className="size-5 animate-spin rounded-full border-2 border-accent border-t-transparent" />
-        </div>
-      ) : feed.isError ? (
-        <Blank
-          top=""
-          icon={<CloudOff className="size-[46px]" />}
-          title={t("Could not load")}
-          line={errorMessage(feed.error)}
-          action={
-            <button type="button" className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-line bg-card text-ink hover:[&:not(:disabled)]:border-accent-30 hover:[&:not(:disabled)]:bg-accent-5 mt-4" onClick={() => void feed.refetch()}>
-              {t("Try again")}
-            </button>
-          }
-        />
-      ) : !posts.length ? (
-        <Blank
-          top=""
-          icon={<Hash className="size-[46px]" />}
-          title={`Nothing under #${shown} yet`}
-          line={t("When somebody uses this tag, it shows up here.")}
-        />
-      ) : (
-        <>
-          {/* The word's all-time tally, said once under the title — the page's
-              tiles are one page of it, and a grid that never said how much
-              shelf there was would read as the whole of it. */}
-          <p className="px-2 pb-1 text-[11.5px] font-semibold text-dim">
-            {total === 1 ? "1 post" : `${total.toLocaleString()} posts`}
-          </p>
-          <div className="grid grid-cols-3 gap-1 p-1">
-            {posts.map((drop) => (
-              <Square key={String(drop.id)} drop={drop} className="aspect-square" />
-            ))}
-          </div>
-          {feed.isFetchingNextPage ? (
-            <div className="flex justify-center py-4">
-              <span className="size-4 animate-spin rounded-full border-2 border-accent border-t-transparent" />
-            </div>
+      <header className="sticky top-0 z-20 border-b border-line bg-[color-mix(in_srgb,var(--page)_92%,transparent)] backdrop-blur-xl">
+        <div className="flex w-full items-center gap-2 px-3 py-2 md:px-6 lg:px-8">
+          <button
+            type="button"
+            onClick={() =>
+              window.history.length > 1 ? navigate(-1) : navigate("/app")
+            }
+            aria-label="Back"
+            className="grid size-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]"
+          >
+            <ArrowLeft className="size-5" />
+          </button>
+          <h1 className="min-w-0 flex-1 truncate text-[16px] font-semibold">
+            <span className="text-dim">#</span>
+            {shown}
+          </h1>
+          {total ? (
+            <span className="shrink-0 text-[12.5px] tabular-nums text-dim">
+              {total.toLocaleString()} {total === 1 ? "post" : "posts"}
+            </span>
           ) : null}
-        </>
-      )}
-      <div ref={foot} className="h-px" />
+        </div>
+      </header>
+
+      <main className="w-full px-3 pt-3 md:px-6 lg:px-8">
+        {feed.isLoading ? (
+          <MosaicSkeleton />
+        ) : feed.isError ? (
+          <ErrorState error={feed.error} onRetry={() => void feed.refetch()} />
+        ) : !posts.length ? (
+          <Blank
+            icon={<Hash className="size-[46px]" />}
+            title={`Nothing under #${shown} yet`}
+            line="A tag begins where somebody writes # on a caption."
+          />
+        ) : (
+          <>
+            <div className={GRID}>
+              {posts.map((drop) => (
+                <Square
+                  key={String(drop.id)}
+                  drop={drop}
+                  className="aspect-square rounded-[12px]"
+                />
+              ))}
+            </div>
+            {feed.isFetchingNextPage ? (
+              <div className="flex justify-center py-4">
+                <span className="size-4 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+              </div>
+            ) : null}
+          </>
+        )}
+        <div ref={foot} className="h-px" />
+      </main>
     </div>
   );
 }

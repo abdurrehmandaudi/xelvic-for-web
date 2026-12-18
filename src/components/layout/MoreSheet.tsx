@@ -77,8 +77,8 @@ export function MoreSheet({
       rows: [
         {
           to: "/app/audio/studio",
-          label: "Audio studio",
-          note: "The numbers on the audio you made",
+          label: "Wave studio",
+          note: "The numbers on the Wave you made",
           icon: BarChart3,
         },
         {

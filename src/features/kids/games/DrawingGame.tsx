@@ -437,7 +437,7 @@ function DrawingBoard({ level, onFinish, onTimeout }: KidGameProps) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[560px] px-3 pb-6">
+    <div className="mx-auto flex w-full max-w-[880px] flex-1 flex-col justify-center px-2 pb-2">
       {mode === "trace" ? (
         <p className="text-center" style={kidHeading(22)}>
           {TRACE_ASK}

@@ -28,3 +28,8 @@ it('clamps overlays into a shortened project without leaving invalid bounds', ()
   expect(clamped.start).toBe(2);
   expect(clamped.end).toBe(12);
 });
+it('fails closed for malformed persisted overlay clocks', () => {
+  expect(overlaySourceTime({ start: Number.NaN, end: 2 } as VisualOverlay, 0)).toBeNull();
+  expect(overlaySourceTime({ start: 0, end: 2, sourceStart: 3, sourceDuration: 2 } as VisualOverlay, 0)).toBeNull();
+  expect(overlaySourceTime({ start: 0, end: 2, sourceDuration: 0 } as VisualOverlay, 0)).toBeNull();
+});

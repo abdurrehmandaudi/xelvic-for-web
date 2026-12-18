@@ -77,6 +77,18 @@ export function timelineRows(project: StudioProject): TimelineRow[] {
   }));
 }
 
+/** Remove an empty custom timeline track without leaving stale composition metadata. */
+export function deleteTimelineTrack(project: StudioProject, trackId: string): StudioProject {
+  const track = project.composition.tracks.find(item => item.id === trackId);
+  if (!track) throw new Error("Track does not exist.");
+  if (!track.id.startsWith("custom-")) throw new Error("Built-in tracks cannot be deleted.");
+  if (track.locked) throw new Error("Unlock the track before deleting it.");
+  if (project.composition.clips.some(clip => clip.trackId === trackId)) throw new Error("Only empty tracks can be deleted.");
+  const tracks = project.composition.tracks.filter(item => item.id !== trackId)
+    .map((item, index) => ({ ...item, order: index }));
+  return { ...project, composition: { ...project.composition, tracks }, modifiedAt: Date.now() };
+}
+
 /** Return meaningful empty intervals between clips on one normalized track. */
 export function timelineGaps(project: StudioProject, trackId: string, tolerance = 0.08): TimelineGap[] {
   if (!Number.isFinite(tolerance) || tolerance < 0) throw new RangeError("Gap tolerance must be finite.");
@@ -98,9 +110,12 @@ export function timelineGaps(project: StudioProject, trackId: string, tolerance 
 }
 
 /** Find the closest clip edge, preserving intentional overlaps unless within tolerance. */
-export function snapTimelineTime(project: StudioProject, time: number, tolerance: number): number {
+export function snapTimelineTime(project: StudioProject, time: number, tolerance: number, excludedClipIds?: ReadonlySet<string>): number {
   if (!Number.isFinite(time) || !Number.isFinite(tolerance) || tolerance < 0) throw new RangeError("Snap values must be finite.");
-  const edges = project.composition.clips.flatMap(clip => [clip.start, clip.start + clip.duration]);
+  // A moving clip must not snap to its own original start/end edges. Doing so
+  // creates a sticky dead-zone near the clip's current duration and makes a
+  // drag just beyond that edge jump back instead of following the pointer.
+  const edges = project.composition.clips.filter(clip => !excludedClipIds?.has(clip.id)).flatMap(clip => [clip.start, clip.start + clip.duration]);
   let closest = time;
   let distance = tolerance + Number.EPSILON;
   for (const edge of edges) if (Math.abs(edge - time) < distance) { closest = edge; distance = Math.abs(edge - time); }
@@ -124,7 +139,7 @@ export function moveTimelineSelection(state: MultiTrackTimelineState, trackId: s
   // different targets, which makes a grouped drag feel like several edits.
   const anchor = selected.slice().sort((a, b) => a.start - b.start || a.id.localeCompare(b.id))[0];
   const rawAnchor = Math.max(0, anchor.start + delta);
-  const snappedAnchor = state.snapping ? snapTimelineTime(project, rawAnchor, tolerance) : rawAnchor;
+  const snappedAnchor = state.snapping ? snapTimelineTime(project, rawAnchor, tolerance, ids) : rawAnchor;
   const appliedDelta = snappedAnchor - anchor.start;
   let next = project;
   for (const clip of selected) {
@@ -195,14 +210,29 @@ export function rippleDeleteTimelineSelection(state: MultiTrackTimelineState, po
     return shift ? { ...clip, start: Math.max(0, clip.start - shift) } : clip;
   });
   const byId = new Map(clips.map(item => [item.id, item]));
-  const transitions = state.project.composition.transitions?.filter(item => {
-    if (ids.has(item.outgoingId) || ids.has(item.incomingId)) return false;
+  const beforeById = new Map(all.map(item => [item.id, item]));
+  const transitions = state.project.composition.transitions?.flatMap(item => {
+    if (ids.has(item.outgoingId) || ids.has(item.incomingId)) return [];
     const outgoing = byId.get(item.outgoingId);
     const incoming = byId.get(item.incomingId);
-    if (!outgoing || !incoming || outgoing.trackId !== incoming.trackId || outgoing.kind === "audio" || incoming.kind === "audio") return false;
+    const beforeOutgoing = beforeById.get(item.outgoingId);
+    const beforeIncoming = beforeById.get(item.incomingId);
+    if (!outgoing || !incoming || !beforeOutgoing || !beforeIncoming || outgoing.trackId !== incoming.trackId || outgoing.kind === "audio" || incoming.kind === "audio") return [];
+    // Ripple deletion shifts both transition endpoints along with their clips.
+    // Keep the transition at the same relative boundary instead of validating
+    // its stale pre-delete timestamp and silently dropping it.
+    const outgoingShift = outgoing.start - beforeOutgoing.start;
+    const incomingShift = incoming.start - beforeIncoming.start;
+    // If only one endpoint moved, the original overlap boundary is no longer
+    // trustworthy (the deletion occurred between the transition clips). Keep
+    // the existing fail-closed behavior and discard that transition.
+    if (Math.abs(outgoingShift - incomingShift) > 1e-7) return [];
+    const start = item.start + outgoingShift;
     const overlapStart = Math.max(outgoing.start, incoming.start);
     const overlapEnd = Math.min(outgoing.start + outgoing.duration, incoming.start + incoming.duration);
-    return item.start >= overlapStart - 1e-7 && item.start + item.duration <= overlapEnd + 1e-7;
+    return start >= overlapStart - 1e-7 && start + item.duration <= overlapEnd + 1e-7
+      ? [{ ...item, start }]
+      : [];
   });
   const project = { ...state.project, composition: { ...state.project.composition, clips, transitions }, modifiedAt: Date.now() };
   return { ...state, project, selectedClipIds: [], playhead: Math.max(0, state.playhead) };

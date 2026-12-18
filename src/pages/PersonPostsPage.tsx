@@ -46,7 +46,7 @@ function trackOfDrop(drop: Drop): SoundTrack {
     id: drop.id,
     kind: drop.sound_kind === "podcast" ? "podcast" : "music",
     source: "drop",
-    title: drop.title?.trim() || "Audio",
+    title: drop.title?.trim() || "Wave",
     artist: author.name || author.username,
     artist_slug: author.username,
     artist_id: author.id,
@@ -432,7 +432,7 @@ export function PersonPostsPage() {
         <div className="mx-4 rounded-control border border-line bg-card">
           <EmptyState
             icon={<ImageOff className="size-6" />}
-            title={audios ? t("No audios yet") : t("Nothing dropped yet")}
+            title={audios ? t("No waves yet") : t("Nothing dropped yet")}
             body={t("What this account puts up shows here.")}
           />
         </div>
@@ -547,7 +547,7 @@ export function PersonPostsPage() {
                 ) : null}
                 <p className="mt-1.5 text-[13px] tabular-nums text-white/65">
                   {count(sounds.length)}{" "}
-                  {sounds.length === 1 ? "audio" : "audios"} ·{" "}
+                  {sounds.length === 1 ? "wave" : "waves"} ·{" "}
                   {count(totalPlays)} plays
                 </p>
                 <button
@@ -671,7 +671,7 @@ export function PersonPostsPage() {
             <div className="py-10">
               <EmptyState
                 icon={<ListMusic className="size-6" />}
-                title={t("No audios yet")}
+                title={t("No waves yet")}
                 body={t("What this account puts up shows here.")}
               />
             </div>

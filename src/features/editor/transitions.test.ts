@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { fitTransitionWindow, transitionDropPair, transitionDuration, transitionMix } from "./transitions";
+import { fitTransitionWindow, orderTransitionPair, transitionDropPair, transitionDuration, transitionMix } from "./transitions";
 
 describe("transition calculation", () => {
+  it("rejects malformed runtime clip IDs before ordering or drop resolution", () => {
+    expect(() => orderTransitionPair({ id: 42, start: 0 } as never, { id: "in", start: 1 })).toThrow(/IDs/);
+    expect(transitionDropPair(10, 0, 20, { id: 42 } as never, { id: "out" }, { id: "in" })).toBeNull();
+  });
+  it("orders transition clips by project time, not storage order", () => {
+    const later = { id: "later", start: 8 };
+    const earlier = { id: "earlier", start: 3 };
+    expect(orderTransitionPair(later, earlier).map(clip => clip.id)).toEqual(["earlier", "later"]);
+    expect(orderTransitionPair({ id: "z", start: 3 }, { id: "a", start: 3 }).map(clip => clip.id)).toEqual(["a", "z"]);
+  });
   it("crossfades incoming over outgoing and clamps endpoints", () => {
     expect(transitionMix("dissolve", -1).incoming).toBe(0);
     expect(transitionMix("dissolve", 0.5).incoming).toBe(0.5);
@@ -41,5 +51,9 @@ describe("transition calculation", () => {
     expect(transitionDropPair(118, 100, 20, { id: "b" }, { id: "a" }, { id: "c" })).toEqual({ outgoingId: "b", incomingId: "c" });
     expect(transitionDropPair(118, 100, 20, { id: "b" }, { id: "a" })).toBeNull();
     expect(transitionDropPair(Number.NaN, 100, 20, { id: "b" }, { id: "a" }, { id: "c" })).toBeNull();
+    expect(transitionDropPair(99, 100, 20, { id: "b" }, { id: "a" }, { id: "c" })).toBeNull();
+    expect(transitionDropPair(121, 100, 20, { id: "b" }, { id: "a" }, { id: "c" })).toBeNull();
+    expect(transitionDropPair(109, 100, 20, { id: "" }, { id: "a" }, { id: "c" })).toBeNull();
+    expect(transitionDropPair(109, 100, 20, { id: "b" }, { id: " " }, { id: "c" })).toBeNull();
   });
 });

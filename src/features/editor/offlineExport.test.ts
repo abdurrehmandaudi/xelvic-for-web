@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exportOfflinePrototype, overlayAudioProjectSeconds, silentAudioBlockFrames, validateCompositionCoverage, validateOfflinePrototype } from "./offlineExport";
+import { audioProgressForWindow, exportOfflinePrototype, overlayAudioProjectSeconds, shouldUseSequentialFrameSamples, silentAudioBlockFrames, validateCompositionCoverage, validateOfflinePrototype, validateOverlayTiming } from "./offlineExport";
 import type { Piece, Recipe } from "./doc";
 import type { CompositionProject } from "./composition";
 
@@ -58,19 +58,55 @@ describe("deterministic offline export boundaries", () => {
     expect(() => validateCompositionCoverage(recipe([piece()]), { ...base, clips: [baseClip, { ...baseClip }] })).toThrow(/duplicate clip IDs/);
     expect(() => validateCompositionCoverage(recipe([piece()]), { ...base, clips: [{ ...baseClip, assetId: "missing" }] })).toThrow(/unknown media/);
     expect(() => validateCompositionCoverage(recipe([piece()]), { ...base, clips: [{ ...baseClip, kind: "image", assetId: "a" }] })).toThrow(/media kinds/);
+    expect(() => validateCompositionCoverage(recipe([piece(), { ...piece(), id: "a" }]), base)).toThrow(/duplicate asset IDs/);
   });
   it("plans bounded silent blocks when added audio is the only source", () => {
     expect(silentAudioBlockFrames(0, 9000)).toEqual([{ start: 0, count: 4096 }, { start: 4096, count: 4096 }, { start: 8192, count: 808 }]);
     expect(silentAudioBlockFrames(4, 4)).toEqual([]);
     expect(() => silentAudioBlockFrames(0, 10, 0)).toThrow(/range/);
   });
+  it("reports audio progress against the selected project window", () => {
+    expect(audioProgressForWindow(10, 48_000, 48_000, 10, 20)).toBeCloseTo(0.1);
+    expect(audioProgressForWindow(19, 48_000, 48_000, 10, 20)).toBeCloseTo(1);
+    expect(() => audioProgressForWindow(0, 1, 0, 0, 1)).toThrow(/Invalid audio progress/);
+  });
+  it("uses sequential frame samples only for the complete project window", () => {
+    expect(shouldUseSequentialFrameSamples(0, 10, 10)).toBe(true);
+    expect(shouldUseSequentialFrameSamples(2, 10, 10)).toBe(false);
+    expect(shouldUseSequentialFrameSamples(0, 8, 10)).toBe(false);
+    expect(() => shouldUseSequentialFrameSamples(8, 2, 10)).toThrow(/range/);
+  });
   it("keeps an offset overlay audio window when source duration metadata is unavailable", () => {
     expect(overlayAudioProjectSeconds({ start: 4, end: 9, sourceStart: 12 })).toBe(5);
     expect(overlayAudioProjectSeconds({ start: 4, end: 9, sourceStart: 2, sourceDuration: 5 })).toBe(3);
     expect(overlayAudioProjectSeconds({ start: 4, end: 9, sourceStart: 8, sourceDuration: 5 })).toBe(0);
   });
+  it("fails closed for malformed overlay audio timing before encoder setup", () => {
+    expect(() => overlayAudioProjectSeconds({ start: 9, end: 4 })).toThrow(/timing/);
+    expect(() => overlayAudioProjectSeconds({ start: 4, end: 9, sourceStart: -1 })).toThrow(/source start/);
+    expect(() => overlayAudioProjectSeconds({ start: 4, end: 9, sourceDuration: Number.NaN })).toThrow(/source duration/);
+  });
+  it("preflights malformed overlay audio before codec capability checks", () => {
+    const malformed = { ...recipe([piece()]), overlays: [{ id: "audio-overlay", file: new File([], "overlay.mp4"), url: "blob:overlay", kind: "video" as const, start: 4, end: 2, x: 0, y: 0, width: 1, height: 1, audio: true }] };
+    expect(() => validateOfflinePrototype(malformed, options)).toThrow(/timing/);
+  });
+
+  it("rejects an overlay source trim that starts at the source end", () => {
+    const malformed = { ...recipe([piece()]), overlays: [{ id: "late-overlay", file: new File([], "overlay.mp4"), url: "blob:overlay", kind: "video" as const, start: 0, end: 2, sourceStart: 2, sourceDuration: 2, x: 0, y: 0, width: 1, height: 1 }] };
+    expect(() => validateOfflinePrototype(malformed, options)).toThrow(/source start/);
+  });
+  it("fails closed for malformed silent overlay timing too", () => {
+    const malformed = { id: "silent-overlay", file: new File([], "overlay.png"), url: "blob:overlay", kind: "image" as const, start: Number.NaN, end: 2, x: 0, y: 0, width: 1, height: 1 };
+    expect(() => validateOverlayTiming(malformed)).toThrow(/timing/);
+    expect(() => validateOfflinePrototype({ ...recipe([piece()]), overlays: [malformed] }, options)).toThrow(/timing/);
+    expect(() => validateOverlayTiming({ ...malformed, start: 0, width: 0 })).toThrow(/geometry/);
+  });
   it("honours a pre-aborted request before requiring browser codecs", async () => {
     const controller = new AbortController(); controller.abort();
     await expect(exportOfflinePrototype(recipe([piece()]), { ...options, signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
+  });
+  it("honours pre-abort before malformed recipe validation", async () => {
+    const controller = new AbortController(); controller.abort();
+    await expect(exportOfflinePrototype({ pieces: [], words: [], overlays: [], look: "natural", background: "#000", music: [], voice: null }, { ...options, signal: controller.signal })).rejects.toMatchObject({ name: "AbortError" });
   });
 });

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Lock, Play, Trophy } from "lucide-react";
-import { KidsBar, KidsStars, KID, kidHeading, KidTrophy } from "@/features/kids/style";
+import { KidsBar, KidsShell, KidsStars, KID, kidHeading, KidTrophy } from "@/features/kids/style";
 import {
   KID_LAST_LEVEL,
   KID_WORLDS,
@@ -42,13 +42,13 @@ export function LevelMap({
   }
 
   return (
-    <div className="min-h-dvh" style={{ background: KID.sky }}>
+    <KidsShell>
       <KidsBar title={title} onBack={onBack} />
-      <div className="mx-auto w-full max-w-[560px] px-4 pb-8">
+      <div className="grid gap-3 md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <button
           type="button"
           onClick={() => onPlay(next)}
-          className="flex w-full items-center gap-3.5 rounded-[26px] px-4.5 py-3.5 text-left focus-visible:outline-none focus-visible:ring-2"
+          className="flex w-full items-center gap-3.5 rounded-[26px] px-4.5 py-4 text-left focus-visible:outline-none focus-visible:ring-2 sm:px-6"
           style={{ background: KID.card }}
         >
           <span
@@ -69,7 +69,7 @@ export function LevelMap({
         </button>
 
         <div
-          className="mt-3 flex items-center gap-3 rounded-[22px] border-2 px-4 py-1"
+          className="flex items-center gap-3 rounded-[26px] border-2 px-4.5 py-4 sm:px-6"
           style={{ background: KID.card, borderColor: KID.line }}
         >
           <span className="min-w-0 flex-1">
@@ -99,23 +99,41 @@ export function LevelMap({
           </button>
         </div>
 
-        <div className="mt-5 flex flex-col gap-4.5">
+        </div>
+
+      <div className="mt-5 grid gap-3 md:grid-cols-2 xl:gap-4 2xl:grid-cols-3">
           {Array.from({ length: KID_WORLDS }, (_, world) => {
             const first = firstLevelOfWorld(world);
+            const picked = Array.from(
+              { length: KID_LEVELS_PER_WORLD },
+              (_, step) => kidProgress.stars(game, first + step),
+            );
+            const held = picked.reduce((sum, one) => sum + one, 0);
+            const reached = picked.some((_, step) => kidProgress.isOpen(game, first + step));
             return (
-              <section key={world}>
+              <section
+                key={world}
+                className="rounded-[24px] border p-3.5"
+                style={{ background: KID.card, borderColor: KID.line }}
+              >
                 <div className="flex items-center gap-2">
                   <span
                     className="rounded-full px-2.5 py-1"
-                    style={{ ...kidHeading(13, "#FFFFFF"), background: KID.blue }}
+                    style={{
+                      ...kidHeading(13, "#FFFFFF"),
+                      background: reached ? KID.blue : "#A9B6D6",
+                    }}
                   >
                     World {world + 1}
                   </span>
                   <h2 className="truncate" style={kidHeading(21)}>
                     {kidWorldName(world)}
                   </h2>
+                  <span className="ms-auto shrink-0" style={kidHeading(13, KID.quiet)}>
+                    {held} / {KID_LEVELS_PER_WORLD * 3}
+                  </span>
                 </div>
-                <div className="mt-2 grid grid-cols-5 gap-2">
+                <div className="mt-3 grid grid-cols-5 gap-2">
                   {Array.from({ length: KID_LEVELS_PER_WORLD }, (_, step) => {
                     const level = first + step;
                     const open = kidProgress.isOpen(game, level);
@@ -168,9 +186,8 @@ export function LevelMap({
               </section>
             );
           })}
-        </div>
       </div>
-    </div>
+    </KidsShell>
   );
 }
 

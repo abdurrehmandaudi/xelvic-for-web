@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
+import { useStudio } from "@/routes/StudioRoutes";
 import {
   Baby,
   BarChart3,
@@ -78,11 +79,6 @@ const EmojiPicker = lazy(() =>
     default: module.EmojiPicker,
   })),
 );
-const ClipEditor = lazy(() =>
-  import("@/features/editor/ClipEditor").then((module) => ({
-    default: module.ClipEditor,
-  })),
-);
 
 /**
  * The shapes a picture drop may reserve, as `kDropShapes` in the app has them.
@@ -140,15 +136,28 @@ function clipSeconds(file: File): Promise<number> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const probe = document.createElement("video");
+    let settled = false;
+    const cleanup = () => {
+      probe.onloadedmetadata = null;
+      probe.onerror = null;
+      // Clearing the source before releasing the blob URL lets the browser
+      // tear down the temporary decoder immediately. Without this, a failed
+      // or repeated clip probe can retain a decoder until the element is
+      // garbage-collected, which is especially costly for long videos.
+      probe.removeAttribute("src");
+      probe.load();
+      URL.revokeObjectURL(url);
+    };
+    const finish = (result: number | Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (result instanceof Error) reject(result);
+      else resolve(result);
+    };
     probe.preload = "metadata";
-    probe.onloadedmetadata = () => {
-      URL.revokeObjectURL(url);
-      resolve(probe.duration);
-    };
-    probe.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("Could not read that clip."));
-    };
+    probe.onloadedmetadata = () => finish(probe.duration);
+    probe.onerror = () => finish(new Error("Could not read that clip."));
     probe.src = url;
   });
 }
@@ -798,7 +807,7 @@ export function DropComposer({
   const [clipRatio, setClipRatio] = useState(16 / 9);
   const [placeOpen, setPlaceOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const studio = useStudio();
   const [previewClip, setPreviewClip] = useState<File | null>(null);
   const [editedAt, setEditedAt] = useState(0);
   const [summary, setSummary] = useState<string[]>([]);
@@ -817,6 +826,8 @@ export function DropComposer({
   const autoCover = useRef<File | null>(null);
   const coverRef = useRef<File | null>(null);
   const coverSource = useRef<File | null>(null);
+  const coverGeneration = useRef(0);
+  const clipGeneration = useRef(0);
   const bodyField = useRef<HTMLTextAreaElement | null>(null);
   const clipStage = useRef<HTMLVideoElement | null>(null);
   const tagRead = useRef(0);
@@ -836,7 +847,6 @@ export function DropComposer({
     [shelves.data],
   );
 
-  const editFiles = useMemo(() => (clip ? [clip] : []), [clip]);
   const pictureUrls = useObjectUrls(pictures);
   const clipUrl = useObjectUrl(clip);
   const previewClipUrl = useObjectUrl(previewClip);
@@ -890,7 +900,6 @@ export function DropComposer({
     setClipRatio(16 / 9);
     setPlaceOpen(false);
     setEmojiOpen(false);
-    setEditing(false);
     setPreviewClip(null);
     setClipPlaying(false);
     setReading(false);
@@ -904,6 +913,8 @@ export function DropComposer({
     autoCover.current = null;
     coverRef.current = null;
     coverSource.current = null;
+    coverGeneration.current += 1;
+    clipGeneration.current += 1;
     tagRead.current += 1;
     setStage(null);
     setError(null);
@@ -930,6 +941,7 @@ export function DropComposer({
 
   async function pickClip(file: File | null) {
     if (busy) return;
+    const generation = ++clipGeneration.current;
     if (!file) {
       if (clip) await releaseExportFile(clip).catch(() => undefined);
       setClip(null);
@@ -949,6 +961,7 @@ export function DropComposer({
       return;
     }
     const seconds = await clipSeconds(file).catch(() => 0);
+    if (generation !== clipGeneration.current) return;
     if (Number.isFinite(seconds) && seconds > CLIP_HOURS * 60 * 60) {
       setError(`That clip is over ${CLIP_HOURS} hours. Pick a shorter one.`);
       return;
@@ -957,7 +970,7 @@ export function DropComposer({
     if (clip && clip !== file) await releaseExportFile(clip).catch(() => undefined);
     setClip(file);
     setPreviewClip(null);
-    if (video) void readFromClip(file);
+    if (video) void readFromClip(file, generation);
   }
 
   function landFiles(files: File[]) {
@@ -973,10 +986,11 @@ export function DropComposer({
 
   usePasteFiles({ enabled: open && (video || vibe), onFiles: landFiles });
 
-  async function readFromClip(file: File) {
+  async function readFromClip(file: File, generation: number) {
     setReading(true);
     try {
       const facts = await readClipFacts(file);
+      if (generation !== clipGeneration.current) return;
       const ratio =
         facts.width && facts.height ? facts.width / facts.height : clipRatio;
       if (facts.seconds) setClipSpan(facts.seconds);
@@ -991,16 +1005,27 @@ export function DropComposer({
         setBody((current) => (current.trim() ? current : facts.description));
       }
       if (coverRef.current) return;
+      // A cover picker/editor operation may have started while the clip was
+      // being probed. Keep the token so a slower automatic thumbnail cannot
+      // overwrite the newer cover handoff below.
+      const coverToken = coverGeneration.current;
       const still = await stillFromClip(
         file,
         Math.min(1.5, Math.max(0.2, facts.seconds * 0.1)),
         ratio,
       );
+      if (generation !== clipGeneration.current) return;
+      if (coverToken !== coverGeneration.current) return;
       if (!still) return;
       coverSource.current = still;
       setCover((current) => current ?? still);
+    } catch (error) {
+      // Metadata/thumbnail probing runs in the background after a clip is
+      // selected. Surface failures in the composer instead of leaving an
+      // unhandled rejection and a permanently stale cover/metadata state.
+      if (generation === clipGeneration.current) setError(error instanceof Error ? error.message : "Could not read this clip metadata.");
     } finally {
-      setReading(false);
+      if (generation === clipGeneration.current) setReading(false);
     }
   }
 
@@ -1015,23 +1040,36 @@ export function DropComposer({
       return;
     }
     setError(null);
-    coverSource.current = file;
-    if (coverFrame === "full") {
-      setCover(await shrinkPicture(file));
-      return;
+    const generation = ++coverGeneration.current;
+    try {
+      const nextCover = coverFrame === "full"
+        ? await shrinkPicture(file)
+        : await framePicture(file, clipRatio);
+      // A later picker selection wins; do not let a slower decode overwrite
+      // the most recently chosen cover.
+      if (generation !== coverGeneration.current) return;
+      // Commit the source only after decoding/cropping succeeds. A corrupt
+      // image must not replace a working cover or poison future recropping.
+      coverSource.current = file;
+      setCover(nextCover);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not prepare this cover image.");
     }
-    setCover(await framePicture(file, clipRatio));
   }
 
   async function shapeCover(frame: "video" | "full") {
     setCoverFrame(frame);
     const source = coverSource.current;
     if (!source) return;
-    setCover(
-      frame === "full"
+    const generation = ++coverGeneration.current;
+    try {
+      const nextCover = frame === "full"
         ? await shrinkPicture(source)
-        : await framePicture(source, clipRatio),
-    );
+        : await framePicture(source, clipRatio);
+      if (generation === coverGeneration.current) setCover(nextCover);
+    } catch (error) {
+      if (generation === coverGeneration.current) setError(error instanceof Error ? error.message : "Could not reshape this cover image.");
+    }
   }
 
   function pickAudio(file: File | null, adoptTitle = true) {
@@ -1093,6 +1131,7 @@ export function DropComposer({
       ) {
         autoCover.current = art;
         coverRef.current = art;
+        coverSource.current = art;
         setCover(art);
       }
     });
@@ -1238,6 +1277,7 @@ export function DropComposer({
           title: "",
           words: text,
           thumb: null,
+          dispose: () => releaseExportFile(clip).catch(() => undefined),
           run: (report, signal) =>
             runVibePost(
               { clip, music, shape: postShape(text), idFor },
@@ -1258,6 +1298,7 @@ export function DropComposer({
           words: text,
           note: clipNote(clip),
           thumb: cover,
+          dispose: () => releaseExportFile(clip).catch(() => undefined),
           run: (report, signal) =>
             runVideoPost(
               { clip, title, cover, place, shape: postShape(text), idFor },
@@ -1309,6 +1350,11 @@ export function DropComposer({
         setStage("Posting...");
         const made = await put(payload);
         await invite(made);
+        // Deterministic editor exports may retain an OPFS lease through the
+        // publishing handoff so retries can reuse the file. Once this direct
+        // clip answer has been posted successfully, no retry path needs that
+        // temporary file anymore.
+        await releaseExportFile(clip).catch(() => undefined);
         toast({ title: "Your take is up.", tone: "success" });
         reset();
         onCreated?.(made);
@@ -1517,7 +1563,7 @@ export function DropComposer({
     : vibe
       ? "A short clip for the shelf."
       : video
-        ? "A clip, named and framed, for the Videos tab."
+        ? "A clip, named and framed, for the Flicks tab."
         : poll
           ? "Ask the room."
           : sound
@@ -1606,6 +1652,7 @@ export function DropComposer({
             type="button"
             onClick={() => {
               coverSource.current = null;
+              coverGeneration.current += 1;
               setCover(null);
             }}
             className="relative -top-[1px] text-[11.5px] font-semibold text-[var(--bad)]"
@@ -1932,7 +1979,7 @@ export function DropComposer({
             </button>
             <button
               type="button"
-              onClick={() => setEditing(true)}
+              onClick={openStudio}
               className="inline-flex items-center gap-1.5 rounded-full bg-[rgb(255_255_255_/_0.92)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--solid)] transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98]"
             >
               <SlidersHorizontal className="size-[15px]" aria-hidden />
@@ -2219,8 +2266,8 @@ export function DropComposer({
         ) : null}
       </div>
       <div className="flex shrink-0 gap-2">
-        {!sound && !video && !vibe && !clip ? (
-          <Button variant="ghost" size="sm" type="button" onClick={() => setEditing(true)}>
+        {!sound && !video && !vibe ? (
+          <Button variant="ghost" size="sm" type="button" onClick={openStudio}>
             Open editor
           </Button>
         ) : null}
@@ -2250,6 +2297,57 @@ export function DropComposer({
     </div>
   );
 
+  function openStudio() {
+    clipStage.current?.pause();
+    setClipPlaying(false);
+    if (!studio) {
+      navigate("/app/studio");
+      return;
+    }
+    studio.launch(clip ? [clip] : [], ({ file, cover: still, seconds, pieces, words, voice, look }) => {
+      clipGeneration.current += 1;
+      setReading(false);
+      if (clip && clip !== file) void releaseExportFile(clip).catch(() => undefined);
+      // Invalidate any cover decode/recrop that was still running in
+      // the composer while the editor was open. The editor result is
+      // now the only authoritative cover for this clip.
+      coverGeneration.current += 1;
+      setClip(file);
+      setPreviewClip(file);
+      setClipSpan(seconds);
+      setEditedAt(Date.now());
+      setSummary(
+        [
+          `${pieces} ${pieces === 1 ? "clip" : "clips"}`,
+          words ? `${words} over it` : "",
+          voice ? "voiceover" : "",
+          look !== "original" ? "a look" : "",
+          duration(seconds),
+        ].filter(Boolean),
+      );
+      if (still) {
+        // Keep the imperative ref in sync immediately; the state
+        // effect runs after this callback and a queued cover probe
+        // must not observe the previous publishing asset in between.
+        coverRef.current = still;
+        coverSource.current = still;
+        setCoverFrame("video");
+        setCover(still);
+      } else {
+        // ClipEditor deliberately returns null when an existing cover
+        // became stale after timeline/canvas edits. Do not retain the
+        // old cover in the publishing composer, otherwise the publish
+        // step can silently upload a frame that no longer matches the
+        // exported video.
+        coverRef.current = null;
+        coverSource.current = null;
+        coverGeneration.current += 1;
+        setCover(null);
+      }
+    });
+  }
+
+  if (studio?.editing) return null;
   if (sound) {
     return (
       <>
@@ -2287,10 +2385,17 @@ export function DropComposer({
                     time={previewTime}
                     total={previewTotal}
                     playing={audioPlaying}
-                    onCover={(file) => setCover(file)}
+                    // Keep the compact preview picker on the same validated
+                    // cover path as the main composer picker. Directly
+                    // assigning the file skipped size/type checks and left
+                    // coverSource unset, so later aspect/filter recropping
+                    // could operate on stale or missing source data.
+                    onCover={(file) => void pickCover(file)}
                     onRemoveCover={() => {
                       autoCover.current = null;
                       coverRef.current = null;
+                      coverSource.current = null;
+                      coverGeneration.current += 1;
                       setCover(null);
                     }}
                     onDuration={setProbedDuration}
@@ -2648,7 +2753,8 @@ export function DropComposer({
 
                 {error ? (
                   <p className="rounded-[10px] bg-[color-mix(in_srgb,var(--bad)_8%,transparent)] px-3 py-2 text-[11px] text-[var(--bad)]">
-                    {error}
+                    <span>{error}</span>
+                    {!busy ? <button type="submit" className="ml-2 font-semibold underline" aria-label="Retry publishing">Retry</button> : null}
                   </p>
                 ) : null}
               </div>
@@ -2878,7 +2984,7 @@ export function DropComposer({
                         accept="image/*"
                         className="sr-only"
                         onChange={(event) => {
-                          setCover(event.target.files?.[0] ?? null);
+                          void pickCover(event.target.files?.[0] ?? null);
                           event.target.value = "";
                         }}
                       />
@@ -2889,6 +2995,8 @@ export function DropComposer({
                         onClick={() => {
                           autoCover.current = null;
                           coverRef.current = null;
+                          coverSource.current = null;
+                          coverGeneration.current += 1;
                           setCover(null);
                         }}
                         aria-label="Remove cover"
@@ -3341,7 +3449,8 @@ export function DropComposer({
 
           {error && !(video && !clipUrl) ? (
             <p className="rounded-[10px] bg-[color-mix(in_srgb,var(--bad)_8%,transparent)] px-3 py-2 text-[11px] text-[var(--bad)]">
-              {error}
+              <span>{error}</span>
+              {!busy ? <button type="submit" className="ml-2 font-semibold underline" aria-label="Retry publishing">Retry</button> : null}
             </p>
           ) : null}
         </form>
@@ -3369,44 +3478,6 @@ export function DropComposer({
           setPlaceOpen(false);
         }}
       />
-      {editing ? (
-        <Suspense fallback={<div role="status" className="fixed inset-0 z-[80] grid place-items-center bg-black/30 p-6 text-sm text-white">Loading editor…</div>}>
-          <ClipEditor
-            open
-            files={editFiles}
-            onClose={() => setEditing(false)}
-            onDone={({
-              file,
-              cover: still,
-              seconds,
-              pieces,
-              words,
-              voice,
-              look,
-            }) => {
-              setClip(file);
-              setPreviewClip(file);
-              setClipSpan(0);
-              setEditedAt(Date.now());
-              setSummary(
-                [
-                  `${pieces} ${pieces === 1 ? "clip" : "clips"}`,
-                  words ? `${words} over it` : "",
-                  voice ? "voiceover" : "",
-                  look !== "original" ? "a look" : "",
-                  duration(seconds),
-                ].filter(Boolean),
-              );
-              if (still) {
-                coverSource.current = still;
-                setCoverFrame("video");
-                setCover(still);
-              }
-              setEditing(false);
-            }}
-          />
-        </Suspense>
-      ) : null}
       <Modal
         open={Boolean(previewClip)}
         onClose={() => setPreviewClip(null)}

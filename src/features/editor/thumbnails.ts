@@ -45,21 +45,27 @@ function runNext() {
         cache.set(key(job), result);
         if (cache.size > CACHE_LIMIT) cache.delete(cache.keys().next().value!);
       }
-      if (!job.cancelled) job.done(result);
-      if (!pending.length && active === 0 && releaseTimer === null) {
-        releaseTimer = window.setTimeout(() => {
-          if (active || pending.length || !decoder) return;
-          decoder.onloadedmetadata = null;
-          decoder.onseeked = null;
-          decoder.onerror = null;
-          decoder.removeAttribute("src");
-          decoder.load();
-          decoder = null;
-          decoderUrl = null;
-          releaseTimer = null;
-        }, 1000);
+      // A consumer callback is application code and can theoretically throw.
+      // Keep queue/decoder lifecycle deterministic even in that case; the
+      // original exception is intentionally allowed to propagate.
+      try {
+        if (!job.cancelled) job.done(result);
+      } finally {
+        if (!pending.length && active === 0 && releaseTimer === null) {
+          releaseTimer = window.setTimeout(() => {
+            if (active || pending.length || !decoder) return;
+            decoder.onloadedmetadata = null;
+            decoder.onseeked = null;
+            decoder.onerror = null;
+            decoder.removeAttribute("src");
+            decoder.load();
+            decoder = null;
+            decoderUrl = null;
+            releaseTimer = null;
+          }, 1000);
+        }
+        runNext();
       }
-      runNext();
     }
     job.stop = () => finish(null);
     activeStop = job.stop;
@@ -102,8 +108,17 @@ export function releaseThumbnailDecoder() {
 
 export function requestThumbnail(url: string, time: number, done: (value: string | null) => void): () => void {
   const job: Job = { url, time, done, cancelled: false };
-  const found = cache.get(key(job));
-  if (found) { done(found); return () => undefined; }
+  const cacheKey = key(job);
+  const found = cache.get(cacheKey);
+  if (found) {
+    // Cache hits are active timeline usage too. Refresh recency so a
+    // frequently-visible thumbnail survives split-heavy timelines that fill
+    // the bounded cache with one-off frame requests.
+    cache.delete(cacheKey);
+    cache.set(cacheKey, found);
+    done(found);
+    return () => undefined;
+  }
   pending.push(job);
   runNext();
   return () => {

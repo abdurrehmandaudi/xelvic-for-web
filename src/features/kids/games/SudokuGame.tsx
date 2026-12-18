@@ -805,7 +805,7 @@ export function SudokuGame({ level, onFinish, onTimeout }: KidGameProps) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pb-8">
+    <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col justify-center px-2 pb-2">
       <p className="text-center" style={kidHeading(18)}>
         Fill every row, column and box
       </p>

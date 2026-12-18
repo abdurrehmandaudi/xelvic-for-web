@@ -134,7 +134,7 @@ export function keptToTrack(thing: SavedThing): Track | null {
     // A sound and never a podcast: somebody's upload is not one of the
     // catalogue's kinds.
     kind: "sound",
-    title: (drop.title ?? "").trim() || drop.body.trim() || "Audio",
+    title: (drop.title ?? "").trim() || drop.body.trim() || "Wave",
     artist: drop.author?.name || drop.author?.username || "",
     artist_slug: drop.author?.username,
     artist_id: drop.author?.id,

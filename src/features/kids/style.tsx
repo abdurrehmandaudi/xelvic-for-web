@@ -54,7 +54,7 @@ export const KID_PALETTE = [
 ];
 
 export function kidHeading(
-  size: number,
+  size: number | string,
   color: string = KID.ink,
   extra?: CSSProperties,
 ): CSSProperties {
@@ -70,7 +70,7 @@ export function kidHeading(
 }
 
 export function lookHeading(
-  size: number,
+  size: number | string,
   color: string = LOOK.ink,
   extra?: CSSProperties,
 ): CSSProperties {
@@ -160,6 +160,30 @@ export function KidsBar({
         {title}
       </h1>
       <span className="flex shrink-0 items-center">{actions}</span>
+    </div>
+  );
+}
+
+export function KidsShell({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className="min-h-dvh" style={{ background: KID.sky }}>
+      <div className={`mx-auto w-full max-w-[1560px] px-3 pb-10 sm:px-5 lg:px-7 ${className}`}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function KidsMat({ children }: { children: ReactNode }) {
+  return (
+    <div className="mt-1 flex min-h-[calc(100dvh-8.5rem)] flex-col rounded-[28px] bg-white p-3 sm:p-5 lg:p-6">
+      {children}
     </div>
   );
 }

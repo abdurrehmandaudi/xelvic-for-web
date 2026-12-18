@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rulerStep, rulerTicks, timeAtPixel, timelineTime } from "./timelineMath";
+import { keyboardTrimDelta, pointerTrimDelta, rulerStep, rulerTicks, timeAtPixel, timelineTime } from "./timelineMath";
 
 describe("timeline geometry", () => {
   it("maps and clamps pointer coordinates to project time", () => {
@@ -16,5 +16,16 @@ describe("timeline geometry", () => {
   it("labels long projects and subsecond ticks without losing precision", () => {
     expect(timelineTime(3701, 10)).toBe("1:01:41");
     expect(timelineTime(1.25, 0.05)).toBe("0:01.25");
+  });
+  it("uses signed coarse and fine keyboard trim steps", () => {
+    expect(keyboardTrimDelta("left")).toBe(-0.1);
+    expect(keyboardTrimDelta("right")).toBe(0.1);
+    expect(keyboardTrimDelta("left", true)).toBeCloseTo(-1 / 30);
+    expect(keyboardTrimDelta("right", true)).toBeCloseTo(1 / 30);
+  });
+  it("scales pointer trim by the clip width and duration, not project duration", () => {
+    expect(pointerTrimDelta(50, 200, 4)).toBe(1);
+    expect(pointerTrimDelta(50, 200, 40)).toBe(10);
+    expect(pointerTrimDelta(50, 0, 4)).toBe(0);
   });
 });

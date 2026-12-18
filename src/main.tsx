@@ -27,7 +27,7 @@ import { persistQueryCache, restoreQueryCache } from "@/store/queryCache";
  * what it already had instead of asking again — the data is still served, and
  * a background refetch corrects it if something changed. `gcTime` is how long
  * that copy survives after the last screen using it unmounts: the React Query
- * default of five minutes meant that walking Drops → Audio → Drops a few
+ * default of five minutes meant that walking Drops → Wave → Drops a few
  * minutes later started the feed from a spinner, when the feed that had just
  * been read was still perfectly good to draw. Thirty minutes keeps a session's
  * worth of pages in hand without keeping anything a reload would not clear.

@@ -1,5 +1,6 @@
 import type { ColorAdjustments, CropRect, EffectPreset, VisualOverlay } from "./doc";
 import { prepareKeyframes, type NumberKeyframe } from "./keyframes";
+import { applyChromaKey } from "./chromaKey";
 
 export const effectCssFor: Record<EffectPreset, string> = {
   none: "",
@@ -101,12 +102,19 @@ export function normalizeCrop(crop?: CropRect): CropRect {
   return { x, y, width, height };
 }
 
+const COMPOSITE_MODES: readonly GlobalCompositeOperation[] = ["source-over", "source-in", "source-out", "source-atop", "destination-over", "destination-in", "destination-out", "destination-atop", "lighter", "copy", "xor", "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light", "difference", "exclusion", "hue", "saturation", "color", "luminosity"];
+
+/** Persisted drafts may contain an unsupported blend-mode string; fail closed. */
+export function normalizeBlendMode(mode?: GlobalCompositeOperation): GlobalCompositeOperation {
+  return mode && COMPOSITE_MODES.includes(mode) ? mode : "source-over";
+}
+
 /** Draw image layers in list order between video and text. Coordinates are normalized. */
 export function renderOverlayFrame(context: CanvasRenderingContext2D, overlay: VisualOverlay, time: number, width: number, height: number, draw: (x: number, y: number, width: number, height: number, crop: CropRect) => void, opacityMultiplier = 1) {
   const value = (field: "x" | "y" | "width" | "height" | "rotation" | "opacity", base: number) => prepareKeyframes(overlay.keyframes?.[field] ?? [], base)(time);
   context.save();
   try {
-    context.globalCompositeOperation = overlay.blendMode ?? "source-over";
+    context.globalCompositeOperation = normalizeBlendMode(overlay.blendMode);
     const effectAmount = prepareKeyframes(overlay.effectKeyframes ?? [], overlay.effectAmount ?? 1)(time);
     const clipFraction = overlay.end > overlay.start ? Math.max(0, Math.min(1, (time - overlay.start) / (overlay.end - overlay.start))) : 0;
     const effect = [effectCss(overlay.effect ?? "none", effectAmount, resolveColorAdjustments(overlay.adjustments, overlay.adjustmentKeyframes, time)), ...(overlay.effectStack ?? []).filter(item => item.enabled !== false && clipFraction >= (item.start ?? 0) && clipFraction <= (item.end ?? 1)).map(item => effectCss(item.effect, item.amount))].filter(Boolean).join(" ");
@@ -219,7 +227,24 @@ export function renderOverlays(context: CanvasRenderingContext2D, overlays: read
         const Image = (globalThis as { HTMLImageElement?: typeof HTMLImageElement }).HTMLImageElement;
         const sourceWidth = Video && image instanceof Video ? image.videoWidth : Image && image instanceof Image ? image.naturalWidth : Number((image as ImageBitmap).width) || 0;
         const sourceHeight = Video && image instanceof Video ? image.videoHeight : Image && image instanceof Image ? image.naturalHeight : Number((image as ImageBitmap).height) || 0;
-        if (sourceWidth > 0 && sourceHeight > 0 && (crop.x || crop.y || crop.width !== 1 || crop.height !== 1)) context.drawImage(image, crop.x * sourceWidth, crop.y * sourceHeight, crop.width * sourceWidth, crop.height * sourceHeight, x, y, w, h);
+        if (overlay.chromaKey && sourceWidth > 0 && sourceHeight > 0) {
+          const keyWidth = Math.max(1, Math.round(crop.width * sourceWidth));
+          const keyHeight = Math.max(1, Math.round(crop.height * sourceHeight));
+          const Offscreen = (globalThis as { OffscreenCanvas?: typeof OffscreenCanvas }).OffscreenCanvas;
+          const scratch = Offscreen ? new Offscreen(keyWidth, keyHeight) : (context.canvas.ownerDocument?.createElement("canvas") ?? null);
+          if (scratch) {
+            scratch.width = keyWidth;
+            scratch.height = keyHeight;
+            const scratchContext = scratch.getContext("2d");
+            if (scratchContext && "getImageData" in scratchContext) {
+              scratchContext.drawImage(image, crop.x * sourceWidth, crop.y * sourceHeight, crop.width * sourceWidth, crop.height * sourceHeight, 0, 0, keyWidth, keyHeight);
+              const pixels = scratchContext.getImageData(0, 0, keyWidth, keyHeight);
+              applyChromaKey(pixels.data, overlay.chromaKey);
+              scratchContext.putImageData(pixels, 0, 0);
+              context.drawImage(scratch as CanvasImageSource, x, y, w, h);
+            } else context.drawImage(image, crop.x * sourceWidth, crop.y * sourceHeight, crop.width * sourceWidth, crop.height * sourceHeight, x, y, w, h);
+          } else context.drawImage(image, crop.x * sourceWidth, crop.y * sourceHeight, crop.width * sourceWidth, crop.height * sourceHeight, x, y, w, h);
+        } else if (sourceWidth > 0 && sourceHeight > 0 && (crop.x || crop.y || crop.width !== 1 || crop.height !== 1)) context.drawImage(image, crop.x * sourceWidth, crop.y * sourceHeight, crop.width * sourceWidth, crop.height * sourceHeight, x, y, w, h);
         else context.drawImage(image, x, y, w, h);
       }, opacityFor(overlay.id));
     }

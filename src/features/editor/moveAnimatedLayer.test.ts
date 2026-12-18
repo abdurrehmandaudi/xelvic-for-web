@@ -34,6 +34,15 @@ describe("moving animated layers", () => {
     expect(split![0].panKeyframes?.at(-1)?.value).toBeCloseTo(0);
     expect(split![1].panKeyframes?.[0].value).toBeCloseTo(0);
   });
+  it("keeps edge fades on their original split segments", () => {
+    const layer = { id: "a", file: new File([], "a.wav"), url: "", at: 0, seconds: 6, gain: 1, fadeIn: 1.25, fadeOut: 1.5 };
+    const split = splitAudioLayer(layer, 3);
+    expect(split).not.toBeNull();
+    expect(split![0].fadeIn).toBe(1.25);
+    expect(split![0].fadeOut).toBe(0);
+    expect(split![1].fadeIn).toBe(0);
+    expect(split![1].fadeOut).toBe(1.5);
+  });
   it("trims and restores audio without crossing source or project boundaries", () => {
     const layer = { id: "a", file: new File([], "a.wav"), url: "", at: 2, seconds: 5, sourceDuration: 5, gain: 1 };
     const trimmed = trimAudioLayer(layer, "start", 2, 20);

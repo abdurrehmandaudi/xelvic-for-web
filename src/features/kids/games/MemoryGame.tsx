@@ -5,8 +5,8 @@ import { KID_HEART, kidPackFor } from "@/features/kids/art";
 import { memoryPlan, memoryStars, type MemoryPlan } from "@/features/kids/tuning";
 import type { KidGameProps } from "@/features/kids/games/types";
 
-const CARD_GAP = 10;
-const CARD_TARGET = 92;
+const CARD_GAP = 12;
+const CARD_TARGET = 152;
 
 interface Face {
   asset: string;
@@ -147,7 +147,7 @@ export function MemoryGame({ level, onFinish, onTimeout }: KidGameProps) {
   const boardWidth = plan.columns * CARD_TARGET + (plan.columns - 1) * CARD_GAP;
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pb-8">
+    <div className="mx-auto flex w-full max-w-[880px] flex-1 flex-col justify-center px-2 pb-2">
       <div className="flex justify-center pb-3">
         <ScorePill found={Math.trunc(matched.size / 2)} pairs={plan.pairs} />
       </div>

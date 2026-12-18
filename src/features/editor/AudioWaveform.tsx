@@ -49,6 +49,6 @@ export function AudioWaveform({ file, compact = false }: { file: File; compact?:
     </svg> : null}
     {progress === null ? <button type="button" className="text-accent underline" onClick={() => void generate()}>{peaks ? "Regenerate waveform" : "Show waveform"}</button>
       : <button type="button" className="text-accent underline" onClick={() => active.current?.abort()}>Cancel waveform ({Math.round(progress * 100)}%)</button>}
-    {error && <p role="status">{error}</p>}
+    {error && <p role="status" aria-live="polite">{error}</p>}
   </div>;
 }

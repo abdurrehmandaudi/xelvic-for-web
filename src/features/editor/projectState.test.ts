@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CompositionClip, CompositionTrack } from "./composition";
-import { addProjectTrack, duplicateProjectClip, moveProjectClip, relinkProjectAsset, removeEmptyProjectTrack, removeProjectClip, removeUnusedProjectAssets, renameProjectTrack, reorderProjectTrack, setProjectTrackFlags, validateProject, type StudioProject } from "./projectState";
+import { addProjectTrack, duplicateProjectClip, moveProjectClip, pruneInvalidProjectTransitions, relinkProjectAsset, removeEmptyProjectTrack, removeProjectClip, removeUnusedProjectAssets, renameProjectTrack, reorderProjectTrack, setProjectTrackFlags, validateProject, type StudioProject } from "./projectState";
 import { packProject, unpackProject } from "./projectStorage";
 
 const track = (id: string, kind: CompositionTrack["kind"] = "visual"): CompositionTrack => ({ id, kind, order: 0, hidden: false, muted: false, solo: false, locked: false });
@@ -24,6 +24,10 @@ describe("multi-track project state", () => {
 
   it("rejects a relink with an incompatible media kind", () => {
     expect(() => relinkProjectAsset(project(), "source", new File(["audio"], "replacement.mp3", { type: "audio/mpeg" }))).toThrow("Incompatible media");
+  });
+  it("accepts a valid extension when the browser reports a generic MIME", () => {
+    const restored = relinkProjectAsset(project(), "source", new File(["new"], "replacement.mp4", { type: "application/octet-stream" }));
+    expect(restored.assets[0].file.name).toBe("replacement.mp4");
   });
 
   it("prunes unreferenced assets while retaining all referenced sources", () => {
@@ -70,6 +74,18 @@ describe("multi-track project state", () => {
     expect(added.composition.tracks.map(item => item.order)).toEqual([0, 1]);
     expect(() => validateProject({ ...initial, composition: { ...initial.composition, tracks: [{ ...track("a"), order: 0 }, { ...track("b"), order: 0 }] } })).toThrow("Track orders");
   });
+  it("rejects transition IDs that are blank or reused during migration", () => {
+    const initial = project();
+    const second = { ...clip, id: "clip-2", start: 5 };
+    const base = { ...initial, composition: { ...initial.composition, clips: [clip, second] } };
+    expect(() => validateProject({ ...base, composition: { ...base.composition, transitions: [{ id: " ", outgoingId: "clip", incomingId: "clip-2", start: 4, duration: 1, kind: "dissolve" as const }] } })).toThrow("Transition IDs");
+    expect(() => validateProject({ ...base, composition: { ...base.composition, transitions: [
+      { id: "fade", outgoingId: "clip", incomingId: "clip-2", start: 4, duration: 1, kind: "dissolve" as const },
+      { id: "fade", outgoingId: "clip", incomingId: "clip-2", start: 4, duration: 1, kind: "dissolve" as const },
+    ] } })).toThrow("Transition IDs");
+    expect(() => validateProject({ ...base, composition: { ...base.composition, transitions: [null] } } as never)).toThrow("Transition IDs");
+    expect(() => validateProject({ ...base, composition: { ...base.composition, transitions: [{ id: "fade", outgoingId: 42, incomingId: "clip-2", start: 4, duration: 1, kind: "dissolve" as const }] } } as never)).toThrow("Transition IDs");
+  });
   it("supports immutable track controls and clip duplication/removal", () => {
     const initial = addProjectTrack(project(), track("overlay"));
     const renamed = renameProjectTrack(initial, "overlay", "Foreground");
@@ -112,6 +128,20 @@ describe("multi-track project state", () => {
     expect(moved.composition.clips.find(item => item.id === "clip")?.start).toBe(8);
     expect(moved.composition.transitions).toEqual([]);
   });
+  it("drops malformed or reversed transitions during normalization", () => {
+    const second = { ...clip, id: "clip-2", start: 4.5 };
+    const initial = { ...project(), composition: {
+      ...project().composition,
+      clips: [clip, second],
+      transitions: [
+        { id: "nan", outgoingId: "clip", incomingId: "clip-2", start: Number.NaN, duration: .5, kind: "dissolve" as const },
+        { id: "reversed", outgoingId: "clip-2", incomingId: "clip", start: 4.5, duration: .5, kind: "dissolve" as const },
+      ],
+    } };
+    expect(pruneInvalidProjectTransitions(initial).composition.transitions).toEqual([]);
+    const malformed = { ...project(), composition: { ...project().composition, transitions: [null, { id: "bad", outgoingId: 42, incomingId: "clip", start: 0, duration: 1, kind: "dissolve" as const }] } };
+    expect(pruneInvalidProjectTransitions(malformed as never).composition.transitions).toEqual([]);
+  });
 });
 
 describe("multi-track project serialization", () => {
@@ -129,5 +159,21 @@ describe("multi-track project serialization", () => {
     const packed = packProject("owner", project());
     expect(() => unpackProject({ ...packed, version: 2 as 1 })).toThrow("Unsupported");
     expect(() => packProject("", project())).toThrow("account");
+  });
+  it("fails clearly for malformed persisted identity and collections", () => {
+    const base = project();
+    expect(() => validateProject({ ...base, id: 42 } as never)).toThrow("A project needs an ID and name");
+    expect(() => validateProject({ ...base, assets: null } as never)).toThrow("Project media or timeline is invalid");
+    expect(() => validateProject({ ...base, assets: [{ ...base.assets[0], id: 42 }] } as never)).toThrow("Asset IDs must be unique");
+    expect(() => validateProject({ ...base, assets: [{ ...base.assets[0], id: "  " }] } as never)).toThrow("Asset IDs must be unique");
+    expect(() => validateProject({ ...base, composition: { ...base.composition, clips: null } } as never)).toThrow("Project media or timeline is invalid");
+    expect(() => validateProject({ ...base, composition: { ...base.composition, tracks: [{ ...base.composition.tracks[0], id: 42 }] } } as never)).toThrow("Track IDs");
+    expect(() => validateProject({ ...base, composition: { ...base.composition, clips: [{ ...base.composition.clips[0], trackId: "missing-track" }] } } as never)).toThrow("Unknown track");
+  });
+  it("rejects unsupported persisted asset, clip and track kinds", () => {
+    const base = project();
+    expect(() => validateProject({ ...base, assets: [{ ...base.assets[0], kind: "document" }] } as never)).toThrow("Unsupported media kind");
+    expect(() => validateProject({ ...base, composition: { ...base.composition, clips: [{ ...base.composition.clips[0], kind: "document" }] } } as never)).toThrow("Project media or timeline");
+    expect(() => validateProject({ ...base, composition: { ...base.composition, tracks: [{ ...base.composition.tracks[0], kind: "document" }] } } as never)).toThrow("Track IDs and kinds");
   });
 });

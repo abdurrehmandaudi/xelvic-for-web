@@ -1,9 +1,13 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { dropsFeedQuery, dropsVibesQuery } from "@/features/drops/feedQueries";
+import { cursorFrom } from "@/features/videos/model";
 import { audioService } from "@/services/audio.service";
+import { authService } from "@/services/auth.service";
 import { chatService } from "@/services/chat.service";
 import { momentsService } from "@/services/moments.service";
+import { searchService } from "@/services/search.service";
 import { spacesService } from "@/services/spaces.service";
+import type { Page, UserCard } from "@/types/api";
 
 /**
  * The first read behind a tab, started a beat before the tab is opened.
@@ -78,6 +82,41 @@ const PREFETCHERS: Record<string, Prefetcher> = {
       queryFn: () => spacesService.shelf("live"),
       staleTime: 15_000,
       retry: false,
+    });
+  },
+  "/app/search": (client) => {
+    void client.prefetchQuery({
+      queryKey: ["tags-trending"],
+      queryFn: () => searchService.trendingTags(),
+      staleTime: 120_000,
+    });
+    void client.prefetchInfiniteQuery({
+      queryKey: ["search-people-feed"],
+      queryFn: ({ pageParam }: { pageParam: string | null }) =>
+        authService.suggestedUsers(pageParam),
+      initialPageParam: null as string | null,
+      getNextPageParam: (last: Page<UserCard>) => cursorFrom(last.next),
+      staleTime: 120_000,
+    });
+    void client.prefetchQuery({
+      queryKey: ["search-people-suggested"],
+      queryFn: () => searchService.suggestedPeople(),
+      staleTime: 120_000,
+    });
+    void client.prefetchQuery({
+      queryKey: ["tags-trends", ""],
+      queryFn: () => searchService.trends(),
+      staleTime: 120_000,
+    });
+    void client.prefetchQuery({
+      queryKey: ["search-popular"],
+      queryFn: () => searchService.popular(),
+      staleTime: 120_000,
+    });
+    void client.prefetchQuery({
+      queryKey: ["audio-trending"],
+      queryFn: () => audioService.trending({ limit: 20 }),
+      staleTime: 120_000,
     });
   },
 };

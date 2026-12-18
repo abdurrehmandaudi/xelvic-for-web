@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { prepareLayerGain, prepareLayerPan, scheduleLayerGain } from "./layerGain";
+import { prepareLayerGain, prepareLayerPan, scheduleLayerGain, scheduleLayerPan } from "./layerGain";
 
 describe("layer gain automation", () => {
   it("combines fade and keyframes even when the base gain is zero", () => {
@@ -21,5 +21,15 @@ describe("layer gain automation", () => {
     expect(pan(1)).toBe(-1);
     expect(pan(2)).toBe(0);
     expect(pan(3)).toBe(1);
+  });
+  it("schedules pan automation on the live preview clock", () => {
+    const layer = { id: "a", file: new File([], "a.wav"), url: "", at: 5, seconds: 4, gain: 1, pan: 0, panKeyframes: [{ time: 5, value: -1, interpolation: "linear" as const }, { time: 9, value: 1, interpolation: "linear" as const }] };
+    const setValueCurveAtTime = vi.fn();
+    scheduleLayerPan({ setValueCurveAtTime } as unknown as AudioParam, layer, 1, 10, 2);
+    const [curve, start, duration] = setValueCurveAtTime.mock.calls[0];
+    expect(start).toBe(10);
+    expect(duration).toBe(2);
+    expect(curve[0]).toBeCloseTo(-0.5);
+    expect(curve[curve.length - 1]).toBeCloseTo(0.5);
   });
 });

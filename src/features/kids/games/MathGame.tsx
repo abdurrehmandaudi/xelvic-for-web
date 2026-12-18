@@ -260,7 +260,7 @@ function MathBoard({ level, onFinish, onTimeout }: KidGameProps) {
 
   return (
     <div
-      className="mx-auto flex w-full max-w-[560px] flex-col px-4 pb-4 pt-2"
+      className="mx-auto flex w-full max-w-[560px] flex-1 flex-col justify-center px-2 pb-2 pt-1"
       style={{ minHeight: "calc(100dvh - 7rem)" }}
     >
       <div className="flex min-h-11 items-center justify-between gap-3">

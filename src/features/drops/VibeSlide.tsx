@@ -27,6 +27,8 @@ import { count } from "@/utils/format";
 import { usePreferences } from "@/hooks/usePreferences";
 import { useWideScreen } from "@/hooks/useWideScreen";
 import { useSaved } from "@/hooks/useSaved";
+import { useQueryClient } from "@tanstack/react-query";
+import { patchCachedDrop, patchDropLikes } from "@/store/likes";
 import { savedKindOf } from "@/store/saved";
 import type { VibeEnd } from "@/hooks/useVibeEnd";
 
@@ -104,6 +106,7 @@ export function VibeSlide({
   // everything sits on the picture, which is the app's own layout.
   const wide = useWideScreen("(min-width: 1024px)") && !panel;
   const { has, toggle: toggleSaved } = useSaved();
+  const queryClient = useQueryClient();
   const [vibe, setVibe] = useState(incoming);
   const [liked, setLiked] = useState(Boolean(incoming.liked));
   const [likes, setLikes] = useState(incoming.likes ?? 0);
@@ -378,6 +381,7 @@ export function VibeSlide({
       const answer = await dropsService.like(dropBase(vibe), vibe.id, on);
       setLiked(answer.liked);
       setLikes(answer.likes);
+      patchDropLikes(queryClient, vibe.id, answer.likes, answer.liked);
     } catch {
       setLiked(!on);
       setLikes((value) => Math.max(0, value + (on ? -1 : 1)));
@@ -937,7 +941,12 @@ export function VibeSlide({
             draft={draft}
             inline={wordsOut ? { height: responds } : null}
             onClose={() => setCommentsOpen(false)}
-            onCommented={() => setComments((value) => value + 1)}
+            onCommented={() => {
+              setComments((value) => {
+                patchCachedDrop(queryClient, vibe.id, { comments: value + 1 });
+                return value + 1;
+              });
+            }}
           />
         </div>
 
@@ -1115,7 +1124,12 @@ export function VibeSlide({
         drop={vibe}
         open={shareOpen}
         onClose={() => setShareOpen(false)}
-        onShared={(sent) => setShares((value) => value + sent)}
+        onShared={(sent) => {
+          setShares((value) => {
+            patchCachedDrop(queryClient, vibe.id, { shares: value + sent });
+            return value + sent;
+          });
+        }}
       />
     </section>
   );

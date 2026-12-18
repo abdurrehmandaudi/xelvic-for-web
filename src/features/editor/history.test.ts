@@ -89,3 +89,19 @@ it("compares recipe fields and actual file identity without serializing media", 
   expect(sameRecipe(recipe, { ...copy, pieces: [{ ...copy.pieces[0], file: new File(["b"], "clip.mp4") }] })).toBe(false);
   expect(sameRecipe(recipe, { ...copy, pieces: [{ ...copy.pieces[0], end: 1 }] })).toBe(false);
 });
+
+it("treats legacy missing voice fields like the current null representation", () => {
+  const file = new File(["a"], "clip.mp4");
+  const current: Recipe = { pieces: [{ id: "a", file, url: "blob:a", span: 2, start: 0, end: 2, speed: 1, muted: false, width: 10, height: 10 }], words: [], look: "original", music: [], voice: null };
+  const legacy = { ...current, voice: undefined } as unknown as Recipe;
+  expect(sameRecipe(current, legacy)).toBe(true);
+});
+
+it("includes persisted LUT changes in recipe history equality", () => {
+  const file = new File(["a"], "clip.mp4");
+  const base: Recipe = { pieces: [{ id: "a", file, url: "blob:a", span: 2, start: 0, end: 2, speed: 1, muted: false, width: 10, height: 10 }], words: [], look: "original", music: [], voice: null };
+  const lut = { size: 2, values: Array.from({ length: 24 }, (_, index) => index / 24) };
+  expect(sameRecipe({ ...base, lut }, { ...base, lut: { ...lut, values: [...lut.values] } })).toBe(true);
+  expect(sameRecipe({ ...base, lut }, { ...base, lut: { ...lut, values: lut.values.map((value, index) => index === 5 ? value + 0.01 : value) } })).toBe(false);
+  expect(sameRecipe(base, { ...base, lut })).toBe(false);
+});

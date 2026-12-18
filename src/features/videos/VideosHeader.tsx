@@ -78,7 +78,7 @@ export function VideosHeader({
           to="/app/videos"
           className="flex-none text-[22px] font-semibold tracking-[-0.02em] transition-opacity hover:opacity-80"
         >
-          Videos
+          Flicks
         </Link>
 
         <SearchSuggest
@@ -160,7 +160,7 @@ export function VideosHeader({
           <CreateDoor
             icon={<Video className="size-[18px]" />}
             label="Video"
-            line="A clip for the Videos tab."
+            line="A clip for the Flicks tab."
             onClick={() => {
               setCreateOpen(false);
               setComposer("video");

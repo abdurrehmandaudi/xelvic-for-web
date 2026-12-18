@@ -1,5 +1,6 @@
 import { Suspense, type ComponentType } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route } from "react-router-dom";
+import { StudioRoutes } from "./StudioRoutes";
 import { AppShell } from "@/layouts/AppShell";
 import {
   AlertsPage,
@@ -68,7 +69,7 @@ function LazyPage({ page: Page }: { page: ComponentType }) {
 
 export default function App() {
   return (
-    <Routes>
+    <StudioRoutes>
       <Route
         path="/"
         element={
@@ -193,6 +194,6 @@ export default function App() {
         />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+    </StudioRoutes>
   );
 }

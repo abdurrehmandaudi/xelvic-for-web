@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { clipPcm, mixPlanarStereo, openOfflineLayers } from "./offlineAudioMixer";
+import { clipPcm, mixPlanarStereo, openOfflineLayers, validateOfflineLayer } from "./offlineAudioMixer";
 import { audioEnvelope } from "./audioEnvelope";
 import type { Input } from "mediabunny";
 import type { Layer } from "./doc";
 
 describe("offline audio block mixing", () => {
+  it("rejects malformed layer timing before decoder setup", () => {
+    const layer: Layer = { id: "bad", file: new File([], "bad.wav"), url: "", gain: 1, at: 0, seconds: 2, sourceStart: 1, sourceDuration: 2 };
+    expect(() => validateOfflineLayer(layer)).toThrow(/source range/);
+    expect(() => validateOfflineLayer({ ...layer, sourceDuration: undefined, seconds: 0 })).toThrow(/timing/);
+  });
   it("sums stereo tracks at their scheduled offsets with gain and fades", () => {
     const data = new Float32Array(8);
     const envelope = audioEnvelope(4, 0.5, 2, 0);
@@ -69,6 +74,15 @@ it("mixes more than eight overlapping layers and releases decoders outside their
   expect(inputs.size).toBe(0);
 });
 
+it("rejects an invalid master gain before opening decoder inputs", async () => {
+  let opened = 0;
+  class FakeInput { constructor() { opened += 1; } }
+  const media = { Input: FakeInput, BlobSource: class {}, AudioSampleSink: class {}, ALL_FORMATS: [] } as unknown as typeof import("mediabunny");
+  const layer: Layer = { id: "preflight", file: new File([], "preflight.wav"), url: "", gain: 1, at: 0, seconds: 1 };
+  await expect(openOfflineLayers(media, [layer], new Set<Input>(), () => {}, Number.NaN)).rejects.toThrow(/master gain/);
+  expect(opened).toBe(0);
+});
+
 it("releases already-opened and failed inputs after a decoder error", async () => {
   let opened = 0, disposed = 0;
   class FakeInput {
@@ -114,6 +128,71 @@ it("keeps delayed container audio aligned to its project start", async () => {
   const aligned = new Float32Array(10);
   await mixer.mix(aligned, 1, 10);
   expect(aligned[0]).toBeCloseTo(0.75);
+  await mixer.close();
+});
+
+it("duplicates mono planes before stateful audio processing", async () => {
+  class FakeInput {
+    async getPrimaryAudioTrack() { return { canDecode: async () => true }; }
+    async getFirstTimestamp() { return 0; }
+    dispose() {}
+  }
+  class FakeSink {
+    async *samples() {
+      yield { timestamp: 0, duration: 0.4, numberOfChannels: 1, numberOfFrames: 4, sampleRate: 10,
+        copyTo(target: Float32Array) { target.fill(0.8); }, close() {} };
+    }
+  }
+  const media = { Input: FakeInput, BlobSource: class {}, AudioSampleSink: FakeSink, ALL_FORMATS: [] } as unknown as typeof import("mediabunny");
+  const layer: Layer = { id: "mono-dsp", file: new File([], "mono.wav"), url: "", gain: 1, at: 0, seconds: 0.4, processing: { low: 1 } };
+  const mixer = await openOfflineLayers(media, [layer], new Set<Input>(), () => {});
+  const block = new Float32Array(8);
+  await mixer.mix(block, 0, 10);
+  expect([...block.slice(0, 4)]).toEqual([...block.slice(4)]);
+  await mixer.close();
+});
+
+it("rejects a malformed non-finite audio timestamp origin", async () => {
+  class FakeInput {
+    async getPrimaryAudioTrack() { return { canDecode: async () => true }; }
+    async getFirstTimestamp() { return Number.NaN; }
+    dispose() {}
+  }
+  const media = { Input: FakeInput, BlobSource: class {}, AudioSampleSink: class {}, ALL_FORMATS: [] } as unknown as typeof import("mediabunny");
+  const layer: Layer = { id: "bad-origin", file: new File([], "bad-origin.wav"), url: "", gain: 1, at: 0, seconds: 1 };
+  const mixer = await openOfflineLayers(media, [layer], new Set<Input>(), () => {});
+  await expect(mixer.mix(new Float32Array(10), 0, 10)).rejects.toThrow(/invalid timestamp origin/);
+  await mixer.close();
+});
+
+it("applies pan automation per output frame instead of per decoder chunk", async () => {
+  class FakeInput {
+    async getPrimaryAudioTrack() { return { canDecode: async () => true }; }
+    async getFirstTimestamp() { return 0; }
+    dispose() {}
+  }
+  class FakeSink {
+    async *samples() {
+      yield { timestamp: 0, duration: 1, numberOfChannels: 1, numberOfFrames: 10, sampleRate: 10,
+        copyTo(target: Float32Array) { target.fill(1); }, close() {} };
+    }
+  }
+  const media = { Input: FakeInput, BlobSource: class {}, AudioSampleSink: FakeSink, ALL_FORMATS: [] } as unknown as typeof import("mediabunny");
+  const layer: Layer = {
+    id: "pan-ramp", file: new File([], "pan.wav"), url: "", gain: 1, at: 0, seconds: 1,
+    panKeyframes: [
+      { time: 0, value: -1, interpolation: "linear" },
+      { time: 1, value: 1, interpolation: "linear" },
+    ],
+  };
+  const mixer = await openOfflineLayers(media, [layer], new Set<Input>(), () => {});
+  const block = new Float32Array(20);
+  await mixer.mix(block, 0, 10);
+  // Planar stereo: hard-left at t=0, then a gradually widening right.
+  expect(block[0]).toBeCloseTo(1);
+  expect(block[10]).toBeCloseTo(0);
+  expect(block[9]).toBeCloseTo(0.2);
+  expect(block[19]).toBeCloseTo(1);
   await mixer.close();
 });
 

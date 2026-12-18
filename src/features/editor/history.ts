@@ -1,5 +1,11 @@
 import type { Recipe } from "./doc";
 
+function sameLut(left: Recipe["lut"], right: Recipe["lut"]): boolean {
+  if (left === right) return true;
+  if (!left || !right || left.size !== right.size || left.title !== right.title || left.values.length !== right.values.length) return false;
+  return left.values.every((value, index) => value === right.values[index]);
+}
+
 /** Compare the current flat recipe records without serializing or reading media. */
 export function sameRecipe(left: Recipe, right: Recipe): boolean {
   const sameRecord = (a: object, b: object) => {
@@ -11,9 +17,11 @@ export function sameRecipe(left: Recipe, right: Recipe): boolean {
   };
   const sameArray = (a: readonly object[], b: readonly object[]) =>
     a.length === b.length && a.every((item, index) => sameRecord(item, b[index]));
+  const leftVoice = left.voice ?? null;
+  const rightVoice = right.voice ?? null;
   return left.look === right.look && (left.background ?? "#000000") === (right.background ?? "#000000") && sameArray(left.pieces, right.pieces) &&
     sameArray(left.overlays ?? [], right.overlays ?? []) && sameArray(left.words, right.words) && sameArray(left.music, right.music) &&
-    (left.voice === null ? right.voice === null : right.voice !== null && sameRecord(left.voice, right.voice));
+    (leftVoice === null ? rightVoice === null : rightVoice !== null && sameRecord(leftVoice, rightVoice)) && sameLut(left.lut, right.lut);
 }
 
 /**

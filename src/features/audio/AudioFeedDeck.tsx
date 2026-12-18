@@ -547,7 +547,7 @@ export function AudioFeedDeck({
                   </h2>
                   <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-white">
                     <Avatar
-                      name={row.artist || "Audio"}
+                      name={row.artist || "Wave"}
                       src={row.artist_avatar ?? undefined}
                       size={26}
                     />

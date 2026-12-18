@@ -31,6 +31,8 @@ export interface UploadDraft {
   words: string;
   note?: string | null;
   thumb: File | null;
+  /** Release any temporary export lease when the user discards this job. */
+  dispose?: () => Promise<void> | void;
   run: (
     report: UploadReport,
     signal: AbortSignal,

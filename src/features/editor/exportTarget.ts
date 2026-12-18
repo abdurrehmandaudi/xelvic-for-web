@@ -18,6 +18,9 @@ export async function createFileExportTarget(): Promise<FileExportTarget> {
   if (typeof navigator === "undefined" || !navigator.storage?.getDirectory) {
     throw new Error("This browser does not support temporary file-backed export storage.");
   }
+  if (typeof crypto === "undefined" || typeof crypto.randomUUID !== "function") {
+    throw new Error("This browser cannot create safe temporary export files.");
+  }
   const directory = await navigator.storage.getDirectory();
   await cleanupOrphanExports(directory);
   const name = `xelvic-export-${crypto.randomUUID()}.tmp`;

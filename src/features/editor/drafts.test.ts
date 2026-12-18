@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { inspectPackedDraftAssets, loadDraft, loadDraftWithRelink, packDraft, relinkPackedDraft, saveDraft, shouldPersistDraft, unpackDraft } from "./drafts";
+import { deleteDraft, inspectPackedDraftAssets, loadDraft, loadDraftWithRelink, packDraft, relinkPackedDraft, saveDraft, shouldPersistDraft, unpackDraft, waitForOwnerWrites } from "./drafts";
 import type { Piece, Recipe } from "./doc";
 
 const summary = { id: "draft-1", name: "My project", createdAt: 10, updatedAt: 20 };
@@ -67,14 +67,45 @@ describe("editor draft serialization", () => {
     expect(await repaired.assets[0].blob.text()).toBe("replacement");
   });
 
+  it("accepts a valid extension when a relinked file has a generic MIME", () => {
+    const row = packDraft("account-1", summary, recipe(), null);
+    const repaired = relinkPackedDraft(row, [{ asset: 0, file: new File(["replacement"], "replacement.mp4", { type: "application/octet-stream" }) }]);
+    expect(repaired.assets[0].name).toBe("replacement.mp4");
+  });
+
   it("rejects a packed relink with the wrong media kind", () => {
     const row = packDraft("account-1", summary, recipe(), null);
     expect(() => relinkPackedDraft(row, [{ asset: 0, file: new File(["audio"], "replacement.mp3", { type: "audio/mpeg" }) }])).toThrow("Incompatible replacement");
   });
 
+  it("reports malformed overlay collections during relink recovery", () => {
+    const row = packDraft("account-1", summary, recipe(), null);
+    expect(() => relinkPackedDraft({ ...row, overlays: {} } as never, [])).toThrow("damaged");
+  });
+
   it("reports damaged packed drafts before inspecting replacement files", () => {
     const row = packDraft("account-1", summary, recipe(), null);
     expect(() => relinkPackedDraft({ ...row, pieces: undefined } as never, [])).toThrow("damaged");
+    expect(() => relinkPackedDraft(null as never, [])).toThrow("damaged");
+  });
+
+  it("turns a null persisted draft into a recovery error instead of a TypeError", () => {
+    expect(() => unpackDraft(null as never)).toThrow("damaged");
+    expect(() => inspectPackedDraftAssets(null as never)).toThrow("damaged");
+  });
+
+  it("rejects malformed optional draft collections before creating URLs", () => {
+    const row = packDraft("account-1", summary, recipe(), null);
+    expect(() => unpackDraft({ ...row, words: null } as never)).toThrow("damaged");
+    expect(() => unpackDraft({ ...row, music: {} } as never)).toThrow("damaged");
+    expect(() => unpackDraft({ ...row, overlays: {} } as never)).toThrow("damaged");
+  });
+
+  it("rejects malformed persisted layout collections before recovery", () => {
+    const row = packDraft("account-1", summary, recipe(), null, { trackFlags: {}, trackOrder: [], trackHeights: {}, clipTrackOverrides: {}, clipGroups: {} });
+    expect(() => unpackDraft({ ...row, layout: { ...row.layout, trackOrder: null } } as never)).toThrow("damaged");
+    expect(() => unpackDraft({ ...row, layout: { ...row.layout, trackFlags: null } } as never)).toThrow("damaged");
+    expect(() => unpackDraft({ ...row, layout: { ...row.layout, transitions: {} } } as never)).toThrow("damaged");
   });
 
   it("lists packed asset availability without creating object URLs", () => {
@@ -98,6 +129,12 @@ describe("editor draft serialization", () => {
     expect(inspectPackedDraftAssets(row)).toEqual([{ asset: 0, name: "Missing asset 0", type: "", available: false }]);
   });
 
+  it("rejects malformed packed file metadata before creating recovery URLs", () => {
+    const row = packDraft("account-1", summary, recipe(), null);
+    row.assets[0].name = null as unknown as string;
+    expect(() => unpackDraft(row)).toThrow("media metadata");
+  });
+
   it("repairs a referenced asset index missing from the packed table", () => {
     const row = packDraft("account-1", summary, recipe(), null);
     row.pieces[0].asset = 7;
@@ -109,9 +146,18 @@ describe("editor draft serialization", () => {
 
   it("requires an account and reports unavailable storage", async () => {
     expect(() => packDraft("", summary, recipe(), null)).toThrow("account");
+    expect(() => packDraft(null as unknown as string, summary, recipe(), null)).toThrow("account");
+    expect(() => packDraft("account-1", { ...summary, id: null as unknown as string }, recipe(), null)).toThrow("account");
     await expect(saveDraft("account-1", summary, recipe(), null)).rejects.toThrow("not available");
     await expect(loadDraft("account-1", "draft-1")).rejects.toThrow("not available");
     await expect(loadDraftWithRelink("account-1", "draft-1", [])).rejects.toThrow("not available");
+  });
+
+  it("rejects a save while deletion is in progress, then clears the tombstone on failure", async () => {
+    const deletion = deleteDraft("account-1", summary.id).catch(() => undefined);
+    await expect(saveDraft("account-1", summary, recipe(), null)).rejects.toThrow("deletion is already in progress");
+    await deletion;
+    await expect(saveDraft("account-1", summary, recipe(), null)).rejects.toThrow("not available");
   });
 
   it("rejects non-finite timestamps before a draft can enter persistence", () => {
@@ -143,6 +189,49 @@ describe("editor draft serialization", () => {
     expect(shouldPersistDraft({ updatedAt: 20 }, { updatedAt: 30 })).toBe(true);
     expect(shouldPersistDraft(undefined, { updatedAt: 20 })).toBe(true);
     expect(shouldPersistDraft({ updatedAt: Number.NaN }, { updatedAt: 20 })).toBe(true);
+    expect(shouldPersistDraft(undefined, { updatedAt: Number.NaN })).toBe(false);
+    expect(shouldPersistDraft({ updatedAt: 20 }, { updatedAt: Number.POSITIVE_INFINITY })).toBe(false);
+  });
+
+  it("waits for pending writes belonging to the requested owner before listing", async () => {
+    let release!: () => void;
+    const writes = new Map<string, Promise<void>>();
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    writes.set(JSON.stringify(["account-1", "draft-1"]), pending);
+    writes.set(JSON.stringify(["account-2", "draft-2"]), Promise.resolve());
+    let settled = false;
+    const waiting = waitForOwnerWrites("account-1", writes).then(() => { settled = true; });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    writes.delete(JSON.stringify(["account-1", "draft-1"]));
+    release();
+    await waiting;
+    expect(settled).toBe(true);
+  });
+
+  it("also waits for an owner write enqueued while the first write settles", async () => {
+    let resolveSecond!: () => void;
+    const followUp = new Promise<void>(resolve => { resolveSecond = resolve; });
+    let release!: () => void;
+    const writes = new Map<string, Promise<void>>();
+    const pending = new Promise<void>(resolve => {
+      release = () => {
+        writes.delete(JSON.stringify(["account-1", "draft-1"]));
+        writes.set(JSON.stringify(["account-1", "draft-2"]), followUp);
+        resolve();
+      };
+    });
+    writes.set(JSON.stringify(["account-1", "draft-1"]), pending);
+    let settled = false;
+    const waiting = waitForOwnerWrites("account-1", writes).then(() => { settled = true; });
+    await Promise.resolve();
+    release();
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    writes.delete(JSON.stringify(["account-1", "draft-2"]));
+    resolveSecond();
+    await waiting;
+    expect(settled).toBe(true);
   });
 
   it("records the owner separately even when different accounts use the same draft ID", () => {
@@ -162,6 +251,48 @@ describe("editor draft serialization", () => {
     expect(row.pieces[0].end).toBe(5);
     expect(row.words[0].start).toBe(1);
     expect(row.words[0].end).toBe(3);
+  });
+
+  it("snapshots nested clip and layer metadata before async persistence", () => {
+    const current = recipe();
+    current.pieces[0].transform = { x: 0.1, scale: 1.2 };
+    current.pieces[0].keyframes = { x: [{ time: 0, value: 0.1, interpolation: "linear" }] };
+    current.music = [{ id: "music", file: new File(["audio"], "music.wav", { type: "audio/wav" }), url: "blob:music", gain: 1, at: 0, seconds: 2, keyframes: [{ time: 0, value: 0.5, interpolation: "linear" }] }];
+    const row = packDraft("account-1", summary, current, null);
+    current.pieces[0].transform.x = 0.9;
+    current.pieces[0].keyframes!.x![0].value = 0.8;
+    current.music[0].keyframes![0].value = 0.1;
+    expect(row.pieces[0].transform?.x).toBe(0.1);
+    expect(row.pieces[0].keyframes?.x?.[0].value).toBe(0.1);
+    expect(row.music[0].keyframes?.[0].value).toBe(0.5);
+  });
+
+  it("snapshots nested overlay render metadata before async persistence", () => {
+    const current = recipe();
+    current.overlays = [{
+      id: "overlay", file: new File(["image"], "overlay.png", { type: "image/png" }), url: "blob:overlay",
+      kind: "image", start: 0, end: 2, x: 0.5, y: 0.5, width: 0.4, height: 0.4,
+      crop: { x: 0, y: 0, width: 1, height: 1 },
+      effectKeyframes: [{ time: 0, value: 0.2, interpolation: "linear" }],
+      effectStack: [{ effect: "blur", amount: 0.2 }],
+      adjustments: { brightness: 0.2 },
+      adjustmentKeyframes: { brightness: [{ time: 0, value: 0.2, interpolation: "linear" }] },
+      keyframes: { x: [{ time: 0, value: 0.5, interpolation: "linear" }] },
+    }];
+    const row = packDraft("account-1", summary, current, null);
+    const overlay = current.overlays[0];
+    overlay.crop!.x = 0.7;
+    overlay.effectKeyframes![0].value = 0.8;
+    overlay.effectStack![0].amount = 0.9;
+    overlay.adjustments!.brightness = 0.9;
+    overlay.adjustmentKeyframes!.brightness![0].value = 0.9;
+    overlay.keyframes!.x![0].value = 0.9;
+    expect(row.overlays?.[0].crop?.x).toBe(0);
+    expect(row.overlays?.[0].effectKeyframes?.[0].value).toBe(0.2);
+    expect(row.overlays?.[0].effectStack?.[0].amount).toBe(0.2);
+    expect(row.overlays?.[0].adjustments?.brightness).toBe(0.2);
+    expect(row.overlays?.[0].adjustmentKeyframes?.brightness?.[0].value).toBe(0.2);
+    expect(row.overlays?.[0].keyframes?.x?.[0].value).toBe(0.5);
   });
 
   it("persists normalized track layout without retaining mutable references", () => {

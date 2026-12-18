@@ -41,7 +41,7 @@ export function PrivacyConfirm({
   const shelves: { icon: ReactNode; label: string; text: string }[] = [
     { icon: <Grid2x2 className="size-[17px]" />, label: "Drops", text: "Leave the feed, search and hashtags." },
     { icon: <PlayCircle className="size-[17px]" />, label: "Vibes", text: "Leave the shelf and stop playing for new people." },
-    { icon: <AudioLines className="size-[17px]" />, label: "Audio", text: "Leave the sound boards and any playlist drawn from them." },
+    { icon: <AudioLines className="size-[17px]" />, label: "Wave", text: "Leave the sound boards and any playlist drawn from them." },
     { icon: <Bolt className="size-[17px]" />, label: "Moments", text: "Only people you have accepted can open them." },
   ];
   const opening: { icon: ReactNode; label: string; text: string }[] = [

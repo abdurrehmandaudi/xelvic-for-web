@@ -48,13 +48,19 @@ export function renderWords(context: CanvasRenderingContext2D, words: readonly W
       context.shadowColor = word.shadowColor ?? 'rgb(0 0 0 / 0.5)';
       context.shadowBlur = word.shadowBlur ?? 14;
       context.shadowOffsetY = 3;
-      const animatedText = word.animation === "typewriter" && intro < 1 ? word.text.slice(0, Math.max(0, Math.ceil(word.text.length * intro))) : word.text;
+      // Slice by Unicode code points so a typewriter reveal cannot emit a
+      // lone UTF-16 surrogate when the caption contains emoji or astral text.
+      const animatedText = word.animation === "typewriter" && intro < 1
+        ? [...word.text].slice(0, Math.max(0, Math.ceil([...word.text].length * intro))).join("")
+        : word.text;
       const lines = animatedText.split('\n');
       const lineHeight = word.size * width / 1080 * (word.lineSpacing ?? 1.2);
       lines.forEach((line, index) => {
         const baseline = word.y * height + (index - (lines.length - 1) / 2) * lineHeight;
+        const spacing = word.letterSpacing ?? 0;
+        const measuredLine = Math.min(width * 0.9, (typeof context.measureText === "function" ? context.measureText(line).width : 0) + Math.max(0, [...line].length - 1) * spacing);
         if (word.background || word.strokeColor) {
-          const measured = Math.min(width * 0.9, context.measureText(line).width);
+          const measured = measuredLine;
           const left = word.align === 'left' ? word.x * width : word.align === 'right' ? word.x * width - measured : word.x * width - measured / 2;
           if (word.background) {
             context.fillStyle = word.background;
@@ -67,7 +73,6 @@ export function renderWords(context: CanvasRenderingContext2D, words: readonly W
           }
           context.fillStyle = word.color;
         }
-        const spacing = word.letterSpacing ?? 0;
         if (word.animation === "reveal" && typeof context.beginPath === "function" && typeof context.rect === "function" && typeof context.clip === "function") { context.beginPath(); context.rect(0, 0, width * progress, height); context.clip(); }
         if (!spacing) context.fillText(line, word.x * width, baseline, width * 0.9);
         else {
@@ -77,8 +82,8 @@ export function renderWords(context: CanvasRenderingContext2D, words: readonly W
           for (const glyph of glyphs) { context.fillText(glyph, cursor, baseline); cursor += context.measureText(glyph).width + spacing; }
         }
         if (word.underline) {
-          const measured = Math.min(width * 0.9, context.measureText(line).width);
-          context.fillRect(word.x * width - measured / 2, baseline + lineHeight * 0.32, measured, Math.max(1, lineHeight * 0.06));
+          const left = word.align === 'left' ? word.x * width : word.align === 'right' ? word.x * width - measuredLine : word.x * width - measuredLine / 2;
+          context.fillRect(left, baseline + lineHeight * 0.32, measuredLine, Math.max(1, lineHeight * 0.06));
         }
       });
     } finally { context.restore(); }

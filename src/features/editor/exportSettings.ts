@@ -25,8 +25,12 @@ export function normalizeExportSettings(input: ExportSettingsInput): ExportSetti
   // to 60fps. The final mediabunny capability probe still decides whether a
   // particular browser/codec combination can encode the requested rate.
   if (!Number.isFinite(fps) || fps <= 0 || fps > 60) throw new Error("This encoder supports frame rates from 1 to 60 fps.");
-  if (!Number.isFinite(videoBitrate) || videoBitrate < 100_000) throw new Error("Video bitrate is invalid.");
-  if (!Number.isFinite(audioBitrate) || audioBitrate < 16_000) throw new Error("Audio bitrate is invalid.");
+  // Bitrates are passed directly to WebCodecs/mediabunny.  Reject decimal
+  // or otherwise non-integral persisted values before a capability probe;
+  // some browsers throw for these instead of returning `false`, which used
+  // to turn a recoverable settings error into an opaque export failure.
+  if (!Number.isSafeInteger(videoBitrate) || videoBitrate < 100_000) throw new Error("Video bitrate is invalid.");
+  if (!Number.isSafeInteger(audioBitrate) || audioBitrate < 16_000) throw new Error("Audio bitrate is invalid.");
   return { format: "mp4", width, height, fps, videoBitrate, audioBitrate };
 }
 
@@ -35,7 +39,13 @@ export async function canEncodeExport(media: {
   canEncodeVideo: (codec: string, options: { width: number; height: number; frameRate: number; bitrate: number }) => Promise<boolean>;
   canEncodeAudio: (codec: string, options: { numberOfChannels: number; sampleRate: number; bitrate: number }) => Promise<boolean>;
 }, settings: ExportSettings): Promise<{ video: boolean; audio: boolean }> {
-  const video = await media.canEncodeVideo("avc", { width: settings.width, height: settings.height, frameRate: settings.fps, bitrate: settings.videoBitrate });
-  const audio = await media.canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: 48_000, bitrate: settings.audioBitrate });
+  // Capability APIs are allowed to reject for unsupported dimensions/rates.
+  // Treat that the same as a negative probe so callers can present a useful
+  // unsupported-settings message and offer another preset.
+  const probe = async (run: () => Promise<boolean>): Promise<boolean> => {
+    try { return await run(); } catch { return false; }
+  };
+  const video = await probe(() => media.canEncodeVideo("avc", { width: settings.width, height: settings.height, frameRate: settings.fps, bitrate: settings.videoBitrate }));
+  const audio = await probe(() => media.canEncodeAudio("aac", { numberOfChannels: 2, sampleRate: 48_000, bitrate: settings.audioBitrate }));
   return { video, audio };
 }

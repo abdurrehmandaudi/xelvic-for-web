@@ -247,7 +247,7 @@ export function PuzzleGame({ level, onFinish, onTimeout }: KidGameProps) {
   };
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pb-8 pt-2">
+    <div className="mx-auto flex w-full max-w-[720px] flex-1 flex-col justify-center px-2 pb-2 pt-1">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 pb-3">
         <div className="flex items-center gap-2">
           <MovePill moves={moves} par={plan.par} />

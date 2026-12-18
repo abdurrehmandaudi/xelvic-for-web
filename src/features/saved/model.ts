@@ -71,7 +71,7 @@ export function kindOf(thing: SavedThing): string {
   if (!drop) return "Saved";
   if (drop.kind === "vibe") return "Vibe";
   if (drop.poll) return "Poll";
-  if (drop.asset?.kind === "audio" || drop.kind === "audio") return "Audio";
+  if (drop.asset?.kind === "audio" || drop.kind === "audio") return "Wave";
   // `get_gallery` answers [] below two, so a non-empty run is the whole test.
   if ((drop.gallery?.length ?? 0) > 1) return "Gallery";
   if (drop.kind === "image") return "Picture";

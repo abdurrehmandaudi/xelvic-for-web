@@ -213,7 +213,7 @@ export function VibeViewer({
    * over.
    *
    * A turned walk's pages are not the caller's pages, and a caller that tracks
-   * "which clip is in front" — the Videos tab keeps a shelf index so it can
+   * "which clip is in front" — the Flicks tab keeps a shelf index so it can
    * close on the right one — has to be told the shelf's own number and not the
    * walked one.
    */

@@ -19,6 +19,8 @@ export interface EditorLayout {
   exportVideoBitrate?: number;
   exportAudioBitrate?: number;
   masterGain?: number;
+  /** Lower music while the dedicated voiceover layer is active. */
+  duckMusic?: boolean;
   canvasRatio?: number;
   /** Whether normalized timeline moves snap to nearby clip boundaries. */
   snapping?: boolean;
@@ -53,6 +55,7 @@ interface StoredDraft extends DraftSummary {
   background?: string;
   music: StoredLayer[];
   voice: StoredLayer | null;
+  lut?: Recipe["lut"];
   cover: number | null;
   layout?: EditorLayout;
 }
@@ -67,8 +70,24 @@ export interface EditorDraft {
   release: () => void;
 }
 
+/** Browsers may report application/octet-stream for a valid relinked file. */
+function packedAssetKind(file: Pick<File, "type" | "name">): "video" | "audio" | "image" | null {
+  const mime = file.type.toLowerCase();
+  if (mime.startsWith("audio/")) return "audio";
+  if (mime.startsWith("image/")) return "image";
+  if (mime.startsWith("video/")) return "video";
+  if (/\.(mp4|m4v|mov|webm|mkv|avi|3gp)$/i.test(file.name)) return "video";
+  if (/\.(mp3|m4a|m4b|aac|wav|ogg|oga|opus|flac|amr)$/i.test(file.name)) return "audio";
+  if (/\.(jpe?g|png|gif|webp|heic|heif|avif|bmp)$/i.test(file.name)) return "image";
+  return null;
+}
+
 /** Return whether an incoming snapshot is allowed to replace persisted state. */
 export function shouldPersistDraft(current: Pick<DraftSummary, "updatedAt"> | undefined, incoming: Pick<DraftSummary, "updatedAt">): boolean {
+  // Never let a corrupt cross-tab snapshot (NaN/Infinity) replace a valid
+  // persisted draft.  A missing current row is still accepted only when the
+  // incoming timestamp is finite.
+  if (!Number.isFinite(incoming.updatedAt)) return false;
   return !current || !Number.isFinite(current.updatedAt) || incoming.updatedAt >= current.updatedAt;
 }
 
@@ -76,6 +95,34 @@ const DATABASE = "xelvic-video-editor";
 const STORE = "drafts";
 const INDEX = "draft-index";
 const pendingWrites = new Map<string, Promise<void>>();
+// A delete must close the same-tab save-after-delete race. Without a
+// tombstone, an autosave queued after deleteDraft starts can reacquire the
+// owner lock after the delete transaction and resurrect the draft.
+const deletingDrafts = new Set<string>();
+
+/** Clone editor metadata before a draft enters the async IndexedDB queue. */
+function cloneFrames<T extends readonly unknown[] | undefined>(frames: T): T {
+  if (!frames) return frames;
+  return frames.map(frame => frame && typeof frame === "object" ? { ...(frame as Record<string, unknown>) } : frame) as unknown as T;
+}
+
+function cloneFrameMap<T extends Record<string, readonly unknown[]> | undefined>(map: T): T | undefined {
+  if (!map) return map;
+  return Object.fromEntries(Object.entries(map).map(([key, frames]) => [key, cloneFrames(frames)])) as T;
+}
+
+export async function waitForOwnerWrites(ownerId: string, writes: ReadonlyMap<string, Promise<void>> = pendingWrites): Promise<void> {
+  // A save can enqueue another owner-scoped write while the first snapshot is
+  // settling. Keep sampling the map until it is quiescent so list/recovery
+  // cannot observe an index before that follow-up write commits.
+  while (true) {
+    const pending = [...writes.entries()].filter(([key]) => {
+      try { return JSON.parse(key)[0] === ownerId; } catch { return false; }
+    }).map(([, promise]) => promise.catch(() => undefined));
+    if (!pending.length) return;
+    await Promise.all(pending);
+  }
+}
 
 /**
  * IndexedDB transactions are atomic within one tab, but autosaves from two
@@ -89,7 +136,9 @@ async function withDraftLock<T>(ownerId: string, task: () => Promise<T>): Promis
 }
 
 function requireIdentity(ownerId: string, id?: string) {
-  if (!ownerId.trim() || (id !== undefined && !id.trim())) throw new Error("A signed-in account and draft ID are required.");
+  if (typeof ownerId !== "string" || !ownerId.trim() || (id !== undefined && (typeof id !== "string" || !id.trim()))) {
+    throw new Error("A signed-in account and draft ID are required.");
+  }
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -131,20 +180,55 @@ export function packDraft(ownerId: string, summary: DraftSummary, recipe: Recipe
     assets.push({ blob: file, name: file.name, type: file.type, lastModified: file.lastModified });
     return index;
   };
-  const piece = ({ file, url: _url, ...rest }: Piece): StoredPiece => ({ ...rest, asset: assetFor(file) });
-  const layer = ({ file, url: _url, ...rest }: Layer): StoredLayer => ({ ...rest, asset: assetFor(file) });
+  const piece = ({ file, url: _url, ...rest }: Piece): StoredPiece => ({
+    ...rest,
+    ...(rest.freeze ? { freeze: { ...rest.freeze } } : {}),
+    ...(rest.transform ? { transform: { ...rest.transform } } : {}),
+    ...(rest.crop ? { crop: { ...rest.crop } } : {}),
+    ...(rest.keyframes ? { keyframes: cloneFrameMap(rest.keyframes) } : {}),
+    ...(rest.effectKeyframes ? { effectKeyframes: cloneFrames(rest.effectKeyframes) } : {}),
+    ...(rest.effectStack ? { effectStack: rest.effectStack.map(effect => ({ ...effect })) } : {}),
+    ...(rest.adjustments ? { adjustments: { ...rest.adjustments } } : {}),
+    ...(rest.adjustmentKeyframes ? { adjustmentKeyframes: cloneFrameMap(rest.adjustmentKeyframes) } : {}),
+    asset: assetFor(file),
+  });
+  const layer = ({ file, url: _url, ...rest }: Layer): StoredLayer => ({
+    ...rest,
+    ...(rest.keyframes ? { keyframes: cloneFrames(rest.keyframes) } : {}),
+    ...(rest.panKeyframes ? { panKeyframes: cloneFrames(rest.panKeyframes) } : {}),
+    asset: assetFor(file),
+  });
   return {
     ...summary, ownerId, version: 1, assets,
-    pieces: recipe.pieces.map(piece), overlays: (recipe.overlays ?? []).map(({ file, url: _url, ...rest }) => ({ ...rest, asset: assetFor(file) })), words: recipe.words.map(word => ({ ...word })), look: recipe.look, ...(recipe.background ? { background: recipe.background } : {}),
-    music: recipe.music.map(layer), voice: recipe.voice ? layer(recipe.voice) : null,
+    pieces: recipe.pieces.map(piece), overlays: (recipe.overlays ?? []).map(({ file, url: _url, ...rest }) => ({
+      ...rest,
+      ...(rest.crop ? { crop: { ...rest.crop } } : {}),
+      ...(rest.keyframes ? { keyframes: cloneFrameMap(rest.keyframes) } : {}),
+      ...(rest.effectKeyframes ? { effectKeyframes: cloneFrames(rest.effectKeyframes) } : {}),
+      ...(rest.effectStack ? { effectStack: rest.effectStack.map(effect => ({ ...effect })) } : {}),
+      ...(rest.adjustments ? { adjustments: { ...rest.adjustments } } : {}),
+      ...(rest.adjustmentKeyframes ? { adjustmentKeyframes: cloneFrameMap(rest.adjustmentKeyframes) } : {}),
+      asset: assetFor(file),
+    })), words: recipe.words.map(word => ({ ...word })), look: recipe.look, ...(recipe.background ? { background: recipe.background } : {}),
+    music: recipe.music.map(layer), voice: recipe.voice ? layer(recipe.voice) : null, ...(recipe.lut ? { lut: { ...recipe.lut, values: [...recipe.lut.values] } } : {}),
     cover: cover ? assetFor(cover) : null,
-    ...(layout ? { layout: { trackFlags: Object.fromEntries(Object.entries(layout.trackFlags).map(([id, flags]) => [id, { ...flags }])), trackOrder: [...layout.trackOrder], trackHeights: { ...layout.trackHeights }, clipTrackOverrides: { ...layout.clipTrackOverrides }, clipGroups: { ...layout.clipGroups }, ...(layout.trackNames ? { trackNames: { ...layout.trackNames } } : {}), ...(layout.trackCollapsed ? { trackCollapsed: { ...layout.trackCollapsed } } : {}), ...(layout.extraTracks ? { extraTracks: layout.extraTracks.map(track => ({ ...track })) } : {}), ...(layout.markers ? { markers: [...layout.markers] } : {}), ...(layout.inPoint != null ? { inPoint: layout.inPoint } : {}), ...(layout.outPoint != null ? { outPoint: layout.outPoint } : {}), ...(layout.exportFps != null ? { exportFps: layout.exportFps } : {}), ...(layout.exportFormat ? { exportFormat: layout.exportFormat } : {}), ...(layout.exportWidth != null ? { exportWidth: layout.exportWidth } : {}), ...(layout.exportVideoBitrate != null ? { exportVideoBitrate: layout.exportVideoBitrate } : {}), ...(layout.exportAudioBitrate != null ? { exportAudioBitrate: layout.exportAudioBitrate } : {}), ...(layout.masterGain != null ? { masterGain: layout.masterGain } : {}), ...(layout.canvasRatio != null ? { canvasRatio: layout.canvasRatio } : {}), ...(layout.snapping != null ? { snapping: layout.snapping } : {}), ...(layout.transitions ? { transitions: layout.transitions.map(transition => ({ ...transition })) } : {}) } } : {}),
+    ...(layout ? { layout: { trackFlags: Object.fromEntries(Object.entries(layout.trackFlags).map(([id, flags]) => [id, { ...flags }])), trackOrder: [...layout.trackOrder], trackHeights: { ...layout.trackHeights }, clipTrackOverrides: { ...layout.clipTrackOverrides }, clipGroups: { ...layout.clipGroups }, ...(layout.trackNames ? { trackNames: { ...layout.trackNames } } : {}), ...(layout.trackCollapsed ? { trackCollapsed: { ...layout.trackCollapsed } } : {}), ...(layout.extraTracks ? { extraTracks: layout.extraTracks.map(track => ({ ...track })) } : {}), ...(layout.markers ? { markers: [...layout.markers] } : {}), ...(layout.inPoint != null ? { inPoint: layout.inPoint } : {}), ...(layout.outPoint != null ? { outPoint: layout.outPoint } : {}), ...(layout.exportFps != null ? { exportFps: layout.exportFps } : {}), ...(layout.exportFormat ? { exportFormat: layout.exportFormat } : {}), ...(layout.exportWidth != null ? { exportWidth: layout.exportWidth } : {}), ...(layout.exportVideoBitrate != null ? { exportVideoBitrate: layout.exportVideoBitrate } : {}), ...(layout.exportAudioBitrate != null ? { exportAudioBitrate: layout.exportAudioBitrate } : {}), ...(layout.masterGain != null ? { masterGain: layout.masterGain } : {}), ...(layout.duckMusic != null ? { duckMusic: layout.duckMusic } : {}), ...(layout.canvasRatio != null ? { canvasRatio: layout.canvasRatio } : {}), ...(layout.snapping != null ? { snapping: layout.snapping } : {}), ...(layout.transitions ? { transitions: layout.transitions.map(transition => ({ ...transition })) } : {}) } } : {}),
   };
 }
 
 /** Recreate object URLs from stored local files. The caller owns release(). */
 export function unpackDraft(row: StoredDraft, expectedOwnerId?: string): EditorDraft {
-  if (row.version !== 1 || !Array.isArray(row.assets) || !Array.isArray(row.pieces) || !row.pieces.length) {
+  // IndexedDB rows are untrusted persisted data. Validate every collection
+  // that is iterated below before creating object URLs; otherwise a damaged
+  // legacy row can leak a raw `.map()`/spread TypeError into recovery UI.
+  const layout = row?.layout as (EditorLayout & { trackFlags?: unknown; trackOrder?: unknown; transitions?: unknown }) | null | undefined;
+  const validLayout = layout == null || (
+    typeof layout === "object" && layout !== null &&
+    !!layout.trackFlags && typeof layout.trackFlags === "object" &&
+    Array.isArray(layout.trackOrder) &&
+    (layout.transitions === undefined || Array.isArray(layout.transitions))
+  );
+  if (!row || typeof row !== "object" || row.version !== 1 || !Array.isArray(row.assets) || !Array.isArray(row.pieces) || !row.pieces.length || !Array.isArray(row.words) || !Array.isArray(row.music) || (row.overlays !== undefined && !Array.isArray(row.overlays)) || !validLayout) {
     throw new Error("This draft is damaged or uses an unsupported version.");
   }
   if (!Number.isFinite(row.createdAt) || !Number.isFinite(row.updatedAt)) {
@@ -154,7 +238,13 @@ export function unpackDraft(row: StoredDraft, expectedOwnerId?: string): EditorD
     throw new Error("This draft does not belong to the signed-in account.");
   }
   const files = row.assets.map(asset => {
-    if (!(asset.blob instanceof Blob)) throw new Error("A media file is missing from this draft.");
+    if (!asset || typeof asset !== "object" || !(asset.blob instanceof Blob)) throw new Error("A media file is missing from this draft.");
+    // IndexedDB rows are untrusted. Validate File metadata before constructing
+    // a replacement File so corrupt names/types/timestamps fail through the
+    // actionable recovery path instead of leaking a native constructor error.
+    if (typeof asset.name !== "string" || typeof asset.type !== "string" || !Number.isFinite(asset.lastModified)) {
+      throw new Error("Draft media metadata is invalid.");
+    }
     return new File([asset.blob], asset.name, { type: asset.type, lastModified: asset.lastModified });
   });
   const urls = new Map<number, string>();
@@ -175,12 +265,12 @@ export function unpackDraft(row: StoredDraft, expectedOwnerId?: string): EditorD
     return {
       summary: { id: row.id, name: row.name, createdAt: row.createdAt, updatedAt: row.updatedAt },
       recipe: { pieces: row.pieces.map(piece), overlays: (row.overlays ?? []).map(({ asset, ...rest }) => ({ ...rest, file: getFile(asset), url: urlFor(asset) })), words: row.words.map(word => ({ ...word })), look: row.look, ...(row.background ? { background: row.background } : {}),
-        music: row.music.map(layer), voice: row.voice ? layer(row.voice) : null },
+        music: row.music.map(layer), voice: row.voice ? layer(row.voice) : null, ...(row.lut ? { lut: { ...row.lut, values: [...row.lut.values] } } : {}) },
       // Drafts created before cover metadata was introduced may omit the
       // property entirely. Treat both null and undefined as no cover so a
       // recoverable legacy draft is not rejected during restore.
       cover: row.cover == null ? null : getFile(row.cover),
-      layout: row.layout ? { trackFlags: Object.fromEntries(Object.entries(row.layout.trackFlags).map(([id, flags]) => [id, { ...flags }])), trackOrder: [...row.layout.trackOrder], trackHeights: { ...(row.layout.trackHeights ?? {}) }, clipTrackOverrides: { ...(row.layout.clipTrackOverrides ?? {}) }, clipGroups: { ...(row.layout.clipGroups ?? {}) }, ...(row.layout.trackNames ? { trackNames: { ...row.layout.trackNames } } : {}), ...(row.layout.trackCollapsed ? { trackCollapsed: { ...row.layout.trackCollapsed } } : {}), ...(row.layout.extraTracks ? { extraTracks: row.layout.extraTracks.map(track => ({ ...track })) } : {}), ...(row.layout.markers ? { markers: [...row.layout.markers] } : {}), ...(row.layout.inPoint != null ? { inPoint: row.layout.inPoint } : {}), ...(row.layout.outPoint != null ? { outPoint: row.layout.outPoint } : {}), ...(row.layout.exportFps != null ? { exportFps: row.layout.exportFps } : {}), ...(row.layout.exportFormat ? { exportFormat: row.layout.exportFormat } : {}), ...(row.layout.exportWidth != null ? { exportWidth: row.layout.exportWidth } : {}), ...(row.layout.exportVideoBitrate != null ? { exportVideoBitrate: row.layout.exportVideoBitrate } : {}), ...(row.layout.exportAudioBitrate != null ? { exportAudioBitrate: row.layout.exportAudioBitrate } : {}), ...(row.layout.masterGain != null ? { masterGain: row.layout.masterGain } : {}), ...(row.layout.canvasRatio != null ? { canvasRatio: row.layout.canvasRatio } : {}), ...(row.layout.snapping != null ? { snapping: row.layout.snapping } : {}), ...(row.layout.transitions ? { transitions: row.layout.transitions.map(transition => ({ ...transition })) } : {}) } : null,
+      layout: row.layout ? { trackFlags: Object.fromEntries(Object.entries(row.layout.trackFlags).map(([id, flags]) => [id, { ...flags }])), trackOrder: [...row.layout.trackOrder], trackHeights: { ...(row.layout.trackHeights ?? {}) }, clipTrackOverrides: { ...(row.layout.clipTrackOverrides ?? {}) }, clipGroups: { ...(row.layout.clipGroups ?? {}) }, ...(row.layout.trackNames ? { trackNames: { ...row.layout.trackNames } } : {}), ...(row.layout.trackCollapsed ? { trackCollapsed: { ...row.layout.trackCollapsed } } : {}), ...(row.layout.extraTracks ? { extraTracks: row.layout.extraTracks.map(track => ({ ...track })) } : {}), ...(row.layout.markers ? { markers: [...row.layout.markers] } : {}), ...(row.layout.inPoint != null ? { inPoint: row.layout.inPoint } : {}), ...(row.layout.outPoint != null ? { outPoint: row.layout.outPoint } : {}), ...(row.layout.exportFps != null ? { exportFps: row.layout.exportFps } : {}), ...(row.layout.exportFormat ? { exportFormat: row.layout.exportFormat } : {}), ...(row.layout.exportWidth != null ? { exportWidth: row.layout.exportWidth } : {}), ...(row.layout.exportVideoBitrate != null ? { exportVideoBitrate: row.layout.exportVideoBitrate } : {}), ...(row.layout.exportAudioBitrate != null ? { exportAudioBitrate: row.layout.exportAudioBitrate } : {}), ...(row.layout.masterGain != null ? { masterGain: row.layout.masterGain } : {}), ...(row.layout.duckMusic != null ? { duckMusic: row.layout.duckMusic } : {}), ...(row.layout.canvasRatio != null ? { canvasRatio: row.layout.canvasRatio } : {}), ...(row.layout.snapping != null ? { snapping: row.layout.snapping } : {}), ...(row.layout.transitions ? { transitions: row.layout.transitions.map(transition => ({ ...transition })) } : {}) } : null,
       release,
     };
   } catch (error) { release(); throw error; }
@@ -193,7 +283,11 @@ export function unpackDraft(row: StoredDraft, expectedOwnerId?: string): EditorD
  * metadata untouched and leaves URL ownership to the subsequent unpack.
  */
 export function relinkPackedDraft(row: StoredDraft, replacements: readonly DraftAssetReplacement[]): StoredDraft {
-  if (row.version !== 1 || !Array.isArray(row.assets) || !Array.isArray(row.pieces) || !Array.isArray(row.music)) throw new Error("This draft is damaged or uses an unsupported version.");
+  // Relink is invoked by the recovery UI before normal unpack validation.
+  // Validate every collection it iterates here as well, so corrupt persisted
+  // rows report an actionable damaged-draft error instead of a raw `.forEach()`
+  // TypeError from a malformed overlays value.
+  if (!row || typeof row !== "object" || row.version !== 1 || !Array.isArray(row.assets) || !Array.isArray(row.pieces) || !Array.isArray(row.music) || (row.overlays !== undefined && !Array.isArray(row.overlays)) || (row.voice !== null && row.voice !== undefined && (typeof row.voice !== "object" || Array.isArray(row.voice)))) throw new Error("This draft is damaged or uses an unsupported version.");
   const expected = new Map<number, Set<"video" | "audio" | "image">>();
   const add = (asset: number, kind: "video" | "audio" | "image") => { const kinds = expected.get(asset) ?? new Set(); kinds.add(kind); expected.set(asset, kinds); };
   row.pieces.forEach(piece => add(piece.asset, "video"));
@@ -207,7 +301,7 @@ export function relinkPackedDraft(row: StoredDraft, replacements: readonly Draft
     if (!Number.isInteger(replacement.asset) || replacement.asset < 0 || !expected.has(replacement.asset)) throw new Error("Draft asset does not exist.");
     if (seen.has(replacement.asset)) throw new Error("A draft asset can only be relinked once per repair.");
     if (!(replacement.file instanceof Blob) || !replacement.file.size) throw new Error("Choose a non-empty replacement file.");
-    const kind = replacement.file.type.startsWith("audio/") ? "audio" : replacement.file.type.startsWith("image/") ? "image" : replacement.file.type.startsWith("video/") ? "video" : null;
+    const kind = packedAssetKind(replacement.file);
     const allowed = expected.get(replacement.asset) ?? new Set();
     if (!kind || !allowed.has(kind)) throw new Error(`Incompatible replacement for draft asset ${replacement.asset}.`);
     // A partially persisted draft can reference an asset index beyond the
@@ -226,7 +320,7 @@ export function relinkPackedDraft(row: StoredDraft, replacements: readonly Draft
 
 /** Enumerate packed assets for a recovery UI without attempting to create URLs. */
 export function inspectPackedDraftAssets(row: StoredDraft): DraftAssetDescriptor[] {
-  if (row.version !== 1 || !Array.isArray(row.assets)) throw new Error("This draft is damaged or uses an unsupported version.");
+  if (!row || typeof row !== "object" || row.version !== 1 || !Array.isArray(row.assets)) throw new Error("This draft is damaged or uses an unsupported version.");
   const descriptors = row.assets.map((asset, index) => {
     const valid = !!asset && typeof asset === "object";
     return {
@@ -255,6 +349,7 @@ export function inspectPackedDraftAssets(row: StoredDraft): DraftAssetDescriptor
 export function saveDraft(ownerId: string, summary: DraftSummary, recipe: Recipe, cover: File | null, layout?: EditorLayout | null): Promise<void> {
   const row = packDraft(ownerId, summary, recipe, cover, layout);
   const key = JSON.stringify([ownerId, summary.id]);
+  if (deletingDrafts.has(key)) return Promise.reject(new Error("Draft deletion is already in progress."));
   // Autosaves may overlap while a large blob is committing. Preserve call
   // order so an older save can never overwrite a later edit in this tab.
   const previous = pendingWrites.get(key) ?? Promise.resolve();
@@ -288,6 +383,9 @@ async function writeDraft(row: StoredDraft): Promise<void> {
 
 export async function listDrafts(ownerId: string): Promise<DraftSummary[]> {
   requireIdentity(ownerId);
+  // A same-tab autosave may still be committing a large blob. Wait for it so
+  // the picker never presents a stale index immediately after Save draft.
+  await waitForOwnerWrites(ownerId);
   return withDraftLock(ownerId, async () => {
     const db = await openDb();
     try {
@@ -353,17 +451,23 @@ export async function loadDraftWithRelink(ownerId: string, id: string, replaceme
 
 export async function deleteDraft(ownerId: string, id: string): Promise<void> {
   requireIdentity(ownerId, id);
-  await pendingWrites.get(JSON.stringify([ownerId, id]))?.catch(() => undefined);
-  await withDraftLock(ownerId, async () => {
-    const db = await openDb();
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const tx = db.transaction([STORE, INDEX], "readwrite");
-        tx.objectStore(STORE).delete([ownerId, id]);
-        tx.objectStore(INDEX).delete([ownerId, id]);
-        tx.oncomplete = () => resolve();
-        tx.onabort = () => reject(tx.error ?? new Error("Could not delete the draft."));
-      });
-    } finally { db.close(); }
-  });
+  const draftKey = JSON.stringify([ownerId, id]);
+  deletingDrafts.add(draftKey);
+  try {
+    await pendingWrites.get(draftKey)?.catch(() => undefined);
+    await withDraftLock(ownerId, async () => {
+      const db = await openDb();
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = db.transaction([STORE, INDEX], "readwrite");
+          tx.objectStore(STORE).delete([ownerId, id]);
+          tx.objectStore(INDEX).delete([ownerId, id]);
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(tx.error ?? new Error("Could not delete the draft."));
+        });
+      } finally { db.close(); }
+    });
+  } finally {
+    deletingDrafts.delete(draftKey);
+  }
 }

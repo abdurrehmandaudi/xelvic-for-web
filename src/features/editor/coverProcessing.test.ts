@@ -11,4 +11,8 @@ describe("cover crop geometry", () => {
   it("preserves source dimensions when no aspect is selected", () => {
     expect(coverCropRect(900, 1600, "source")).toEqual({ x: 0, y: 0, width: 900, height: 1600 });
   });
+  it("normalizes malformed legacy dimensions before cropping", () => {
+    expect(coverCropRect(Number.NaN, Number.POSITIVE_INFINITY, "1:1")).toEqual({ x: 0, y: 0, width: 1, height: 1 });
+    expect(coverCropRect(0, -4, "source")).toEqual({ x: 0, y: 0, width: 1, height: 1 });
+  });
 });
