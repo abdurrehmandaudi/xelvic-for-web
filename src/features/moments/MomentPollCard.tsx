@@ -6,6 +6,7 @@ import { errorMessage } from "@/utils/errors";
 import { useToast } from "@/hooks/useToast";
 import { momentsService } from "@/services/moments.service";
 import type { MomentPoll, MomentPollOption } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 /**
  * A poll on a moment: the question, the lines, the tally, and the taps.
@@ -39,7 +40,7 @@ export function MomentPollCard({
       const answer = await momentsService.vote(itemId, option.id);
       if (answer.poll) onPoll?.(answer.poll);
     } catch (error) {
-      toast({ title: "Your answer did not land", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("Your answer did not land"), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(false);
     }

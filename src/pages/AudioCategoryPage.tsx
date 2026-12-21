@@ -10,9 +10,10 @@ import { errorMessage } from "@/utils/errors";
 import { AudioRowTile, moodName } from "@/features/audio/rows";
 import { useToast } from "@/hooks/useToast";
 import type { AudioLanguage, AudioMood, AudioRow } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 /**
- * One shelf of the reco engine, opened from a chip on the Audio tab.
+ * One shelf of the reco engine, opened from a chip on the Wave tab.
  *
  * Ported from `screens/audio_category.dart`. Ten rows a page, the next page
  * appended as the foot is neared, a spinner while it is on its way, and a quiet
@@ -171,7 +172,7 @@ export function AudioCategoryPage() {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage, rows.length]);
 
   function nothingBehind(name: string) {
-    toast({ title: `No audio in ${name} yet.`, tone: "error" });
+    toast({ title: `No Wave in ${name} yet.`, tone: "error" });
   }
 
   function pickLanguage(code: string) {
@@ -260,11 +261,11 @@ export function AudioCategoryPage() {
       ) : shelf.isError ? (
         <Blank
           icon={<CloudOff className="size-[46px]" />}
-          title="No answer"
+          title={tr("No answer")}
           line={errorMessage(shelf.error)}
           action={
             <button type="button" className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-line bg-card text-ink hover:[&:not(:disabled)]:border-accent-30 hover:[&:not(:disabled)]:bg-accent-5 mt-4" onClick={() => void shelf.refetch()}>
-              Try again
+              {tr("Try again")}
             </button>
           }
         />
@@ -276,8 +277,8 @@ export function AudioCategoryPage() {
         ) : (
           <Blank
             icon={<LibraryBig className="size-[46px]" />}
-            title="Nothing here yet"
-            line="No audio is on this shelf right now."
+            title={tr("Nothing here yet")}
+            line="No Waves on this shelf right now."
           />
         )
       ) : (
@@ -300,7 +301,7 @@ export function AudioCategoryPage() {
           ) : (
             <div className="flex items-center justify-center gap-2 py-6 text-[12.5px] font-semibold text-dim">
               <span aria-hidden>✦</span>
-              That is everything on this shelf.
+              {tr("That is everything on this shelf.")}
             </div>
           )}
         </>

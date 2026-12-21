@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { usePreferences } from "@/hooks/usePreferences";
+import { useAuth } from "@/hooks/useAuth";
 import { useSocketEvent } from "@/hooks/useSocket";
 import { normaliseAlert } from "@/store/alerts";
 import { alertPath, alertSummary } from "@/features/alerts/model";
@@ -114,6 +115,9 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
   const preferences = usePreferences();
   const preferencesRef = useRef(preferences);
   preferencesRef.current = preferences;
+  const { user } = useAuth();
+  const previewsRef = useRef(user?.message_previews !== false);
+  previewsRef.current = user?.message_previews !== false;
   const navigate = useNavigate();
   const navigateRef = useRef(navigate);
   navigateRef.current = navigate;
@@ -201,11 +205,14 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
       const go = () => {
         if (href) navigateRef.current(href);
       };
+      const spoken = notice.preview.trim();
+      const quiet = previewsRef.current || !spoken;
+      const line = quiet ? noticeRowLine(notice) : noticeRowLine({ ...notice, row: spoken });
       if (document.visibilityState === "visible") {
         prefs.playMessageSound();
-        show(notice);
+        show(quiet ? notice : { ...notice, row: spoken });
       } else {
-        postRow(`thread-${notice.thread}`, noticeWho(notice), noticeRowLine(notice), icon, go);
+        postRow(`thread-${notice.thread}`, noticeWho(notice), line, icon, go);
       }
     },
     [show],
@@ -270,10 +277,11 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
         currentRef.current = null;
         setCurrent(null);
         const href = noticeHref(shown);
+        const spoken = shown.preview.trim();
         postRow(
           `thread-${shown.thread}`,
           noticeWho(shown),
-          noticeRowLine(shown),
+          previewsRef.current || !spoken ? noticeRowLine(shown) : noticeRowLine({ ...shown, row: spoken }),
           `/logos/${prefs.logo || "pink"}.webp`,
           () => {
             if (href) navigateRef.current(href);

@@ -34,6 +34,7 @@ import {
 } from "./AudienceSheet";
 import { MomentEditor } from "./MomentEditor";
 import { MomentPlaceSheet } from "./MomentPlaceSheet";
+import { tr } from "@/i18n/live";
 
 type PieceKind = "image" | "video" | "note" | "poll";
 
@@ -316,13 +317,13 @@ export function ComposeMoment({
         ...(audience.mode === "everyone" ? {} : { audience_users: audienceIds(audience) }),
         ...(sensitive ? { sensitive: true } : {}),
       });
-      toast({ title: "Your moment is up", tone: "success" });
+      toast({ title: tr("Your moment is up"), tone: "success" });
       onPosted();
       onClose();
     } catch (error) {
       const said = error instanceof ApiError ? firstField(error.fields) : "";
       toast({
-        title: "That moment did not post",
+        title: tr("That moment did not post"),
         description: said ? `${errorMessage(error)} ${said}` : errorMessage(error),
         tone: "error",
       });
@@ -352,7 +353,7 @@ export function ComposeMoment({
     { key: "gallery", icon: Images, label: "Gallery", run: () => input.current?.click() },
     { key: "note", icon: Type, label: "Note", run: () => setWriting((value) => !value) },
     { key: "poll", icon: ChartColumn, label: "Poll", run: () => setPollOpen(true) },
-    { key: "audio", icon: Music2, label: "Audio", run: () => setSoundOpen(true) },
+    { key: "audio", icon: Music2, label: "Wave", run: () => setSoundOpen(true) },
   ];
 
   return (
@@ -370,15 +371,15 @@ export function ComposeMoment({
               type="button"
               onClick={onClose}
               disabled={busy}
-              aria-label="Close" title="Close"
+              aria-label={tr("Close")} title={tr("Close")}
               className="flex size-10 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-ink-5 disabled:opacity-40"
             >
               <X className="size-5" aria-hidden />
             </button>
-            <h1 className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.01em]">New moment</h1>
+            <h1 className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.01em]">{tr("New moment")}</h1>
             <AudienceMenu value={audience} onPick={setAudience} disabled={busy} compact />
             <Button onClick={() => void post()} loading={busy} disabled={!ready} size="sm">
-              Put up
+              {tr("Put up")}
             </Button>
           </header>
 
@@ -459,7 +460,7 @@ export function ComposeMoment({
                           <span
                             role="button"
                             tabIndex={0}
-                            aria-label="Take the place off" title="Take the place off"
+                            aria-label={tr("Take the place off")} title={tr("Take the place off")}
                             onClick={(event) => {
                               event.stopPropagation();
                               patch(piece.key, { place: "" });
@@ -483,7 +484,7 @@ export function ComposeMoment({
                   type="button"
                   onClick={() => forget(piece.key)}
                   disabled={busy}
-                  aria-label="Take it out" title="Take it out"
+                  aria-label={tr("Take it out")} title={tr("Take it out")}
                   className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition hover:text-ink disabled:opacity-40"
                 >
                   <X className="size-4" aria-hidden />
@@ -499,7 +500,7 @@ export function ComposeMoment({
                   onChange={(event) => setNoteText(event.target.value)}
                   rows={3}
                   maxLength={2200}
-                  placeholder="Write it in the frame..."
+                  placeholder={tr("Write it in the frame...")}
                   className="w-full resize-none border-0 bg-transparent text-[17px] font-semibold leading-[1.3] outline-none placeholder:font-normal placeholder:text-dim"
                 />
                 <div className="mt-2 flex items-center gap-2">
@@ -517,7 +518,7 @@ export function ComposeMoment({
                     type="button"
                     onClick={writeNote}
                     disabled={!noteText.trim()}
-                    aria-label="Add the note" title="Add the note"
+                    aria-label={tr("Add the note")} title={tr("Add the note")}
                     className="flex size-9 items-center justify-center rounded-full text-accent transition hover:bg-[var(--accent-soft)] disabled:text-dim"
                   >
                     <Check className="size-5" aria-hidden />
@@ -545,7 +546,7 @@ export function ComposeMoment({
                   type="button"
                   onClick={() => setSound(null)}
                   disabled={busy}
-                  aria-label="Take the audio off" title="Take the audio off"
+                  aria-label={tr("Take the Wave off")} title={tr("Take the Wave off")}
                   className="flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition hover:text-ink"
                 >
                   <X className="size-4" aria-hidden />
@@ -558,7 +559,7 @@ export function ComposeMoment({
                 disabled={busy}
                 className="flex items-center gap-1.5 px-1 text-[13px] font-semibold text-accent transition hover:opacity-80"
               >
-                <Music2 className="size-[17px]" aria-hidden /> Add audio
+                <Music2 className="size-[17px]" aria-hidden /> {tr("Add a Wave")}
               </button>
             )}
 
@@ -571,9 +572,9 @@ export function ComposeMoment({
             >
               <ShieldAlert className={cn("mt-0.5 size-[17px] shrink-0", sensitive ? "text-accent" : "text-dim")} aria-hidden />
               <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-bold">Mark as sensitive</span>
+                <span className="block text-[13px] font-bold">{tr("Mark as sensitive")}</span>
                 <span className="mt-0.5 block text-[12px] leading-[1.35] text-dim">
-                  Adult, violent or graphic. Readers are asked before it is drawn.
+                  {tr("Adult, violent or graphic. Readers are asked before it is drawn.")}
                 </span>
               </span>
               <span className={cn("shrink-0 text-[12.5px] font-bold", sensitive ? "text-accent" : "text-dim")}>
@@ -698,7 +699,7 @@ export function ComposeMoment({
       <Modal
         open={pollOpen}
         onClose={() => setPollOpen(false)}
-        title="Ask a poll"
+        title={tr("Ask a poll")}
         description="It goes up as one piece of this moment."
         size="sm"
       >
@@ -708,7 +709,7 @@ export function ComposeMoment({
             onChange={(event) => setQuestion(event.target.value)}
             rows={2}
             maxLength={200}
-            placeholder="What do you want to ask?"
+            placeholder={tr("What do you want to ask?")}
             className="w-full resize-none rounded-[14px] border border-line bg-paper p-3.5 text-[16px] font-semibold leading-6 outline-none transition placeholder:font-normal placeholder:text-dim focus:border-accent focus:shadow-field-focus"
           />
           {options.map((option, index) => (
@@ -740,7 +741,7 @@ export function ComposeMoment({
               onClick={() => setOptions((current) => [...current, ""])}
               className="flex h-11 w-full items-center justify-center gap-2 rounded-control border border-dashed border-line text-[13.5px] font-semibold text-dim transition hover:border-accent hover:text-accent"
             >
-              Add option
+              {tr("Add option")}
             </button>
           ) : null}
           <div className="flex gap-2">
@@ -765,7 +766,7 @@ export function ComposeMoment({
             ))}
           </div>
           <Button onClick={addPoll} disabled={!pollReady} className="w-full">
-            Add poll
+            {tr("Add poll")}
           </Button>
         </div>
       </Modal>

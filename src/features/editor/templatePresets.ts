@@ -27,7 +27,9 @@ function validTemplate(value: unknown): value is SavedTemplate {
     typeof item.name === "string" && item.name.trim() &&
     typeof item.look === "string" && typeof item.background === "string" &&
     word && typeof word === "object" && typeof word.text === "string" && word.text.trim() &&
-    typeof word.x === "number" && Number.isFinite(word.x) && typeof word.y === "number" && Number.isFinite(word.y) && typeof word.size === "number" && Number.isFinite(word.size) && word.size > 0,
+    typeof word.x === "number" && Number.isFinite(word.x) && word.x >= 0 && word.x <= 1 &&
+    typeof word.y === "number" && Number.isFinite(word.y) && word.y >= 0 && word.y <= 1 &&
+    typeof word.size === "number" && Number.isFinite(word.size) && word.size > 0 && word.size <= 2048,
   );
 }
 
@@ -49,7 +51,9 @@ export function saveSavedTemplates(ownerId: string, templates: readonly SavedTem
   const target = storageFor(storage);
   if (!target) return false;
   try {
-    target.setItem(templateStorageKey(ownerId), JSON.stringify(templates.slice(0, 40)));
+    // Treat caller-provided templates as untrusted too; a malformed template
+    // should never poison the owner's local library and later crash preview.
+    target.setItem(templateStorageKey(ownerId), JSON.stringify(templates.filter(validTemplate).slice(0, 40)));
     return true;
   } catch { return false; }
 }
@@ -63,4 +67,13 @@ export function templateWordFrom(word: Words | undefined): SavedTemplate["word"]
   const source: Words = word ?? { id: "template-word", text: "Your title", start: 0, end: 5, x: 0.5, y: 0.82, size: 52, color: "#FFFFFF", fontWeight: 700 as const };
   const { id: _id, start: _start, end: _end, ...style } = source;
   return style;
+}
+
+/** Pick the caption currently visible at the playhead for template capture.
+ * Later entries win, matching the editor's top-most overlay hit testing. */
+export function wordAtTime(words: readonly Words[], time: number): Words | undefined {
+  if (!Number.isFinite(time)) return words[words.length - 1];
+  return [...words].reverse().find(word =>
+    word.start == null || (time >= word.start && time < (word.end ?? Infinity)),
+  ) ?? words[0];
 }

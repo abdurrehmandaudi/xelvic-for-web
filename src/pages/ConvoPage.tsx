@@ -45,7 +45,8 @@ import { EmptyState, ErrorState } from "@/components/ui/States";
 import { personLabel } from "@/utils/format";
 import { AlertsManageModal } from "@/features/alerts/AlertsManageModal";
 import { AlertsRow } from "@/features/alerts/AlertsRow";
-import { alertWhen } from "@/features/alerts/model";
+import { alertPath, alertSummary, alertWhen, alertWho } from "@/features/alerts/model";
+import { alertsService } from "@/services/alerts.service";
 import { useAlerts } from "@/hooks/useAlerts";
 import { ConvoRow } from "@/features/convo/ConvoRow";
 import { handOffFiles } from "@/features/convo/dropHandoff";
@@ -84,6 +85,7 @@ import type {
   TrayMoment,
   UserCard,
 } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 const CameraCapture = lazy(() =>
   import("@/features/camera/CameraCapture").then((module) => ({
@@ -221,7 +223,7 @@ function CallHistory() {
     if (!userId) return;
     void callEngine.ring(userId, kind === "video" ? "video" : "audio").catch((error: unknown) => {
       toast({
-        title: "That call did not go through.",
+        title: tr("That call did not go through."),
         description: errorMessage(error),
         tone: "error",
       });
@@ -247,7 +249,7 @@ function CallHistory() {
         <div className="rounded-[22px] border border-line bg-card shadow-[0_1px_2px_rgba(17,17,26,0.04)]">
           <EmptyState
             icon={<Phone className="size-6" />}
-            title="No calls yet"
+            title={tr("No calls yet")}
             body="Calls you make and calls you miss are kept here."
             className="py-12"
           />
@@ -415,7 +417,7 @@ function RequestsPanel() {
       refresh();
     } catch (error) {
       toast({
-        title: "That request did not change",
+        title: tr("That request did not change"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -448,7 +450,7 @@ function RequestsPanel() {
         <div className="rounded-[22px] border border-line bg-card shadow-[0_1px_2px_rgba(17,17,26,0.04)]">
           <EmptyState
             icon={<UserPlus className="size-6" />}
-            title="Nothing waiting"
+            title={tr("Nothing waiting")}
             body="First lines and Keep requests land here."
             className="py-12"
           />
@@ -497,7 +499,7 @@ function RequestsPanel() {
             onClick={() => void answer(person.id, false)}
             className="h-[42px] flex-1 rounded-[13px] border border-line bg-card text-[12.5px] font-bold text-dim transition hover:border-[color-mix(in_srgb,var(--ink)_18%,var(--line))] hover:text-ink disabled:opacity-55"
           >
-            Decline
+            {tr("Decline")}
           </button>
           <button
             type="button"
@@ -517,7 +519,7 @@ function RequestsPanel() {
       {chat.length ? (
         <>
           <h2 className="px-1 pt-2 text-[11px] font-extrabold uppercase tracking-[1.1px] text-dim">
-            Waiting to talk
+            {tr("Waiting to talk")}
           </h2>
           {chat.map((request) => card(request, true))}
         </>
@@ -525,7 +527,7 @@ function RequestsPanel() {
       {follow.length ? (
         <>
           <h2 className="px-1 pt-2 text-[11px] font-extrabold uppercase tracking-[1.1px] text-dim">
-            Keep requests
+            {tr("Keep requests")}
           </h2>
           {follow.map((request) => card(request, false))}
         </>
@@ -586,7 +588,7 @@ export function NewConvoPanel({ onClose }: { onClose: () => void }) {
       }>(person.id);
       if (!response.thread) {
         toast({
-          title: "This convo is not open yet",
+          title: tr("This convo is not open yet"),
           description:
             response.gate?.reason ||
             "They have not accepted a conversation with you.",
@@ -600,7 +602,7 @@ export function NewConvoPanel({ onClose }: { onClose: () => void }) {
       navigate(`/convo/${response.thread.id}`);
     } catch (error) {
       toast({
-        title: "Could not start that convo",
+        title: tr("Could not start that convo"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -617,17 +619,17 @@ export function NewConvoPanel({ onClose }: { onClose: () => void }) {
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-[14px] font-extrabold tracking-[-0.02em]">
-            New convo
+            {tr("New convo")}
           </h2>
           <p className="truncate text-[10.5px] text-dim">
-            Find someone by name or @handle.
+            {tr("Find someone by name or @handle.")}
           </p>
         </div>
         <button
           type="button"
           onClick={onClose}
           className="flex size-10 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink active:scale-95"
-          aria-label="Close new convo" title="Close new convo"
+          aria-label={tr("Close new convo")} title={tr("Close new convo")}
         >
           <X className="size-5" />
         </button>
@@ -641,7 +643,7 @@ export function NewConvoPanel({ onClose }: { onClose: () => void }) {
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             autoFocus
-            placeholder="Search people"
+            placeholder={tr("Search people")}
             className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-dim"
           />
         </label>
@@ -661,10 +663,10 @@ export function NewConvoPanel({ onClose }: { onClose: () => void }) {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[13px] font-extrabold">
-              Start a group
+              {tr("Start a group")}
             </span>
             <span className="block truncate text-[10px] text-dim">
-              Name it and bring people in.
+              {tr("Name it and bring people in.")}
             </span>
           </span>
           <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-card text-accent shadow-sm">
@@ -800,11 +802,11 @@ function NewGroupModal({
   async function create(event: FormEvent) {
     event.preventDefault();
     if (!title.trim()) {
-      toast({ title: "Give the group a name", tone: "info" });
+      toast({ title: tr("Give the group a name"), tone: "info" });
       return;
     }
     if (!members.length) {
-      toast({ title: "Bring at least one person in", tone: "info" });
+      toast({ title: tr("Bring at least one person in"), tone: "info" });
       return;
     }
     setBusy(true);
@@ -813,13 +815,13 @@ function NewGroupModal({
         title.trim(),
         members.map((person) => person.id),
       );
-      toast({ title: "Group made", tone: "success" });
+      toast({ title: tr("Group made"), tone: "success" });
       onClose();
       onCreated?.();
       navigate(`/convo/${response.thread.id}`);
     } catch (error) {
       toast({
-        title: "The group was not made",
+        title: tr("The group was not made"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -832,7 +834,7 @@ function NewGroupModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="New group"
+      title={tr("New group")}
       description="Every group starts with a name and the people in it."
       footer={
         <div className="flex items-center justify-between gap-3">
@@ -845,7 +847,7 @@ function NewGroupModal({
             loading={busy}
             icon={<Users className="size-4" />}
           >
-            Make group
+            {tr("Make group")}
           </Button>
         </div>
       }
@@ -860,7 +862,7 @@ function NewGroupModal({
           onChange={(event) => setTitle(event.target.value)}
           maxLength={140}
           autoFocus
-          placeholder="Group name"
+          placeholder={tr("Group name")}
           className="min-h-12 w-full rounded-[15px] border border-line bg-paper px-3.5 text-sm font-semibold outline-none transition focus:border-accent focus:bg-card focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_10%,transparent)]"
         />
         {members.length ? (
@@ -884,7 +886,7 @@ function NewGroupModal({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Find people to add"
+            placeholder={tr("Find people to add")}
             className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-dim"
           />
         </label>
@@ -894,7 +896,7 @@ function NewGroupModal({
           </p>
           {members.length ? (
             <span className="rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[9.5px] font-extrabold text-accent">
-              {members.length} selected
+              {members.length} {tr("selected")}
             </span>
           ) : null}
         </div>
@@ -1175,6 +1177,12 @@ export function ConvoPage({
     staleTime: 20_000,
   });
   const alerts = useAlerts();
+  const alertSearch = useQuery({
+    queryKey: ["alert-search", deferredSearch],
+    queryFn: () => alertsService.search(deferredSearch),
+    enabled: searchOpen && deferredSearch.length >= 2,
+    staleTime: 20_000,
+  });
   const sparks = useQuery({
     queryKey: ["sparks"],
     queryFn: () => sparksService.list(),
@@ -1438,7 +1446,7 @@ export function ConvoPage({
     if (!failed.length) {
       toast({ title: `${said} ${rows.length} of them.`, tone: "success" });
     } else if (done === 0) {
-      toast({ title: "Nothing took. Try again.", tone: "error" });
+      toast({ title: tr("Nothing took. Try again."), tone: "error" });
     } else {
       toast({
         title: `${said} ${done} of ${rows.length}. The rest are still picked.`,
@@ -1504,7 +1512,7 @@ export function ConvoPage({
       setPicked(ids);
       setPicking(true);
       toast({
-        title: "Nothing took. Try again.",
+        title: tr("Nothing took. Try again."),
         description: errorMessage(error),
         tone: "error",
       });
@@ -1517,7 +1525,7 @@ export function ConvoPage({
 
   async function readAll() {
     if (!unreadRows.length) {
-      toast({ title: "Nothing is waiting to be read.", tone: "info" });
+      toast({ title: tr("Nothing is waiting to be read."), tone: "info" });
       return;
     }
     setMenuOpen(false);
@@ -1525,10 +1533,10 @@ export function ConvoPage({
       await chatService.readAll();
       await queryClient.invalidateQueries({ queryKey: ["threads"] });
       await queryClient.invalidateQueries({ queryKey: ["requests-count"] });
-      toast({ title: "All caught up.", tone: "success" });
+      toast({ title: tr("All caught up."), tone: "success" });
     } catch (error) {
       toast({
-        title: "Could not mark them read",
+        title: tr("Could not mark them read"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -1624,14 +1632,14 @@ export function ConvoPage({
                 type="button"
                 onClick={endPick}
                 className="flex size-10 shrink-0 items-center justify-center rounded-full text-ink transition duration-200 hover:bg-surface-2 active:scale-95"
-                aria-label="Stop picking"
-                title="Done"
+                aria-label={tr("Stop picking")}
+                title={tr("Done")}
               >
                 <X className="size-[22px]" strokeWidth={2.4} />
               </button>
               <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
                 <h1 className="select-none text-[16px] font-extrabold leading-none tracking-[-0.02em] text-ink tabular-nums">
-                  {picked.length}/{PICK_LIMIT} picked
+                  {picked.length}/{PICK_LIMIT} {tr("picked")}
                 </h1>
               </div>
               <button
@@ -1655,10 +1663,10 @@ export function ConvoPage({
                   type="button"
                   onClick={() => setMenuOpen(true)}
                   className="group flex size-11 shrink-0 items-center justify-center rounded-full transition duration-200 active:scale-95"
-                  aria-label="Convo list menu"
+                  aria-label={tr("Convo list menu")}
                   aria-haspopup="dialog"
                   aria-expanded={menuOpen}
-                  title="Convo list menu"
+                  title={tr("Convo list menu")}
                 >
                   <span className="flex size-10 items-center justify-center rounded-full border border-line/80 transition-colors duration-200 group-hover:border-accent/40 group-active:border-accent/60">
                     <Avatar user={user} name={user?.name} size={36} />
@@ -1688,7 +1696,7 @@ export function ConvoPage({
 
               <div className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-2">
                 <h1 className="select-none text-[22px] font-extrabold leading-none tracking-[-0.04em] text-ink">
-                  Convo
+                  {tr("Convo")}
                 </h1>
                 <span
                   className={cn(
@@ -1733,8 +1741,8 @@ export function ConvoPage({
                   onFocus={warmCamera}
                   onTouchStart={warmCamera}
                   className="flex size-10 shrink-0 items-center justify-center rounded-full text-ink transition duration-200 hover:bg-surface-2 hover:text-accent active:scale-95"
-                  aria-label="Camera"
-                  title="Camera"
+                  aria-label={tr("Camera")}
+                  title={tr("Camera")}
                 >
                   <Camera className="size-[24px]" />
                 </button>
@@ -1766,26 +1774,79 @@ export function ConvoPage({
                     if (event.key === "Escape") toggleSearch();
                   }}
                   tabIndex={searchOpen ? 0 : -1}
-                  placeholder="Search your conversations"
+                  placeholder={tr("Search your conversations")}
                   className="min-w-0 flex-1 bg-transparent text-[12px] font-semibold outline-none placeholder:text-dim"
-                  aria-label="Search conversations" title="Search conversations"
+                  aria-label={tr("Search conversations")} title={tr("Search conversations")}
                 />
                 {listSearch ? (
                   <button
                     type="button"
                     onClick={() => setListSearch("")}
                     className="text-dim transition hover:text-ink"
-                    aria-label="Clear conversation search" title="Clear conversation search"
+                    aria-label={tr("Clear conversation search")} title={tr("Clear conversation search")}
                   >
                     <X className="size-3.5" />
                   </button>
                 ) : null}
               </label>
               {searchOpen && deferredSearch.length >= 2 ? (
+                <>
+                {alertSearch.data?.results?.length ? (
+                  <div className="mt-1.5 rounded-[12px] border border-line bg-card p-1.5 shadow-[0_6px_18px_rgba(17,17,26,0.05)]">
+                    <div className="flex items-center justify-between px-2 py-1">
+                      <span className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-dim">
+                        {tr("Notifications")}
+                      </span>
+                      <span className="text-[9px] font-semibold tabular-nums text-dim">
+                        {alertSearch.data.results.length}
+                      </span>
+                    </div>
+                    <div className="max-h-56 overflow-y-auto">
+                      {alertSearch.data.results.map((row) => {
+                        const href = alertPath(row);
+                        return (
+                          <button
+                            key={row.id}
+                            type="button"
+                            onClick={() => {
+                              if (!href) return;
+                              setSearchOpen(false);
+                              setListSearch("");
+                              navigate(href);
+                            }}
+                            className="flex w-full items-start gap-2.5 rounded-[10px] px-2 py-2 text-left transition hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]"
+                          >
+                            <Avatar
+                              user={
+                                row.actor
+                                  ? {
+                                      name: row.actor.name,
+                                      username: row.actor.username,
+                                      avatar: row.actor.avatar ?? null,
+                                    }
+                                  : null
+                              }
+                              name={alertWho(row)}
+                              size={30}
+                            />
+                            <span className="min-w-0 flex-1">
+                              <span className="mt-0.5 block line-clamp-2 text-[11.5px] leading-4 text-ink">
+                                {alertSummary(row)}
+                              </span>
+                              <span className="mt-0.5 block text-[9px] tabular-nums text-dim">
+                                {stamp(row.at)}
+                              </span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : null}
                 <div className="mt-1.5 rounded-[12px] border border-line bg-card p-1.5 shadow-[0_6px_18px_rgba(17,17,26,0.05)]">
                   <div className="flex items-center justify-between px-2 py-1">
                     <span className="text-[9px] font-extrabold uppercase tracking-[0.12em] text-dim">
-                      In messages
+                      {tr("In messages")}
                     </span>
                     {messageSearch.isFetching ? (
                       <Spinner className="size-3" />
@@ -1812,12 +1873,12 @@ export function ConvoPage({
                         onClick={() => void messageSearch.refetch()}
                         className="font-bold text-accent hover:underline"
                       >
-                        Try again
+                        {tr("Try again")}
                       </button>
                     </p>
                   ) : !messageSearch.data?.messages.length ? (
                     <p className="px-2 py-2 text-[10.5px] leading-4 text-dim">
-                      No messages match “{deferredSearch}”.
+                      {tr("No messages match “")}{deferredSearch}{tr("”.")}
                     </p>
                   ) : (
                     <div className="max-h-56 overflow-y-auto">
@@ -1861,6 +1922,7 @@ export function ConvoPage({
                     </div>
                   )}
                 </div>
+                </>
               ) : null}
             </div>
           </div>
@@ -1870,7 +1932,7 @@ export function ConvoPage({
           <div
             className="mx-auto flex w-full max-w-[760px] shrink-0 items-stretch border-b border-line"
             role="group"
-            aria-label="What to do with the pile"
+            aria-label={tr("What to do with the pile")}
           >
             <PickAction
               icon={<Lock className="size-[22px]" />}
@@ -1897,7 +1959,7 @@ export function ConvoPage({
             ref={tabListRef}
             className="relative mx-auto flex w-full max-w-[760px] shrink-0 items-stretch gap-1 border-b-2"
             role="tablist"
-            aria-label="Convo lanes"
+            aria-label={tr("Convo lanes")}
           >
             {tabLanes.map((item) => {
               const on = lane === item.key;
@@ -2006,18 +2068,18 @@ export function ConvoPage({
                 {lane === "unread" ? (
                   <EmptyState
                     icon={<CheckCheck className="size-6" />}
-                    title="All caught up"
+                    title={tr("All caught up")}
                     body="Nothing is waiting to be read."
                     className="py-12"
                   />
                 ) : lane === "groups" ? (
                   <EmptyState
                     icon={<Users className="size-6" />}
-                    title="No groups yet"
+                    title={tr("No groups yet")}
                     body="A group comes from a convo with more than two people."
                     action={
                       <Button onClick={() => setNewGroup(true)}>
-                        Start a group
+                        {tr("Start a group")}
                       </Button>
                     }
                     className="py-12"
@@ -2025,11 +2087,11 @@ export function ConvoPage({
                 ) : (
                   <EmptyState
                     icon={<MessageCircle className="size-6" />}
-                    title="No convos yet"
+                    title={tr("No convos yet")}
                     body="Find someone, Keep them, and start the first convo."
                     action={
                       <Button onClick={() => navigate("/search")}>
-                        Find people
+                        {tr("Find people")}
                       </Button>
                     }
                     className="py-12"
@@ -2096,11 +2158,11 @@ export function ConvoPage({
                 <div className="rounded-[22px] border border-line bg-card shadow-[0_1px_2px_rgba(17,17,26,0.04)]">
                   <EmptyState
                     icon={<MessageCircle className="size-6" />}
-                    title="No convos yet"
+                    title={tr("No convos yet")}
                     body="Find people, and start the first convo."
                     action={
                       <Button onClick={() => navigate("/search")}>
-                        Find people
+                        {tr("Find people")}
                       </Button>
                     }
                     className="py-12"
@@ -2188,14 +2250,14 @@ export function ConvoPage({
       <Modal
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
-        title="Convos"
+        title={tr("Convos")}
         description="The whole list"
         size="sm"
       >
         <div className="space-y-0.5 p-2 pb-3">
           <MenuRow
             icon={<CheckCheck className="size-4" />}
-            title="Mark all read"
+            title={tr("Mark all read")}
             body={
               unreadRows.length === 0
                 ? "Nothing is waiting."
@@ -2208,7 +2270,7 @@ export function ConvoPage({
           />
           <MenuRow
             icon={<Camera className="size-4" />}
-            title="Camera"
+            title={tr("Camera")}
             body="Right now, with the camera."
             onClick={() => {
               setMenuOpen(false);
@@ -2217,7 +2279,7 @@ export function ConvoPage({
           />
           <MenuRow
             icon={<MessageCircle className="size-4" />}
-            title="Requests"
+            title={tr("Requests")}
             body={
               requestCount
                 ? `${requestCount} waiting for an answer.`
@@ -2232,7 +2294,7 @@ export function ConvoPage({
           {vault.data && !vault.data.hidden ? (
             <MenuRow
               icon={<Lock className="size-4" />}
-              title="Vault"
+              title={tr("Vault")}
               body={
                 vault.data.code_set
                   ? "Behind your code."
@@ -2249,7 +2311,7 @@ export function ConvoPage({
           ) : null}
           <MenuRow
             icon={<Sparkles className="size-4" />}
-            title="Reward"
+            title={tr("Reward")}
             body="Themes to wear, and the sparks they cost."
             right={design.name}
             onClick={() => {
@@ -2259,7 +2321,7 @@ export function ConvoPage({
           />
           <MenuRow
             icon={<Settings className="size-4" />}
-            title="Settings"
+            title={tr("Settings")}
             body="Account, privacy, and appearance."
             onClick={() => {
               setMenuOpen(false);
@@ -2269,7 +2331,7 @@ export function ConvoPage({
           <div className="mx-3 my-1.5 h-px bg-line" />
           <MenuRow
             icon={<LogOut className="size-4" />}
-            title="Sign out"
+            title={tr("Sign out")}
             body="You will need your password again."
             danger
             onClick={() => {
@@ -2287,7 +2349,7 @@ export function ConvoPage({
           setSignOutOpen(false);
           void logout();
         }}
-        title="Sign out?"
+        title={tr("Sign out?")}
         body="You will need your password or a QR from the Android app to come back."
         confirmLabel="Sign out"
         destructive

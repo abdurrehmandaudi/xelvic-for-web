@@ -10,6 +10,7 @@ import {
 } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
+import { useStudio } from "@/routes/StudioRoutes";
 import {
   Baby,
   BarChart3,
@@ -72,15 +73,11 @@ import { socialService } from "@/services/social.service";
 import type { Asset, Drop, ID, Playlist, UserCard } from "@/types/api";
 import { dropIsVibe } from "./model";
 import { framePicture, shrinkPicture, stillFromClip } from "./coverFrame";
+import { tr } from "@/i18n/live";
 
 const EmojiPicker = lazy(() =>
   import("@/features/emoji/EmojiPicker").then((module) => ({
     default: module.EmojiPicker,
-  })),
-);
-const ClipEditor = lazy(() =>
-  import("@/features/editor/ClipEditor").then((module) => ({
-    default: module.ClipEditor,
   })),
 );
 
@@ -140,15 +137,28 @@ function clipSeconds(file: File): Promise<number> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const probe = document.createElement("video");
+    let settled = false;
+    const cleanup = () => {
+      probe.onloadedmetadata = null;
+      probe.onerror = null;
+      // Clearing the source before releasing the blob URL lets the browser
+      // tear down the temporary decoder immediately. Without this, a failed
+      // or repeated clip probe can retain a decoder until the element is
+      // garbage-collected, which is especially costly for long videos.
+      probe.removeAttribute("src");
+      probe.load();
+      URL.revokeObjectURL(url);
+    };
+    const finish = (result: number | Error) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (result instanceof Error) reject(result);
+      else resolve(result);
+    };
     probe.preload = "metadata";
-    probe.onloadedmetadata = () => {
-      URL.revokeObjectURL(url);
-      resolve(probe.duration);
-    };
-    probe.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("Could not read that clip."));
-    };
+    probe.onloadedmetadata = () => finish(probe.duration);
+    probe.onerror = () => finish(new Error("Could not read that clip."));
     probe.src = url;
   });
 }
@@ -229,15 +239,15 @@ function PlaceSheet({
   const typed = query.trim();
 
   return (
-    <Modal open={open} onClose={onClose} title="Place" size="sm">
+    <Modal open={open} onClose={onClose} title={tr("Place")} size="sm">
       <div className="px-3 pb-3">
         <label className="block">
-          <span className="sr-only">Search for a place</span>
+          <span className="sr-only">{tr("Search for a place")}</span>
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             maxLength={80}
-            placeholder="Search for a place"
+            placeholder={tr("Search for a place")}
             className="w-full rounded-control border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-10 py-2 text-[13px]"
           />
         </label>
@@ -255,7 +265,7 @@ function PlaceSheet({
             </button>
           ) : null}
           {found.isFetching && settled.length > 1 ? (
-            <p className="px-2.5 py-2 text-[12px] text-dim">Looking...</p>
+            <p className="px-2.5 py-2 text-[12px] text-dim">{tr("Looking...")}</p>
           ) : null}
           {rows
             .filter((name) => name !== typed)
@@ -274,8 +284,7 @@ function PlaceSheet({
             ))}
           {!typed && !rows.length ? (
             <p className="px-2.5 py-2 text-[12px] leading-[1.45] text-dim">
-              Name the place, or search for it. What you choose is what the post
-              wears.
+              {tr("Name the place, or search for it. What you choose is what the post wears.")}
             </p>
           ) : null}
         </div>
@@ -286,7 +295,7 @@ function PlaceSheet({
             className="mt-1 flex w-full items-center gap-2.5 rounded-[10px] px-2.5 py-2.5 text-left text-[13px] font-semibold text-[var(--bad)] transition-colors duration-150 hover:bg-ink-5"
           >
             <X className="size-4" aria-hidden />
-            Take the place off
+            {tr("Take the place off")}
           </button>
         ) : null}
       </div>
@@ -381,7 +390,7 @@ function PeoplePicker({
       {settled.length >= 1 ? (
         <div className="mt-1 max-h-[180px] overflow-y-auto rounded-lg border border-line scroll-thin">
           {search.isFetching && !hits.length ? (
-            <p className="px-3 py-1 text-[10.5px] text-dim">Searching…</p>
+            <p className="px-3 py-1 text-[10.5px] text-dim">{tr("Searching…")}</p>
           ) : hits.length ? (
             hits.map((person) => (
               <button
@@ -534,8 +543,8 @@ function SoundPlayer({
             setTime(node.currentTime);
           }}
           disabled={!total}
-          aria-label="Seek"
-          title="Seek"
+          aria-label={tr("Seek")}
+          title={tr("Seek")}
           className="range-theme h-1 w-full rounded-full disabled:cursor-not-allowed"
           style={{
             background: `linear-gradient(to right, var(--accent) ${Math.round(ratio * 100)}%, color-mix(in srgb, var(--ink) 14%, transparent) ${Math.round(ratio * 100)}%)`,
@@ -682,7 +691,7 @@ function SoundPreview({
               )}
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[11.5px] font-medium">Cover</span>
+              <span className="block text-[11.5px] font-medium">{tr("Cover")}</span>
               <span className="block truncate text-[10.5px] text-dim">
                 {coverUrl ? "The picture it wears" : "Add a picture"}
               </span>
@@ -703,8 +712,8 @@ function SoundPreview({
               <button
                 type="button"
                 onClick={onRemoveCover}
-                aria-label="Remove cover"
-                title="Remove cover"
+                aria-label={tr("Remove cover")}
+                title={tr("Remove cover")}
                 className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink"
               >
                 <X className="size-3.5" />
@@ -714,7 +723,7 @@ function SoundPreview({
         </div>
       </div>
       <p className="mt-2 px-1 text-center text-[11px] leading-[1.4] text-dim">
-        How it will read on your shelf
+        {tr("How it will read on your shelf")}
       </p>
     </div>
   );
@@ -798,7 +807,7 @@ export function DropComposer({
   const [clipRatio, setClipRatio] = useState(16 / 9);
   const [placeOpen, setPlaceOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const studio = useStudio();
   const [previewClip, setPreviewClip] = useState<File | null>(null);
   const [editedAt, setEditedAt] = useState(0);
   const [summary, setSummary] = useState<string[]>([]);
@@ -817,6 +826,8 @@ export function DropComposer({
   const autoCover = useRef<File | null>(null);
   const coverRef = useRef<File | null>(null);
   const coverSource = useRef<File | null>(null);
+  const coverGeneration = useRef(0);
+  const clipGeneration = useRef(0);
   const bodyField = useRef<HTMLTextAreaElement | null>(null);
   const clipStage = useRef<HTMLVideoElement | null>(null);
   const tagRead = useRef(0);
@@ -836,7 +847,6 @@ export function DropComposer({
     [shelves.data],
   );
 
-  const editFiles = useMemo(() => (clip ? [clip] : []), [clip]);
   const pictureUrls = useObjectUrls(pictures);
   const clipUrl = useObjectUrl(clip);
   const previewClipUrl = useObjectUrl(previewClip);
@@ -890,7 +900,6 @@ export function DropComposer({
     setClipRatio(16 / 9);
     setPlaceOpen(false);
     setEmojiOpen(false);
-    setEditing(false);
     setPreviewClip(null);
     setClipPlaying(false);
     setReading(false);
@@ -904,6 +913,8 @@ export function DropComposer({
     autoCover.current = null;
     coverRef.current = null;
     coverSource.current = null;
+    coverGeneration.current += 1;
+    clipGeneration.current += 1;
     tagRead.current += 1;
     setStage(null);
     setError(null);
@@ -930,6 +941,7 @@ export function DropComposer({
 
   async function pickClip(file: File | null) {
     if (busy) return;
+    const generation = ++clipGeneration.current;
     if (!file) {
       if (clip) await releaseExportFile(clip).catch(() => undefined);
       setClip(null);
@@ -939,8 +951,8 @@ export function DropComposer({
     if (!file.type.startsWith("video/")) {
       setError(
         vibe
-          ? "A Vibe is a short video. Choose a video file."
-          : "A video is a clip. Choose a video file.",
+          ? "A Vibe is a short clip. Choose a video file."
+          : "A Flick is a clip. Choose a video file.",
       );
       return;
     }
@@ -949,6 +961,7 @@ export function DropComposer({
       return;
     }
     const seconds = await clipSeconds(file).catch(() => 0);
+    if (generation !== clipGeneration.current) return;
     if (Number.isFinite(seconds) && seconds > CLIP_HOURS * 60 * 60) {
       setError(`That clip is over ${CLIP_HOURS} hours. Pick a shorter one.`);
       return;
@@ -957,7 +970,7 @@ export function DropComposer({
     if (clip && clip !== file) await releaseExportFile(clip).catch(() => undefined);
     setClip(file);
     setPreviewClip(null);
-    if (video) void readFromClip(file);
+    if (video) void readFromClip(file, generation);
   }
 
   function landFiles(files: File[]) {
@@ -967,16 +980,17 @@ export function DropComposer({
     if (clipFile) void pickClip(clipFile);
     if (coverFile) void pickCover(coverFile);
     if (!clipFile && !coverFile) {
-      setError("Drop a video for the clip or a picture for the cover.");
+      setError("Drop a clip for a Flick or a picture for the cover.");
     }
   }
 
   usePasteFiles({ enabled: open && (video || vibe), onFiles: landFiles });
 
-  async function readFromClip(file: File) {
+  async function readFromClip(file: File, generation: number) {
     setReading(true);
     try {
       const facts = await readClipFacts(file);
+      if (generation !== clipGeneration.current) return;
       const ratio =
         facts.width && facts.height ? facts.width / facts.height : clipRatio;
       if (facts.seconds) setClipSpan(facts.seconds);
@@ -991,16 +1005,27 @@ export function DropComposer({
         setBody((current) => (current.trim() ? current : facts.description));
       }
       if (coverRef.current) return;
+      // A cover picker/editor operation may have started while the clip was
+      // being probed. Keep the token so a slower automatic thumbnail cannot
+      // overwrite the newer cover handoff below.
+      const coverToken = coverGeneration.current;
       const still = await stillFromClip(
         file,
         Math.min(1.5, Math.max(0.2, facts.seconds * 0.1)),
         ratio,
       );
+      if (generation !== clipGeneration.current) return;
+      if (coverToken !== coverGeneration.current) return;
       if (!still) return;
       coverSource.current = still;
       setCover((current) => current ?? still);
+    } catch (error) {
+      // Metadata/thumbnail probing runs in the background after a clip is
+      // selected. Surface failures in the composer instead of leaving an
+      // unhandled rejection and a permanently stale cover/metadata state.
+      if (generation === clipGeneration.current) setError(error instanceof Error ? error.message : "Could not read this clip metadata.");
     } finally {
-      setReading(false);
+      if (generation === clipGeneration.current) setReading(false);
     }
   }
 
@@ -1015,23 +1040,36 @@ export function DropComposer({
       return;
     }
     setError(null);
-    coverSource.current = file;
-    if (coverFrame === "full") {
-      setCover(await shrinkPicture(file));
-      return;
+    const generation = ++coverGeneration.current;
+    try {
+      const nextCover = coverFrame === "full"
+        ? await shrinkPicture(file)
+        : await framePicture(file, clipRatio);
+      // A later picker selection wins; do not let a slower decode overwrite
+      // the most recently chosen cover.
+      if (generation !== coverGeneration.current) return;
+      // Commit the source only after decoding/cropping succeeds. A corrupt
+      // image must not replace a working cover or poison future recropping.
+      coverSource.current = file;
+      setCover(nextCover);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Could not prepare this cover image.");
     }
-    setCover(await framePicture(file, clipRatio));
   }
 
   async function shapeCover(frame: "video" | "full") {
     setCoverFrame(frame);
     const source = coverSource.current;
     if (!source) return;
-    setCover(
-      frame === "full"
+    const generation = ++coverGeneration.current;
+    try {
+      const nextCover = frame === "full"
         ? await shrinkPicture(source)
-        : await framePicture(source, clipRatio),
-    );
+        : await framePicture(source, clipRatio);
+      if (generation === coverGeneration.current) setCover(nextCover);
+    } catch (error) {
+      if (generation === coverGeneration.current) setError(error instanceof Error ? error.message : "Could not reshape this cover image.");
+    }
   }
 
   function pickAudio(file: File | null, adoptTitle = true) {
@@ -1093,6 +1131,7 @@ export function DropComposer({
       ) {
         autoCover.current = art;
         coverRef.current = art;
+        coverSource.current = art;
         setCover(art);
       }
     });
@@ -1130,7 +1169,7 @@ export function DropComposer({
       // refusal is said out loud rather than thrown and the post is left as it
       // is. The app's own split, in `drop_post.dart`.
       toast({
-        title: "The post is up, but the invitations did not go through",
+        title: tr("The post is up, but the invitations did not go through"),
         description: errorMessage(cause),
         tone: "error",
       });
@@ -1211,11 +1250,11 @@ export function DropComposer({
       // the drop's own rule — words or a picture — is already satisfied.
     } else if (video) {
       if (!clip) {
-        setError("A video needs a clip.");
+        setError("A Flick needs a clip.");
         return;
       }
       if (!title.trim()) {
-        setError("Give the video a title.");
+        setError("Give the Flick a title.");
         return;
       }
     } else if (!vibe && !sound && !text && !pictures.length) {
@@ -1238,6 +1277,7 @@ export function DropComposer({
           title: "",
           words: text,
           thumb: null,
+          dispose: () => releaseExportFile(clip).catch(() => undefined),
           run: (report, signal) =>
             runVibePost(
               { clip, music, shape: postShape(text), idFor },
@@ -1258,6 +1298,7 @@ export function DropComposer({
           words: text,
           note: clipNote(clip),
           thumb: cover,
+          dispose: () => releaseExportFile(clip).catch(() => undefined),
           run: (report, signal) =>
             runVideoPost(
               { clip, title, cover, place, shape: postShape(text), idFor },
@@ -1309,7 +1350,12 @@ export function DropComposer({
         setStage("Posting...");
         const made = await put(payload);
         await invite(made);
-        toast({ title: "Your take is up.", tone: "success" });
+        // Deterministic editor exports may retain an OPFS lease through the
+        // publishing handoff so retries can reuse the file. Once this direct
+        // clip answer has been posted successfully, no retry path needs that
+        // temporary file anymore.
+        await releaseExportFile(clip).catch(() => undefined);
+        toast({ title: tr("Your take is up."), tone: "success" });
         reset();
         onCreated?.(made);
         onClose();
@@ -1504,7 +1550,7 @@ export function DropComposer({
     : vibe
       ? "New Vibe"
       : video
-        ? "New video"
+        ? "New Flick"
         : poll
           ? "New poll"
           : sound
@@ -1517,7 +1563,7 @@ export function DropComposer({
     : vibe
       ? "A short clip for the shelf."
       : video
-        ? "A clip, named and framed, for the Videos tab."
+        ? "A clip, named and framed, for the Flicks tab."
         : poll
           ? "Ask the room."
           : sound
@@ -1582,7 +1628,7 @@ export function DropComposer({
   const videoTitle = (
     <label className="block">
       <span className="flex items-baseline justify-between gap-2">
-        <span className="text-[12px] font-semibold text-dim">Title</span>
+        <span className="text-[12px] font-semibold text-dim">{tr("Title")}</span>
         <span className="text-[11px] tabular-nums text-dim">
           {title.length}/140
         </span>
@@ -1591,7 +1637,7 @@ export function DropComposer({
         value={title}
         onChange={(event) => setTitle(event.target.value)}
         maxLength={140}
-        placeholder="Name this video"
+        placeholder={tr("Name this Flick")}
         className="w-full rounded-lg border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-10 py-1 text-[13px]"
       />
     </label>
@@ -1600,17 +1646,18 @@ export function DropComposer({
   const videoCover = (
     <div>
       <span className="mb-0.5 flex items-baseline justify-between gap-2">
-        <span className="text-[12px] font-semibold text-dim">Cover</span>
+        <span className="text-[12px] font-semibold text-dim">{tr("Cover")}</span>
         {cover ? (
           <button
             type="button"
             onClick={() => {
               coverSource.current = null;
+              coverGeneration.current += 1;
               setCover(null);
             }}
             className="relative -top-[1px] text-[11.5px] font-semibold text-[var(--bad)]"
           >
-            Remove
+            {tr("Remove")}
           </button>
         ) : null}
       </span>
@@ -1688,7 +1735,7 @@ export function DropComposer({
   const videoCaption = (
     <div className="relative rounded-[10px] border border-line bg-card px-2.5">
       <label className="sr-only" htmlFor="drop-caption">
-        Caption
+        {tr("Caption")}
       </label>
       <textarea
         id="drop-caption"
@@ -1697,15 +1744,15 @@ export function DropComposer({
         onChange={(event) => setBody(event.target.value)}
         rows={3}
         maxLength={4000}
-        placeholder="Add a caption..."
+        placeholder={tr("Add a caption...")}
         className="block w-full resize-y border-0 bg-transparent px-0 py-1.5 text-[14px] leading-6 text-ink placeholder:text-dim-80 focus:outline-none"
       />
       <div className="flex items-center gap-0.5 border-t border-line">
         <button
           type="button"
           onClick={() => setEmojiOpen((value) => !value)}
-          aria-label="Emoji"
-          title="Emoji"
+          aria-label={tr("Emoji")}
+          title={tr("Emoji")}
           aria-expanded={emojiOpen}
           className="inline-flex size-8 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink"
         >
@@ -1714,8 +1761,8 @@ export function DropComposer({
         <button
           type="button"
           onClick={() => insertAtCaret("#")}
-          aria-label="Hashtag"
-          title="Hashtag"
+          aria-label={tr("Hashtag")}
+          title={tr("Hashtag")}
           className="inline-flex size-8 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink"
         >
           <Hash className="size-[17px]" aria-hidden />
@@ -1748,10 +1795,10 @@ export function DropComposer({
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-[13.5px] font-semibold text-ink">
-            Place
+            {tr("Place")}
           </span>
           <span className="mt-px block truncate text-[11.5px] text-dim">
-            {place.trim() || "Add a location to your video"}
+            {place.trim() || "Add a location to your Flick"}
           </span>
         </span>
         <span className="flex-none text-[12px] font-semibold text-dim">
@@ -1768,8 +1815,8 @@ export function DropComposer({
             <button
               type="button"
               onClick={() => setPlace("")}
-              aria-label="Take the place off"
-              title="Take the place off"
+              aria-label={tr("Take the place off")}
+              title={tr("Take the place off")}
               className="inline-flex size-5 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink"
             >
               <X className="size-3.5" aria-hidden />
@@ -1783,13 +1830,13 @@ export function DropComposer({
   const vibeSound = (
     <label className="block">
       <span className="mb-2 block text-[12px] font-semibold text-dim">
-        Sound <span className="font-normal">optional</span>
+        {tr("Sound")} <span className="font-normal">{tr("optional")}</span>
       </span>
       <input
         value={music}
         onChange={(event) => setMusic(event.target.value)}
         maxLength={80}
-        placeholder="Track — artist"
+        placeholder={tr("Track — artist")}
         className="w-full rounded-control border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-10 py-2 text-[13px]"
       />
     </label>
@@ -1851,8 +1898,8 @@ export function DropComposer({
           <button
             type="button"
             onClick={() => void clipStage.current?.play()}
-            aria-label="Play the clip"
-            title="Play the clip"
+            aria-label={tr("Play the clip")}
+            title={tr("Play the clip")}
             className="absolute left-1/2 top-1/2 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[rgb(8_8_12_/_0.55)] text-white backdrop-blur-sm transition-transform duration-150 hover:scale-[1.04]"
           >
             <Play className="size-6 ps-0.5" aria-hidden />
@@ -1879,8 +1926,8 @@ export function DropComposer({
               setClipTime(stage.currentTime);
             }}
             disabled={!clipSpan}
-            aria-label="Seek"
-            title="Seek"
+            aria-label={tr("Seek")}
+            title={tr("Seek")}
             className="range-theme h-1 w-full rounded-full disabled:cursor-not-allowed"
             style={{
               background: `linear-gradient(to right, var(--accent) ${
@@ -1932,11 +1979,11 @@ export function DropComposer({
             </button>
             <button
               type="button"
-              onClick={() => setEditing(true)}
+              onClick={openStudio}
               className="inline-flex items-center gap-1.5 rounded-full bg-[rgb(255_255_255_/_0.92)] px-3 py-1.5 text-[12.5px] font-semibold text-[var(--solid)] transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98]"
             >
               <SlidersHorizontal className="size-[15px]" aria-hidden />
-              <span className="relative -top-[1px]">Edit</span>
+              <span className="relative -top-[1px]">{tr("Edit")}</span>
             </button>
           </div>
         </div>
@@ -1950,20 +1997,20 @@ export function DropComposer({
             void pickClip(null);
           }}
           className="absolute end-3 top-3 flex size-8 items-center justify-center rounded-full bg-[rgb(8_8_12_/_0.55)] text-white backdrop-blur-sm transition-transform duration-150 hover:scale-[1.06]"
-          aria-label="Remove clip"
-          title="Remove clip"
+          aria-label={tr("Remove clip")}
+          title={tr("Remove clip")}
         >
           <X className="size-4" aria-hidden />
         </button>
         {reading ? (
           <span className="absolute inset-x-0 top-0 flex items-center justify-center gap-2 bg-[rgb(8_8_12_/_0.6)] py-1.5 text-[11.5px] font-semibold text-white">
             <Loader2 className="size-3.5 animate-spin" aria-hidden />
-            Reading the clip...
+            {tr("Reading the clip...")}
           </span>
         ) : null}
         {clipOver ? (
           <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[rgb(8_8_12_/_0.45)] text-[12.5px] font-semibold text-white">
-            Drop the clip or its cover
+            {tr("Drop the clip or its cover")}
           </span>
         ) : null}
       </div>
@@ -1991,7 +2038,7 @@ export function DropComposer({
               className="min-w-0 flex-1 text-left"
             >
               <span className="block text-[12px] font-bold text-ink">
-                Showcase
+                {tr("Showcase")}
               </span>
               <span className="mt-0.5 block truncate text-[10.5px] text-dim">
                 {showcase
@@ -2003,8 +2050,8 @@ export function DropComposer({
               <button
                 type="button"
                 onClick={() => setShowcase(null)}
-                aria-label="Take the product off"
-                title="Take the product off"
+                aria-label={tr("Take the product off")}
+                title={tr("Take the product off")}
                 className="inline-flex size-8 flex-none items-center justify-center rounded-full text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
               >
                 <X className="size-4" aria-hidden />
@@ -2080,10 +2127,10 @@ export function DropComposer({
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[12px] font-bold text-ink">
-              Mark as sensitive
+              {tr("Mark as sensitive")}
             </span>
             <span className="mt-0.5 block text-[10.5px] leading-[1.45] text-dim">
-              Adult, violent or graphic. Readers are asked before it is drawn.
+              {tr("Adult, violent or graphic. Readers are asked before it is drawn.")}
             </span>
           </span>
           <span
@@ -2138,7 +2185,7 @@ export function DropComposer({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[12px] font-bold text-ink">
-                  For kids
+                  {tr("For kids")}
                 </span>
                 <span className="mt-0.5 block text-[10.5px] leading-[1.45] text-dim">
                   {sensitive
@@ -2219,13 +2266,13 @@ export function DropComposer({
         ) : null}
       </div>
       <div className="flex shrink-0 gap-2">
-        {!sound && !video && !vibe && !clip ? (
-          <Button variant="ghost" size="sm" type="button" onClick={() => setEditing(true)}>
-            Open editor
+        {!sound && !video && !vibe ? (
+          <Button variant="ghost" size="sm" type="button" onClick={openStudio}>
+            {tr("Open editor")}
           </Button>
         ) : null}
         <Button variant="ghost" size="sm" onClick={onClose}>
-          Cancel
+          {tr("Cancel")}
         </Button>
         <Button
           type="submit"
@@ -2250,6 +2297,57 @@ export function DropComposer({
     </div>
   );
 
+  function openStudio() {
+    clipStage.current?.pause();
+    setClipPlaying(false);
+    if (!studio) {
+      navigate("/studio");
+      return;
+    }
+    studio.launch(clip ? [clip] : [], ({ file, cover: still, seconds, pieces, words, voice, look }) => {
+      clipGeneration.current += 1;
+      setReading(false);
+      if (clip && clip !== file) void releaseExportFile(clip).catch(() => undefined);
+      // Invalidate any cover decode/recrop that was still running in
+      // the composer while the editor was open. The editor result is
+      // now the only authoritative cover for this clip.
+      coverGeneration.current += 1;
+      setClip(file);
+      setPreviewClip(file);
+      setClipSpan(seconds);
+      setEditedAt(Date.now());
+      setSummary(
+        [
+          `${pieces} ${pieces === 1 ? "clip" : "clips"}`,
+          words ? `${words} over it` : "",
+          voice ? "voiceover" : "",
+          look !== "original" ? "a look" : "",
+          duration(seconds),
+        ].filter(Boolean),
+      );
+      if (still) {
+        // Keep the imperative ref in sync immediately; the state
+        // effect runs after this callback and a queued cover probe
+        // must not observe the previous publishing asset in between.
+        coverRef.current = still;
+        coverSource.current = still;
+        setCoverFrame("video");
+        setCover(still);
+      } else {
+        // ClipEditor deliberately returns null when an existing cover
+        // became stale after timeline/canvas edits. Do not retain the
+        // old cover in the publishing composer, otherwise the publish
+        // step can silently upload a frame that no longer matches the
+        // exported video.
+        coverRef.current = null;
+        coverSource.current = null;
+        coverGeneration.current += 1;
+        setCover(null);
+      }
+    });
+  }
+
+  if (studio?.editing) return null;
   if (sound) {
     return (
       <>
@@ -2287,10 +2385,17 @@ export function DropComposer({
                     time={previewTime}
                     total={previewTotal}
                     playing={audioPlaying}
-                    onCover={(file) => setCover(file)}
+                    // Keep the compact preview picker on the same validated
+                    // cover path as the main composer picker. Directly
+                    // assigning the file skipped size/type checks and left
+                    // coverSource unset, so later aspect/filter recropping
+                    // could operate on stale or missing source data.
+                    onCover={(file) => void pickCover(file)}
                     onRemoveCover={() => {
                       autoCover.current = null;
                       coverRef.current = null;
+                      coverSource.current = null;
+                      coverGeneration.current += 1;
                       setCover(null);
                     }}
                     onDuration={setProbedDuration}
@@ -2319,7 +2424,7 @@ export function DropComposer({
                           onClick={() => pickAudio(null)}
                           className="shrink-0 text-[11.5px] font-medium text-accent transition-colors duration-150 hover:underline"
                         >
-                          Change
+                          {tr("Change")}
                         </button>
                       </div>
                     </div>
@@ -2328,7 +2433,7 @@ export function DropComposer({
                       <div className="flex flex-wrap items-center gap-2">
                         <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-accent px-4 text-[12px] font-semibold text-on-accent transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] focus-within:ring-2 focus-within:ring-accent/40 focus-within:ring-offset-2 focus-within:ring-offset-card">
                           <Upload className="size-[15px]" aria-hidden />
-                          Upload
+                          {tr("Upload")}
                           <input
                             type="file"
                             accept="audio/*"
@@ -2345,11 +2450,11 @@ export function DropComposer({
                           className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-card px-4 text-[12px] font-medium text-ink transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                         >
                           <Mic className="size-[15px]" aria-hidden />
-                          Record
+                          {tr("Record")}
                         </button>
                       </div>
                       <p className="mt-2 text-[11px] text-dim">
-                        Any audio file · up to 200 MB
+                        {tr("Any audio file · up to 200 MB")}
                       </p>
                     </div>
                   )}
@@ -2357,7 +2462,7 @@ export function DropComposer({
 
                 <label className="block">
                   <span className="flex items-baseline justify-between gap-2">
-                    <span className="text-[12px] font-medium">Title</span>
+                    <span className="text-[12px] font-medium">{tr("Title")}</span>
                     <span className="text-[11px] tabular-nums text-dim">
                       {title.length}/140
                     </span>
@@ -2366,13 +2471,13 @@ export function DropComposer({
                     value={title}
                     onChange={(event) => setTitle(event.target.value)}
                     maxLength={140}
-                    placeholder="Give this audio a title"
+                    placeholder={tr("Give this sound a title")}
                     className="mt-0.5 w-full rounded-lg border border-line bg-card px-4 py-2 text-[14px] text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
                   />
                 </label>
 
                 <div>
-                  <p className="mb-1.5 text-[12px] font-medium">Category</p>
+                  <p className="mb-1.5 text-[12px] font-medium">{tr("Category")}</p>
                   <div className="flex flex-wrap gap-1.5">
                     {soundKinds.map((kind) => (
                       <button
@@ -2408,13 +2513,13 @@ export function DropComposer({
                           className="size-4 shrink-0 text-accent"
                           aria-hidden
                         />
-                        Playlists
+                        {tr("Playlists")}
                       </span>
 
                       <span className="block truncate text-[11px] text-dim">
                         {pickedPlaylists.length
                           ? `${pickedPlaylists.length} chosen`
-                          : "Save this audio onto your own playlists"}
+                          : "Save this sound onto your own playlists"}
                       </span>
                     </span>
                     <ChevronDown
@@ -2430,7 +2535,7 @@ export function DropComposer({
                     <div className="border-t border-line p-2">
                       {shelves.isLoading ? (
                         <p className="px-2 py-1.5 text-[11.5px] text-dim">
-                          Loading your playlists...
+                          {tr("Loading your playlists...")}
                         </p>
                       ) : myPlaylists.length ? (
                         <div className="max-h-[220px] overflow-y-auto">
@@ -2486,7 +2591,7 @@ export function DropComposer({
                         </div>
                       ) : (
                         <p className="px-2 py-1.5 text-[11.5px] text-dim">
-                          You have no playlists yet.
+                          {tr("You have no playlists yet.")}
                         </p>
                       )}
 
@@ -2497,7 +2602,7 @@ export function DropComposer({
                             setPlaylistName(event.target.value)
                           }
                           maxLength={80}
-                          placeholder="New playlist"
+                          placeholder={tr("New playlist")}
                           onKeyDown={(event) => {
                             if (event.key === "Enter") {
                               event.preventDefault();
@@ -2512,7 +2617,7 @@ export function DropComposer({
                           disabled={!playlistName.trim() || makingPlaylist}
                           className="inline-flex h-9 shrink-0 items-center justify-center rounded-lg border border-line bg-card px-3 text-[11.5px] font-medium text-ink transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] disabled:opacity-50"
                         >
-                          Create
+                          {tr("Create")}
                         </button>
                       </div>
                     </div>
@@ -2580,11 +2685,10 @@ export function DropComposer({
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5 text-[11.5px] font-extrabold">
-                      <ShieldAlert className="size-3.5" /> Mark as sensitive
+                      <ShieldAlert className="size-3.5" /> {tr("Mark as sensitive")}
                     </span>
                     <span className="mt-0.5 block text-[10px] text-dim">
-                      Adult, violent or graphic. Readers are asked before it is
-                      drawn.
+                      {tr("Adult, violent or graphic. Readers are asked before it is drawn.")}
                     </span>
                   </span>
                 </button>
@@ -2622,7 +2726,7 @@ export function DropComposer({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-1.5 text-[11.5px] font-extrabold">
-                        <Baby className="size-3.5" /> For kids
+                        <Baby className="size-3.5" /> {tr("For kids")}
                       </span>
                       <span className="mt-0.5 block text-[10px] text-dim">
                         {sensitive
@@ -2641,14 +2745,14 @@ export function DropComposer({
                     aria-hidden
                   />
                   <p className="text-[11.5px] leading-[1.45] text-dim">
-                    A drop is public: anybody can read it, and it stays up until
-                    you take it down.
+                    {tr("A drop is public: anybody can read it, and it stays up until you take it down.")}
                   </p>
                 </div>
 
                 {error ? (
                   <p className="rounded-[10px] bg-[color-mix(in_srgb,var(--bad)_8%,transparent)] px-3 py-2 text-[11px] text-[var(--bad)]">
-                    {error}
+                    <span>{error}</span>
+                    {!busy ? <button type="submit" className="ml-2 font-semibold underline" aria-label={tr("Retry publishing")}>{tr("Retry")}</button> : null}
                   </p>
                 ) : null}
               </div>
@@ -2705,8 +2809,8 @@ export function DropComposer({
                     void pickClip(null);
                   }}
                   className="absolute end-2 top-2 flex size-8 items-center justify-center rounded-full bg-[#13131A]/75 text-white backdrop-blur"
-                  aria-label="Remove clip"
-                  title="Remove clip"
+                  aria-label={tr("Remove clip")}
+                  title={tr("Remove clip")}
                 >
                   <X className="size-4" aria-hidden />
                 </button>
@@ -2757,7 +2861,7 @@ export function DropComposer({
                           onClick={() => pickAudio(null)}
                           className="shrink-0 text-[11.5px] font-medium text-accent transition-colors duration-150 hover:underline"
                         >
-                          Change
+                          {tr("Change")}
                         </button>
                       </div>
                     </>
@@ -2776,15 +2880,15 @@ export function DropComposer({
                         ))}
                       </div>
                       <p className="mt-3 text-center text-[14px] font-semibold">
-                        Put up a sound
+                        {tr("Put up a sound")}
                       </p>
                       <p className="mt-0.5 text-center text-[11.5px] leading-[1.4] text-dim">
-                        Record one here, or choose a file from this device.
+                        {tr("Record one here, or choose a file from this device.")}
                       </p>
                       <div className="mt-3.5 flex flex-wrap items-center justify-center gap-2">
                         <label className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full bg-accent px-4 text-[12px] font-semibold text-on-accent transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98] focus-within:ring-2 focus-within:ring-accent/40 focus-within:ring-offset-2 focus-within:ring-offset-card">
                           <Upload className="size-[15px]" aria-hidden />
-                          Upload
+                          {tr("Upload")}
                           <input
                             type="file"
                             accept="audio/*"
@@ -2801,11 +2905,11 @@ export function DropComposer({
                           className="inline-flex h-9 items-center gap-1.5 rounded-full border border-line bg-card px-4 text-[12px] font-medium text-ink transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                         >
                           <Mic className="size-[15px]" aria-hidden />
-                          Record
+                          {tr("Record")}
                         </button>
                       </div>
                       <p className="mt-2.5 text-center text-[10.5px] text-dim">
-                        Any audio file · up to 200 MB
+                        {tr("Any audio file · up to 200 MB")}
                       </p>
                     </div>
                   )}
@@ -2814,7 +2918,7 @@ export function DropComposer({
                 <div className="space-y-3 border-t border-line px-3 py-3 sm:px-4">
                   <label className="block">
                     <span className="mb-1.5 flex items-baseline justify-between gap-2">
-                      <span className="text-[12px] font-medium">Title</span>
+                      <span className="text-[12px] font-medium">{tr("Title")}</span>
                       <span className="text-[11px] tabular-nums text-dim">
                         {title.length}/140
                       </span>
@@ -2823,13 +2927,13 @@ export function DropComposer({
                       value={title}
                       onChange={(event) => setTitle(event.target.value)}
                       maxLength={140}
-                      placeholder="Give this audio a title"
+                      placeholder={tr("Give this sound a title")}
                       className="w-full rounded-control border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-10 py-2 text-[13px]"
                     />
                   </label>
 
                   <div>
-                    <p className="mb-1.5 text-[12px] font-medium">Category</p>
+                    <p className="mb-1.5 text-[12px] font-medium">{tr("Category")}</p>
                     <div className="flex flex-wrap gap-1.5">
                       {soundKinds.map((kind) => (
                         <button
@@ -2864,11 +2968,11 @@ export function DropComposer({
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="text-[12px] font-medium">
-                        Cover{" "}
-                        <span className="font-normal text-dim">optional</span>
+                        {tr("Cover")}{" "}
+                        <span className="font-normal text-dim">{tr("optional")}</span>
                       </p>
                       <p className="text-[11px] text-dim">
-                        The picture the sound wears
+                        {tr("The picture the sound wears")}
                       </p>
                     </div>
                     <label className="inline-flex h-8 shrink-0 cursor-pointer items-center rounded-full border border-line bg-card px-3 text-[11.5px] font-medium text-dim transition-colors duration-150 hover:text-ink focus-within:ring-2 focus-within:ring-accent/40">
@@ -2878,7 +2982,7 @@ export function DropComposer({
                         accept="image/*"
                         className="sr-only"
                         onChange={(event) => {
-                          setCover(event.target.files?.[0] ?? null);
+                          void pickCover(event.target.files?.[0] ?? null);
                           event.target.value = "";
                         }}
                       />
@@ -2889,10 +2993,12 @@ export function DropComposer({
                         onClick={() => {
                           autoCover.current = null;
                           coverRef.current = null;
+                          coverSource.current = null;
+                          coverGeneration.current += 1;
                           setCover(null);
                         }}
-                        aria-label="Remove cover"
-                        title="Remove cover"
+                        aria-label={tr("Remove cover")}
+                        title={tr("Remove cover")}
                         className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink"
                       >
                         <X className="size-4" />
@@ -2916,12 +3022,12 @@ export function DropComposer({
                   />
                   <span className="min-w-0 flex-1">
                     <span className="block text-[12.5px] font-medium">
-                      Playlists
+                      {tr("Playlists")}
                     </span>
                     <span className="block truncate text-[11px] text-dim">
                       {pickedPlaylists.length
                         ? `${pickedPlaylists.length} chosen`
-                        : "Save this audio onto your own playlists"}
+                        : "Save this sound onto your own playlists"}
                     </span>
                   </span>
                   <ChevronDown
@@ -2937,7 +3043,7 @@ export function DropComposer({
                   <div className="border-t border-line p-2">
                     {shelves.isLoading ? (
                       <p className="px-2 py-1.5 text-[11.5px] text-dim">
-                        Loading your playlists...
+                        {tr("Loading your playlists...")}
                       </p>
                     ) : myPlaylists.length ? (
                       <div className="max-h-[220px] overflow-y-auto">
@@ -2993,7 +3099,7 @@ export function DropComposer({
                       </div>
                     ) : (
                       <p className="px-2 py-1.5 text-[11.5px] text-dim">
-                        You have no playlists yet.
+                        {tr("You have no playlists yet.")}
                       </p>
                     )}
 
@@ -3004,7 +3110,7 @@ export function DropComposer({
                           setPlaylistName(event.target.value)
                         }
                         maxLength={80}
-                        placeholder="New playlist"
+                        placeholder={tr("New playlist")}
                         onKeyDown={(event) => {
                           if (event.key === "Enter") {
                             event.preventDefault();
@@ -3019,7 +3125,7 @@ export function DropComposer({
                         disabled={!playlistName.trim() || makingPlaylist}
                         className="inline-flex h-9 shrink-0 items-center justify-center rounded-full border border-line bg-card px-3 text-[11.5px] font-medium text-ink transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] disabled:opacity-50"
                       >
-                        Create
+                        {tr("Create")}
                       </button>
                     </div>
                   </div>
@@ -3043,7 +3149,7 @@ export function DropComposer({
                     />
                     {index === 0 && pictures.length > 1 ? (
                       <span className="absolute start-1 top-1 rounded-full bg-black/70 px-1.5 py-0.5 text-[8.5px] font-bold text-white">
-                        First
+                        {tr("First")}
                       </span>
                     ) : null}
                     <button
@@ -3064,7 +3170,7 @@ export function DropComposer({
                 {pictures.length < GALLERY ? (
                   <label className="flex h-[104px] cursor-pointer flex-col items-center justify-center gap-1 rounded-[10px] border border-dashed border-line text-dim transition hover:text-ink">
                     <Plus className="size-4" />
-                    <span className="text-[9px] font-bold">Add</span>
+                    <span className="text-[9px] font-bold">{tr("Add")}</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -3097,7 +3203,7 @@ export function DropComposer({
               </div>
               {pictures.length > 1 ? (
                 <p className="mt-1.5 text-[9.5px] text-dim">
-                  {pictures.length} pictures page behind the first.{" "}
+                  {pictures.length} {tr("pictures page behind the first.")}{" "}
                   {pictures.length === GALLERY
                     ? "That is as many as one drop carries."
                     : `${GALLERY - pictures.length} more would fit.`}
@@ -3110,7 +3216,7 @@ export function DropComposer({
             <div className="rounded-[14px] border border-line bg-[color-mix(in_srgb,var(--accent)_5%,var(--card))] p-3">
               <div className="flex items-center justify-between">
                 <p className="flex items-center gap-1.5 text-[11px] font-extrabold">
-                  <BarChart3 className="size-3.5 text-accent" /> Poll answers
+                  <BarChart3 className="size-3.5 text-accent" /> {tr("Poll answers")}
                 </p>
                 <span className="text-[9px] text-dim">
                   {hours === null
@@ -3184,7 +3290,7 @@ export function DropComposer({
                       setOptions([...options, { text: "", image: null }])
                     }
                   >
-                    <Plus className="size-3" /> Add answer
+                    <Plus className="size-3" /> {tr("Add answer")}
                   </button>
                 ) : null}
                 <div className="ml-auto flex items-center gap-1.5">
@@ -3217,11 +3323,11 @@ export function DropComposer({
                       onChange={(event) => setMultiple(event.target.checked)}
                       className="accent-[var(--accent)]"
                     />
-                    Allow more than one
+                    {tr("Allow more than one")}
                   </label>
                 ) : (
                   <span className="text-[10px] text-dim">
-                    Answers are put in order, so one answer is the rule.
+                    {tr("Answers are put in order, so one answer is the rule.")}
                   </span>
                 )}
                 <div className="ml-auto flex flex-wrap gap-1.5">
@@ -3265,7 +3371,7 @@ export function DropComposer({
               {!vibe && !sound && !note && !wantsClip && !video ? (
                 <label className="inline-flex min-h-[34px] items-center gap-[0.4rem] whitespace-nowrap rounded-full border border-line bg-card px-[0.8rem] text-[0.78rem] font-bold text-dim data-[active=true]:border-accent data-[active=true]:bg-accent data-[active=true]:text-on-accent cursor-pointer">
                   <ImagePlus className="size-3.5" />
-                  Photo
+                  {tr("Photo")}
                   <input
                     type="file"
                     accept="image/*"
@@ -3284,13 +3390,13 @@ export function DropComposer({
           {plainDrop || wantsClip ? (
             <label className="block">
               <span className="mb-2 block text-[12px] font-semibold text-dim">
-                Place <span className="font-normal">optional</span>
+                {tr("Place")} <span className="font-normal">{tr("optional")}</span>
               </span>
               <input
                 value={place}
                 onChange={(event) => setPlace(event.target.value)}
                 maxLength={60}
-                placeholder="Where was this?"
+                placeholder={tr("Where was this?")}
                 className="w-full rounded-control border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-10 py-2 text-[12px]"
               />
             </label>
@@ -3305,8 +3411,8 @@ export function DropComposer({
                   type="button"
                   className="inline-flex flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] size-8"
                   onClick={() => setTrack(null)}
-                  aria-label="Remove the sound"
-                  title="Remove the sound"
+                  aria-label={tr("Remove the sound")}
+                  title={tr("Remove the sound")}
                 >
                   <X className="size-4" />
                 </button>
@@ -3315,7 +3421,7 @@ export function DropComposer({
                 value={trackTitle}
                 onChange={(event) => setTrackTitle(event.target.value)}
                 maxLength={120}
-                placeholder="What is it called?"
+                placeholder={tr("What is it called?")}
                 className="w-full rounded-control border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none mt-2 min-h-9 py-1.5 text-[12px]"
               />
             </div>
@@ -3341,7 +3447,8 @@ export function DropComposer({
 
           {error && !(video && !clipUrl) ? (
             <p className="rounded-[10px] bg-[color-mix(in_srgb,var(--bad)_8%,transparent)] px-3 py-2 text-[11px] text-[var(--bad)]">
-              {error}
+              <span>{error}</span>
+              {!busy ? <button type="submit" className="ml-2 font-semibold underline" aria-label={tr("Retry publishing")}>{tr("Retry")}</button> : null}
             </p>
           ) : null}
         </form>
@@ -3369,57 +3476,19 @@ export function DropComposer({
           setPlaceOpen(false);
         }}
       />
-      {editing ? (
-        <Suspense fallback={<div role="status" className="fixed inset-0 z-[80] grid place-items-center bg-black/30 p-6 text-sm text-white">Loading editor…</div>}>
-          <ClipEditor
-            open
-            files={editFiles}
-            onClose={() => setEditing(false)}
-            onDone={({
-              file,
-              cover: still,
-              seconds,
-              pieces,
-              words,
-              voice,
-              look,
-            }) => {
-              setClip(file);
-              setPreviewClip(file);
-              setClipSpan(0);
-              setEditedAt(Date.now());
-              setSummary(
-                [
-                  `${pieces} ${pieces === 1 ? "clip" : "clips"}`,
-                  words ? `${words} over it` : "",
-                  voice ? "voiceover" : "",
-                  look !== "original" ? "a look" : "",
-                  duration(seconds),
-                ].filter(Boolean),
-              );
-              if (still) {
-                coverSource.current = still;
-                setCoverFrame("video");
-                setCover(still);
-              }
-              setEditing(false);
-            }}
-          />
-        </Suspense>
-      ) : null}
       <Modal
         open={Boolean(previewClip)}
         onClose={() => setPreviewClip(null)}
-        title="Preview edited clip"
+        title={tr("Preview edited clip")}
         description="Review the exported result before publishing."
         size="md"
         footer={
           <div className="flex items-center justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={() => setPreviewClip(null)}>
-              Close preview
+              {tr("Close preview")}
             </Button>
             <Button size="sm" onClick={() => setPreviewClip(null)}>
-              Use this clip
+              {tr("Use this clip")}
             </Button>
           </div>
         }
@@ -3430,7 +3499,7 @@ export function DropComposer({
             controls
             playsInline
             className="max-h-[62vh] w-full rounded-lg bg-black"
-            aria-label="Edited clip preview"
+            aria-label={tr("Edited clip preview")}
           />
         ) : null}
         {previewClip ? <p className="mt-2 text-[11px] text-dim">{previewClip.name}</p> : null}
@@ -3461,11 +3530,11 @@ function ShowcasePicker({
   );
 
   return (
-    <Modal open={open} onClose={onClose} title="Showcase" size="sm">
+    <Modal open={open} onClose={onClose} title={tr("Showcase")} size="sm">
       <div className="pb-2">
         {mine.isLoading ? (
           <p className="px-3 py-4 text-[13px] text-dim">
-            Reading your shelf...
+            {tr("Reading your shelf...")}
           </p>
         ) : rows.length ? (
           <>
@@ -3504,17 +3573,17 @@ function ShowcasePicker({
                 className="mt-1 flex w-full items-center gap-2.5 rounded-[12px] px-3 py-2.5 text-left text-[13px] font-medium text-dim transition-colors hover:bg-ink-5"
               >
                 <X className="size-4" aria-hidden />
-                Take it off this post
+                {tr("Take it off this post")}
               </button>
             ) : null}
           </>
         ) : (
           <>
             <p className="px-3 pt-3 text-[13.5px] font-semibold text-ink">
-              No showcases yet
+              {tr("No showcases yet")}
             </p>
             <p className="px-3 pb-3 pt-1 text-[12px] text-dim">
-              Make one on your profile, then come back here.
+              {tr("Make one on your profile, then come back here.")}
             </p>
           </>
         )}

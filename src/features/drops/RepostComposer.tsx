@@ -16,6 +16,7 @@ import {
   repostTrouble,
 } from "./model";
 import type { Drop } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 const THOUGHTS_MAX = 500;
 
@@ -98,7 +99,7 @@ export function RepostComposer({
         {loading ? (
           <div className="flex flex-col items-center gap-3 py-7">
             <Spinner className="size-6 text-accent" />
-            <p className="text-[13px] text-dim">Loading</p>
+            <p className="text-[13px] text-dim">{tr("Loading")}</p>
           </div>
         ) : trouble ? (
           <div className="flex flex-col items-center gap-2 py-4">
@@ -108,7 +109,7 @@ export function RepostComposer({
               onClick={() => void load()}
               className="text-[13.5px] font-bold text-accent hover:underline"
             >
-              Try again
+              {tr("Try again")}
             </button>
           </div>
         ) : (
@@ -155,7 +156,7 @@ export function RepostComposer({
               className="mt-3.5 block text-[12px] font-bold text-dim"
               htmlFor={field}
             >
-              Thoughts
+              {tr("Thoughts")}
             </label>
             <textarea
               id={field}
@@ -164,12 +165,12 @@ export function RepostComposer({
               disabled={sending}
               rows={3}
               maxLength={THOUGHTS_MAX}
-              placeholder="Say something about this…"
+              placeholder={tr("Say something about this…")}
               className="mt-1.5 block max-h-40 min-h-[92px] w-full resize-y rounded-[14px] border border-line bg-card px-3.5 py-2.5 text-[15px] leading-[1.4] text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim focus:border-accent focus:shadow-field-focus focus:outline-none disabled:opacity-60"
             />
             <div className="mt-1 flex items-start justify-between gap-3">
               <p className="text-[12px] leading-[1.35] text-dim">
-                Leave empty for a plain repost.
+                {tr("Leave empty for a plain repost.")}
               </p>
               <p className="num shrink-0 text-[12px] text-dim">
                 {text.length}/{THOUGHTS_MAX}

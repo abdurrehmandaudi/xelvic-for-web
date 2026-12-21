@@ -4,6 +4,7 @@ import { Flag, Star } from "lucide-react";
 import { KID, KidTimer, kidHeading } from "@/features/kids/style";
 import { mazeSeconds, mazeStars, mazePlan } from "@/features/kids/tuning";
 import type { KidGameProps } from "@/features/kids/games/types";
+import { tr } from "@/i18n/live";
 
 const KID_STAR = "/kids/kid_star.png";
 const TRAIL_WASH = "rgba(47, 107, 255, 0.15)";
@@ -424,12 +425,12 @@ function MazeBoard({ level, onFinish, onTimeout }: KidGameProps) {
 
   return (
     <div
-      className="mx-auto flex w-full max-w-[640px] flex-col px-4 pb-6 pt-1"
+      className="mx-auto flex w-full max-w-[880px] flex-1 flex-col justify-center px-2 pb-2 pt-1"
       style={{ minHeight: "calc(100dvh - 7rem)" }}
     >
       <div className="flex min-h-11 items-center justify-between gap-2">
         <p className="min-w-0 flex-1" style={kidHeading(18)}>
-          Walk to the flag
+          {tr("Walk to the flag")}
         </p>
         {maze.keys.length > 0 ? (
           <span
@@ -457,7 +458,7 @@ function MazeBoard({ level, onFinish, onTimeout }: KidGameProps) {
             <div
               dir="ltr"
               role="application"
-              aria-label="Maze board"
+              aria-label={tr("Maze board")}
               className="relative select-none focus-visible:ring-2 focus-visible:outline-none"
               style={{ width: side, height: side, touchAction: "none" }}
               onPointerDown={press}

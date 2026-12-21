@@ -11,6 +11,7 @@ import {
   PlusCircle,
   UserPlus,
 } from "lucide-react";
+import { tr } from "@/i18n/live";
 
 /**
  * The private-profile question, in the app's own two halves.
@@ -41,13 +42,13 @@ export function PrivacyConfirm({
   const shelves: { icon: ReactNode; label: string; text: string }[] = [
     { icon: <Grid2x2 className="size-[17px]" />, label: "Drops", text: "Leave the feed, search and hashtags." },
     { icon: <PlayCircle className="size-[17px]" />, label: "Vibes", text: "Leave the shelf and stop playing for new people." },
-    { icon: <AudioLines className="size-[17px]" />, label: "Audio", text: "Leave the sound boards and any playlist drawn from them." },
+    { icon: <AudioLines className="size-[17px]" />, label: "Wave", text: "Leave the sound boards and any playlist drawn from them." },
     { icon: <Bolt className="size-[17px]" />, label: "Moments", text: "Only people you have accepted can open them." },
   ];
   const opening: { icon: ReactNode; label: string; text: string }[] = [
-    { icon: <Globe className="size-[17px]" />, label: "Anyone can see", text: "Drops, vibes and audio go back on every shelf." },
+    { icon: <Globe className="size-[17px]" />, label: "Anyone can see", text: "Drops, vibes and Waves go back on every shelf." },
     { icon: <UserPlus className="size-[17px]" />, label: "Anyone can keep you", text: "New people keep you straight away, with no request." },
-    { icon: <PlusCircle className="size-[17px]" />, label: "Posting opens again", text: "You can put up new drops, vibes and audio." },
+    { icon: <PlusCircle className="size-[17px]" />, label: "Posting opens again", text: "You can put up new drops, vibes and Waves." },
   ];
   return (
     <div className="px-5 pb-4 pt-6">
@@ -76,8 +77,7 @@ export function PrivacyConfirm({
           <div className="flex items-start gap-2">
             <Info className="mt-0.5 size-[15px] shrink-0 text-[color-mix(in_srgb,var(--ink)_45%,transparent)]" />
             <p className="text-[12px] leading-[1.5] text-[color-mix(in_srgb,var(--ink)_45%,transparent)]">
-              While private you cannot post new drops, vibes or audio. Your profile, name and photo stay
-              visible, and new people can ask to keep you.
+              {tr("While private you cannot post new drops, vibes or Waves. Your profile, name and photo stay visible, and new people can ask to keep you.")}
             </p>
           </div>
         </div>

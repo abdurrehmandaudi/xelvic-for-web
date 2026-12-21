@@ -12,6 +12,7 @@ import { cn } from "@/utils/cn";
 import { count, duration } from "@/utils/format";
 import { usePlayer } from "@/hooks/usePlayer";
 import type { CoverRef, Track } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 interface ArtistTrack {
   id: string;
@@ -145,7 +146,7 @@ function SongRow({
         </span>
       </button>
       <span className="hidden shrink-0 text-[11px] tabular-nums text-dim sm:block">
-        {count(track.plays ?? 0)} plays
+        {count(track.plays ?? 0)} {tr("plays")}
       </span>
       <span className="shrink-0 text-[11px] tabular-nums text-dim">
         {duration(track.seconds ?? 0)}
@@ -298,7 +299,7 @@ export function ArtistPage() {
         <button
           type="button"
           onClick={() => navigate(-1)}
-          aria-label="Back" title="Back"
+          aria-label={tr("Back")} title={tr("Back")}
           className="absolute left-3 top-3 z-10 flex size-9 items-center justify-center rounded-full border border-white/20 bg-black/25 text-white backdrop-blur-md transition-colors duration-150 hover:bg-black/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
         >
           <ChevronLeft className="size-5" aria-hidden />
@@ -312,13 +313,13 @@ export function ArtistPage() {
             className="shadow-[0_24px_60px_-30px_color-mix(in_srgb,var(--ink)_75%,transparent)]"
           />
           <div className="min-w-0 flex-1">
-            <p className="text-[11.5px] font-medium text-white/65">Artist</p>
+            <p className="text-[11.5px] font-medium text-white/65">{tr("Artist")}</p>
             <h1 className="mt-0.5 text-[30px] font-extrabold leading-[1.06] tracking-[-0.04em] sm:text-[38px]">
               {name}
             </h1>
             <p className="mt-2 text-[12.5px] text-white/65">
               {count(totalTracks)} {totalTracks === 1 ? "track" : "tracks"} ·{" "}
-              {count(totalPlays)} plays
+              {count(totalPlays)} {tr("plays")}
             </p>
             <button
               type="button"
@@ -347,14 +348,14 @@ export function ArtistPage() {
       {!tracks.length ? (
         <EmptyState
           icon={<ListMusic className="size-6" />}
-          title="Nothing here yet"
+          title={tr("Nothing here yet")}
           body="This artist has no tracks in the catalogue."
         />
       ) : (
         <>
           <section className="px-3 pt-4">
             <h2 className="px-2 pb-1 text-[16px] font-extrabold tracking-[-0.2px]">
-              Songs
+              {tr("Songs")}
             </h2>
             {tracks.map((track, index) => (
               <SongRow
@@ -369,7 +370,7 @@ export function ArtistPage() {
           {mostPlayed.length > 1 ? (
             <section className="mt-7">
               <h2 className="px-5 pb-2.5 text-[16px] font-extrabold tracking-[-0.2px]">
-                Most played
+                {tr("Most played")}
               </h2>
               <div className="no-scrollbar flex gap-3 overflow-x-auto px-5 pb-1">
                 {mostPlayed.map((track) => (
@@ -387,7 +388,7 @@ export function ArtistPage() {
           {alsoLike.length ? (
             <section className="mt-7">
               <h2 className="px-5 pb-2.5 text-[16px] font-extrabold tracking-[-0.2px]">
-                You may also like
+                {tr("You may also like")}
               </h2>
               <div className="no-scrollbar flex gap-3 overflow-x-auto px-5 pb-1">
                 {alsoLike.map((track) => (

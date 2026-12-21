@@ -1,7 +1,8 @@
 import type { AudioSample, AudioSampleSink, Input } from "mediabunny";
-import { audioEnvelope } from "./audioEnvelope";
 import { prepareLayerGain, prepareLayerPan } from "./layerGain";
 import type { Layer } from "./doc";
+import { duckingMultiplier } from "./audioDucking";
+import { createAudioProcessorState, processStereoBlock } from "./audioProcessing";
 
 type Media = typeof import("mediabunny");
 
@@ -34,8 +35,9 @@ class LayerCursor {
   private ended = false;
   private readonly gainAt;
   private readonly panAt;
+  private readonly processingState = createAudioProcessorState();
 
-  constructor(private readonly layer: Layer, private readonly origin: number, private readonly iterator: AsyncGenerator<AudioSample, void, unknown>) {
+  constructor(private readonly layer: Layer, private readonly origin: number, private readonly iterator: AsyncGenerator<AudioSample, void, unknown>, private readonly duckVoice: Pick<Layer, "id" | "at" | "seconds"> | null, private readonly duckEnabled: boolean) {
     this.gainAt = prepareLayerGain(layer);
     this.panAt = prepareLayerPan(layer);
   }
@@ -74,18 +76,28 @@ class LayerCursor {
         sample.copyTo(data, { planeIndex: channel, format: "f32-planar", frameOffset: sourceFirst, frameCount: sourceCount });
         return data;
       });
-      if (planes.length === 1) planes.push(planes[0]);
+      // Keep mono channels independent for the stateful DSP pass. Reusing the
+      // same array lets the right-channel write feed back into the left pass.
+      if (planes.length === 1) planes.push(new Float32Array(planes[0]));
       const mapped = [new Float32Array(end - offset), new Float32Array(end - offset)];
       for (let i = offset; i < end; i += 1) {
         const t = this.origin + (this.layer.sourceStart ?? 0) + timestamp + i / rate - this.layer.at;
         const sourceIndex = Math.max(0, Math.min(sourceCount - 1, Math.floor((t - sample.timestamp) * sample.sampleRate + 1e-7) - sourceFirst));
         mapped[0][i - offset] = planes[0][sourceIndex]; mapped[1][i - offset] = planes[1][sourceIndex];
       }
-      const pan = this.panAt(timestamp + offset / rate);
-      const left = pan > 0 ? 1 - pan : 1;
-      const right = pan < 0 ? 1 + pan : 1;
-      for (let i = 0; i < mapped[0].length; i += 1) { mapped[0][i] *= left; mapped[1][i] *= right; }
-      mixPlanarStereo(block, mapped, offset, 0, i => this.gainAt(timestamp + i / rate));
+      // Evaluate pan at every output frame.  Applying one value to the whole
+      // decoder chunk made automation jump at packet/chunk boundaries (and
+      // was especially audible on long clips where a chunk spans seconds).
+      for (let i = 0; i < mapped[0].length; i += 1) {
+        const pan = this.panAt(timestamp + (offset + i) / rate);
+        const left = pan > 0 ? 1 - pan : 1;
+        const right = pan < 0 ? 1 + pan : 1;
+        mapped[0][i] *= left;
+        mapped[1][i] *= right;
+      }
+      processStereoBlock(mapped[0], mapped[1], this.layer.processing, this.processingState);
+      const duck = this.layer.id === this.duckVoice?.id ? 1 : undefined;
+      mixPlanarStereo(block, mapped, offset, 0, i => this.gainAt(timestamp + i / rate) * (duck ?? duckingMultiplier(timestamp + i / rate, this.duckVoice, this.duckEnabled)));
       offset = end;
     }
   }
@@ -93,13 +105,32 @@ class LayerCursor {
   async close(): Promise<void> { this.current?.close(); this.current = null; await this.iterator.return(); }
 }
 
+/** Validate an added audio layer before any decoder or export target is opened. */
+export function validateOfflineLayer(layer: Layer): void {
+  if (!Number.isFinite(layer.at) || layer.at < 0 || !Number.isFinite(layer.seconds) || layer.seconds <= 0) {
+    throw new RangeError("Invalid audio layer timing.");
+  }
+  const sourceStart = layer.sourceStart ?? 0;
+  if (!Number.isFinite(sourceStart) || sourceStart < 0) throw new RangeError("Invalid audio layer source start.");
+  if (layer.sourceDuration != null && (!Number.isFinite(layer.sourceDuration) || layer.sourceDuration <= 0 || sourceStart + layer.seconds > layer.sourceDuration + 1e-7)) {
+    throw new RangeError("Audio layer exceeds its source range.");
+  }
+  if (!Number.isFinite(layer.pan ?? 0) || (layer.pan ?? 0) < -1 || (layer.pan ?? 0) > 1) throw new RangeError("Invalid audio layer pan.");
+  // These constructors validate scalar gain/fade values and every automation
+  // keyframe before the asynchronous decoder path starts.
+  prepareLayerGain(layer);
+  prepareLayerPan(layer);
+}
+
 /** Open bounded decoder streams; inputs are owned and disposed by caller. */
-export async function openOfflineLayers(media: Media, layers: readonly Layer[], inputs: Set<Input>, checkAbort: () => void, masterGain = 1): Promise<{ mix: (block: Float32Array, timestamp: number, rate: number) => Promise<void>; close: () => Promise<void> }> {
+export async function openOfflineLayers(media: Media, layers: readonly Layer[], inputs: Set<Input>, checkAbort: () => void, masterGain = 1, duckVoice: Pick<Layer, "id" | "at" | "seconds"> | null = null, duckEnabled = false): Promise<{ mix: (block: Float32Array, timestamp: number, rate: number) => Promise<void>; close: () => Promise<void> }> {
+  // Reject invalid master gain before any decoder/input is opened.  Waiting
+  // until the first mix block would make a malformed export allocate decoder
+  // resources and then fail late, bypassing the caller's preflight cleanup.
+  if (!Number.isFinite(masterGain) || masterGain < 0 || masterGain > 1) throw new RangeError("Invalid master gain.");
   const entries: { layer: Layer; cursor?: LayerCursor; input?: Input; finished: boolean }[] = layers.map(layer => {
     checkAbort();
-    if (!Number.isFinite(layer.at) || layer.at < 0 || !Number.isFinite(layer.sourceStart ?? 0) || (layer.sourceStart ?? 0) < 0) throw new Error("Invalid audio layer start.");
-    if (!Number.isFinite(layer.pan ?? 0) || (layer.pan ?? 0) < -1 || (layer.pan ?? 0) > 1) throw new Error("Invalid audio layer pan.");
-    audioEnvelope(layer.seconds, layer.gain, layer.fadeIn, layer.fadeOut);
+    validateOfflineLayer(layer);
     return { layer, finished: false };
   });
   const release = async (entry: typeof entries[number]) => {
@@ -132,8 +163,9 @@ export async function openOfflineLayers(media: Media, layers: readonly Layer[], 
             }
             // Container origin preserves delayed audio relative to its video.
             const origin = await input.getFirstTimestamp();
+            if (!Number.isFinite(origin)) throw new Error(`The audio track ${layer.file.name} has an invalid timestamp origin.`);
             const sink: AudioSampleSink = new media.AudioSampleSink(track);
-            entry.cursor = new LayerCursor(layer, origin, sink.samples(origin + (layer.sourceStart ?? 0), origin + (layer.sourceStart ?? 0) + layer.seconds));
+            entry.cursor = new LayerCursor(layer, origin, sink.samples(origin + (layer.sourceStart ?? 0), origin + (layer.sourceStart ?? 0) + layer.seconds), duckVoice, duckEnabled);
           } catch (error) {
             if (layer.optionalAudio) { await release(entry); continue; }
             throw error;

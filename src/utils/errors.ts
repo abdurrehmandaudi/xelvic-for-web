@@ -36,10 +36,22 @@ function parseRetryAfter(value?: string | null): number | null {
   return null;
 }
 
+function responseFields(value: unknown): Record<string, string | string[]> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const fields: Record<string, string | string[]> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry === "string") fields[key] = entry;
+    else if (Array.isArray(entry) && entry.every(item => typeof item === "string")) fields[key] = entry;
+  }
+  return fields;
+}
+
 export function errorFromResponse(status: number, body: unknown, retryAfter?: string | null): ApiError {
   const parsed = (body ?? {}) as ApiErrorBody;
   const detail = parsed.error;
-  const code = detail?.code || (status === 429 ? "throttled" : "request_failed");
+  const code = typeof detail?.code === "string" && detail.code.trim()
+    ? detail.code
+    : status === 429 ? "throttled" : "request_failed";
   const fallback =
     code === "storage_unavailable"
       ? "Upload storage is temporarily unavailable. Please retry."
@@ -70,11 +82,12 @@ export function errorFromResponse(status: number, body: unknown, retryAfter?: st
    * answer the server took the trouble to write.
    */
   const bare = typeof parsed.detail === "string" ? parsed.detail : "";
-  return new ApiError(detail?.message || bare || fallback, {
+  const message = typeof detail?.message === "string" && detail.message.trim() ? detail.message : bare || fallback;
+  return new ApiError(message, {
     status,
     body,
     code,
-    fields: detail?.fields || {},
+    fields: responseFields(detail?.fields),
     retryAfter: parseRetryAfter(retryAfter),
   });
 }

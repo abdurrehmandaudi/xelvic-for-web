@@ -1,5 +1,5 @@
 import api from "@/config/axios";
-import type { AlertFlags, AlertsPageData } from "@/types/api";
+import type { Alert, AlertFlags, AlertsPageData } from "@/types/api";
 
 /**
  * Alerts.
@@ -31,6 +31,26 @@ export const alertsService = {
   /** The switchboard on the notifications page. */
   setFlags: async (flags: AlertFlags): Promise<AlertFlags> => {
     const response = await api.patch<AlertFlags>("/alerts/flags/", flags);
+    return response.data;
+  },
+
+  search: async (q: string): Promise<{ query: string; results: Alert[] }> => {
+    const response = await api.get<{ query: string; results: Alert[] }>(
+      "/alerts/search/",
+      { params: { q } },
+    );
+    return response.data;
+  },
+
+  remove: async (id: string): Promise<{ unread?: number }> => {
+    const response = await api.delete<{ unread?: number }>(
+      `/alerts/${encodeURIComponent(id)}/`,
+    );
+    return response.data;
+  },
+
+  clear: async (): Promise<{ unread?: number }> => {
+    const response = await api.delete<{ unread?: number }>("/alerts/");
     return response.data;
   },
 };

@@ -42,6 +42,7 @@ import {
   markDealPaid,
 } from "@/store/deals";
 import { useDeal } from "@/hooks/useDeals";
+import { tr } from "@/i18n/live";
 
 /**
  * One paid collaboration, opened in full.
@@ -132,7 +133,7 @@ export function DealDetailView() {
   if (query.isLoading) {
     return (
       <>
-        <PageHeader title="Deal" back />
+        <PageHeader title={tr("Deal")} back />
         <div className="flex min-h-[40vh] items-center justify-center">
           <Spinner className="size-6 text-accent" />
         </div>
@@ -143,9 +144,9 @@ export function DealDetailView() {
   if (query.isError || !deal) {
     return (
       <>
-        <PageHeader title="Deal" back />
+        <PageHeader title={tr("Deal")} back />
         <DealRetry
-          title="This deal could not be opened."
+          title={tr("This deal could not be opened.")}
           line={query.error instanceof ApiError ? query.error.message : undefined}
           onRetry={() => void query.refetch()}
         />
@@ -163,7 +164,7 @@ export function DealDetailView() {
 
   return (
     <>
-      <PageHeader title="Deal" back />
+      <PageHeader title={tr("Deal")} back />
 
       <div className="mx-auto w-full max-w-[760px] space-y-3 px-4 pb-6 pt-2">
         <DealCard>
@@ -181,7 +182,7 @@ export function DealDetailView() {
           {deal.deadline ? (
             <p className="mt-2 flex items-center gap-1.5 text-[13px] text-dim">
               <CalendarDays className="size-[15px]" aria-hidden />
-              Due {fullDay(deal.deadline)}
+              {tr("Due")} {fullDay(deal.deadline)}
             </p>
           ) : null}
 
@@ -190,7 +191,7 @@ export function DealDetailView() {
               className="mt-3 rounded-xl px-3 py-3 text-[13px] leading-[1.4] text-[var(--bad)]"
               style={{ backgroundColor: "color-mix(in srgb, var(--bad) 8%, transparent)" }}
             >
-              Declined: {deal.decline_reason}
+              {tr("Declined:")} {deal.decline_reason}
             </p>
           ) : null}
 
@@ -202,23 +203,23 @@ export function DealDetailView() {
           </div>
         </DealCard>
 
-        <DealSection title="Brief" line="What the deal is asking for.">
+        <DealSection title={tr("Brief")} line="What the deal is asking for.">
           <Prose text={deal.brief} />
         </DealSection>
 
         {deal.agreement?.trim() ? (
-          <DealSection title="Agreement" line="The terms both sides are held to.">
+          <DealSection title={tr("Agreement")} line="The terms both sides are held to.">
             <Prose text={deal.agreement} />
             {deal.agreement_accepted_at ? (
               <p className="mt-3 flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--good)]">
                 <BadgeCheck className="size-[15px]" aria-hidden />
-                Agreement accepted on {fullDay(deal.agreement_accepted_at)}
+                {tr("Agreement accepted on")} {fullDay(deal.agreement_accepted_at)}
               </p>
             ) : null}
           </DealSection>
         ) : null}
 
-        <DealSection title="Deliverable" line="The content the creator sends over.">
+        <DealSection title={tr("Deliverable")} line="The content the creator sends over.">
           <DeliverablePanel asset={deal.deliverable ?? null} onOpen={setPreview} />
         </DealSection>
 
@@ -236,7 +237,7 @@ export function DealDetailView() {
                     style={{ width: `${progress}%` }}
                   />
                 </div>
-                <p className="mt-1 text-[12px] text-dim">Uploading... {Math.round(progress)}%</p>
+                <p className="mt-1 text-[12px] text-dim">{tr("Uploading...")} {Math.round(progress)}%</p>
               </div>
             ) : null}
 
@@ -283,7 +284,7 @@ export function DealDetailView() {
       <Modal
         open={declining}
         onClose={() => setDeclining(false)}
-        title="Decline this deal?"
+        title={tr("Decline this deal?")}
         description="You can add a reason for the other side. It is optional."
         size="sm"
       >
@@ -292,7 +293,7 @@ export function DealDetailView() {
             className="rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-[76px] w-full resize-y"
             maxLength={240}
             rows={3}
-            placeholder="Reason (optional)"
+            placeholder={tr("Reason (optional)")}
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             autoFocus
@@ -300,7 +301,7 @@ export function DealDetailView() {
         </div>
         <div className="flex justify-end gap-2 px-5 pb-5 pt-2">
           <button type="button" className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-transparent text-ink hover:[&:not(:disabled)]:bg-ink-5" onClick={() => setDeclining(false)}>
-            Keep it
+            {tr("Keep it")}
           </button>
           <button
             type="button"
@@ -313,7 +314,7 @@ export function DealDetailView() {
               void run("decline", () => declineDeal(client, id, text));
             }}
           >
-            Decline
+            {tr("Decline")}
           </button>
         </div>
       </Modal>
@@ -325,7 +326,7 @@ export function DealDetailView() {
           setAskPaid(false);
           void run("paid", () => markDealPaid(client, id));
         }}
-        title="Mark as paid?"
+        title={tr("Mark as paid?")}
         body="Mark payment released? This is tracked only."
         confirmLabel="Mark paid"
         loading={running === "paid"}
@@ -338,7 +339,7 @@ export function DealDetailView() {
           setAskCancel(false);
           void run("cancel", () => cancelDeal(client, id));
         }}
-        title="Cancel this deal?"
+        title={tr("Cancel this deal?")}
         body="The other side will see it as cancelled. This cannot be undone."
         confirmLabel="Cancel deal"
         destructive
@@ -348,7 +349,7 @@ export function DealDetailView() {
       <Modal
         open={preview !== null}
         onClose={() => setPreview(null)}
-        title="Deliverable"
+        title={tr("Deliverable")}
         size="xl"
       >
         {preview ? <DeliverableFull asset={preview} /> : null}
@@ -366,7 +367,7 @@ function DeliverablePanel({ asset, onOpen }: { asset: DealAsset | null; onOpen: 
   if (!asset) {
     return (
       <p className="w-full rounded-xl border border-line px-3.5 py-[18px] text-center text-[13.5px] text-dim" style={{ backgroundColor: "color-mix(in srgb, var(--ink) 3%, transparent)" }}>
-        No deliverable uploaded yet
+        {tr("No deliverable uploaded yet")}
       </p>
     );
   }
@@ -411,7 +412,7 @@ function DeliverablePanel({ asset, onOpen }: { asset: DealAsset | null; onOpen: 
 /** The deliverable opened: the player for a clip, the picture in full for an image. */
 function DeliverableFull({ asset }: { asset: DealAsset }) {
   if (!asset.content_url) {
-    return <p className="px-5 py-10 text-center text-sm text-dim">This deliverable has no file attached.</p>;
+    return <p className="px-5 py-10 text-center text-sm text-dim">{tr("This deliverable has no file attached.")}</p>;
   }
   if (asset.kind === "video") {
     return (
@@ -441,9 +442,9 @@ function DeliverableFull({ asset }: { asset: DealAsset }) {
  */
 function Timeline({ events }: { events: DealEvent[] }) {
   return (
-    <DealSection title="Timeline" line="Everything that has happened, in order.">
+    <DealSection title={tr("Timeline")} line="Everything that has happened, in order.">
       {events.length === 0 ? (
-        <p className="text-[13.5px] text-dim">Nothing has happened yet.</p>
+        <p className="text-[13.5px] text-dim">{tr("Nothing has happened yet.")}</p>
       ) : (
         <ol>
           {events.map((event, index) => (
@@ -477,7 +478,7 @@ function TimelineRow({ event, last }: { event: DealEvent; last: boolean }) {
           <span className="flex-1 text-sm font-bold">{eventWord(event.kind)}</span>
           {event.at ? <span className="shrink-0 text-[11.5px] text-dim">{ago(event.at)}</span> : null}
         </div>
-        {by ? <p className="pt-px text-[12.5px] text-dim">by {by}</p> : null}
+        {by ? <p className="pt-px text-[12.5px] text-dim">{tr("by")} {by}</p> : null}
         {event.note?.trim() ? (
           <p className="pt-1 text-[13px] leading-[1.4] text-[color-mix(in_srgb,var(--ink)_80%,transparent)]">
             {event.note.trim()}

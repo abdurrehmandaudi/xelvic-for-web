@@ -25,12 +25,13 @@ import { EmptyState, ErrorState, PageSkeleton } from "@/components/ui/States";
 import { TrackRow } from "@/features/audio/TrackRow";
 import { audioService } from "@/services/audio.service";
 import { chatService } from "@/services/chat.service";
-import { mountedPath } from "@/utils/asset";
 import { count, duration } from "@/utils/format";
 import { uploadAsset } from "@/utils/upload";
 import { usePlayer } from "@/hooks/usePlayer";
 import { useToast } from "@/hooks/useToast";
+import { mountedPath } from "@/utils/asset";
 import type { ThreadCard, Track } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 interface PlaylistShare {
   id: string;
@@ -94,7 +95,7 @@ export function PlaylistPage() {
   async function saveDetails() {
     if (!playlist) return;
     if (!name.trim()) {
-      toast({ title: "A playlist needs a name", tone: "error" });
+      toast({ title: tr("A playlist needs a name"), tone: "error" });
       return;
     }
     setSaving(true);
@@ -108,10 +109,10 @@ export function PlaylistPage() {
       await invalidate();
       setRenameOpen(false);
       setCoverFile(null);
-      toast({ title: "Playlist updated", tone: "success" });
+      toast({ title: tr("Playlist updated"), tone: "success" });
     } catch (error) {
       toast({
-        title: "Could not update the playlist",
+        title: tr("Could not update the playlist"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -126,11 +127,11 @@ export function PlaylistPage() {
     try {
       await audioService.deletePlaylist(playlist.id);
       await queryClient.invalidateQueries({ queryKey: ["audio-home"] });
-      toast({ title: "Playlist taken down", tone: "success" });
+      toast({ title: tr("Playlist taken down"), tone: "success" });
       navigate("/audio");
     } catch (error) {
       toast({
-        title: "Could not take it down",
+        title: tr("Could not take it down"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -150,10 +151,10 @@ export function PlaylistPage() {
         track.source === "drop",
       );
       await invalidate();
-      toast({ title: "Added to the playlist", tone: "success" });
+      toast({ title: tr("Added to the playlist"), tone: "success" });
     } catch (error) {
       toast({
-        title: "Could not add that track",
+        title: tr("Could not add that track"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -169,7 +170,7 @@ export function PlaylistPage() {
       await invalidate();
     } catch (error) {
       toast({
-        title: "Could not remove that track",
+        title: tr("Could not remove that track"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -189,7 +190,7 @@ export function PlaylistPage() {
       await invalidate();
     } catch (error) {
       toast({
-        title: "Could not reorder the playlist",
+        title: tr("Could not reorder the playlist"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -202,10 +203,10 @@ export function PlaylistPage() {
     try {
       await audioService.share(playlist.id, { thread: thread.id });
       await queryClient.invalidateQueries({ queryKey: ["playlist-shares", playlistId] });
-      toast({ title: "Sent", description: "The playlist landed in that convo.", tone: "success" });
+      toast({ title: tr("Sent"), description: tr("The playlist landed in that convo."), tone: "success" });
     } catch (error) {
       toast({
-        title: "Could not send it",
+        title: tr("Could not send it"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -223,13 +224,13 @@ export function PlaylistPage() {
       if (made.token) {
         const url = `${window.location.origin}${mountedPath(`/s/${made.token}`)}`;
         await navigator.clipboard.writeText(url);
-        toast({ title: "Link copied", description: "Anyone holding it can listen.", tone: "success" });
+        toast({ title: tr("Link copied"), description: tr("Anyone holding it can listen."), tone: "success" });
       } else {
-        toast({ title: "Link ready", description: made.link || "Open the share sheet to copy it.", tone: "info" });
+        toast({ title: tr("Link ready"), description: made.link || "Open the share sheet to copy it.", tone: "info" });
       }
     } catch (error) {
       toast({
-        title: "Could not make a link",
+        title: tr("Could not make a link"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -244,7 +245,7 @@ export function PlaylistPage() {
       await queryClient.invalidateQueries({ queryKey: ["playlist-shares", playlistId] });
     } catch (error) {
       toast({
-        title: "Could not take that back",
+        title: tr("Could not take that back"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -267,14 +268,14 @@ export function PlaylistPage() {
                   setRenameOpen(true);
                 }}
                 className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
-                aria-label="Edit playlist" title="Edit playlist"
+                aria-label={tr("Edit playlist")} title={tr("Edit playlist")}
               >
                 <Pencil className="size-4" />
               </button>
-              <button type="button" onClick={() => setShareOpen(true)} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" aria-label="Share playlist" title="Share playlist">
+              <button type="button" onClick={() => setShareOpen(true)} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" aria-label={tr("Share playlist")} title={tr("Share playlist")}>
                 <Send className="size-4" />
               </button>
-              <button type="button" onClick={() => setDeleteOpen(true)} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 active:scale-[0.94] text-dim hover:text-[var(--bad)]" aria-label="Take playlist down" title="Take playlist down">
+              <button type="button" onClick={() => setDeleteOpen(true)} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 active:scale-[0.94] text-dim hover:text-[var(--bad)]" aria-label={tr("Take playlist down")} title={tr("Take playlist down")}>
                 <Trash2 className="size-4" />
               </button>
             </>
@@ -288,7 +289,7 @@ export function PlaylistPage() {
         ) : detail.isError ? (
           <div className="rounded-control border border-line bg-card"><ErrorState error={detail.error} onRetry={() => void detail.refetch()} /></div>
         ) : !playlist ? (
-          <div className="rounded-control border border-line bg-card"><EmptyState icon={<ListMusic className="size-6" />} title="This playlist is not here" body="It may have been taken down, or the link may be wrong." action={<Button onClick={() => navigate("/audio")}>Back to Audio</Button>} /></div>
+          <div className="rounded-control border border-line bg-card"><EmptyState icon={<ListMusic className="size-6" />} title={tr("This playlist is not here")} body="It may have been taken down, or the link may be wrong." action={<Button onClick={() => navigate("/audio")}>{tr("Back to Wave")}</Button>} /></div>
         ) : (
           <>
             <section className="relative overflow-hidden rounded-[24px] border border-line bg-[color-mix(in_srgb,var(--accent)_10%,var(--card))] p-5">
@@ -307,7 +308,7 @@ export function PlaylistPage() {
                         setRenameOpen(true);
                       }}
                       className="absolute bottom-2 right-2 flex size-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur"
-                      aria-label="Change playlist cover" title="Change playlist cover"
+                      aria-label={tr("Change playlist cover")} title={tr("Change playlist cover")}
                     >
                       <Camera className="size-4" />
                     </button>
@@ -318,7 +319,7 @@ export function PlaylistPage() {
                     {playlist.mine ? "Your playlist" : playlist.shared ? `Shared by ${playlist.owner || "someone"}` : "Xelvic playlist"}
                   </p>
                   <h2 className="mt-1 text-balance text-3xl font-extrabold tracking-[-0.04em]">{playlist.name}</h2>
-                  <p className="mt-1 text-xs text-dim">{count(playlist.count)} tracks · {duration(playlist.seconds)}</p>
+                  <p className="mt-1 text-xs text-dim">{count(playlist.count)} {tr("tracks ·")} {duration(playlist.seconds)}</p>
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     <Button
                       disabled={!tracks.length}
@@ -327,15 +328,15 @@ export function PlaylistPage() {
                       }}
                       icon={<Play className="size-4 fill-current" />}
                     >
-                      Play all
+                      {tr("Play all")}
                     </Button>
                     {playlist.mine ? (
                       <Button variant="secondary" onClick={() => setAddOpen(true)} icon={<Plus className="size-4" />}>
-                        Add tracks
+                        {tr("Add tracks")}
                       </Button>
                     ) : null}
                     <Button variant="secondary" onClick={() => setShareOpen(true)} icon={<Users className="size-4" />}>
-                      Share
+                      {tr("Share")}
                     </Button>
                   </div>
                 </div>
@@ -357,10 +358,10 @@ export function PlaylistPage() {
                       </div>
                       {playlist.mine && track.item ? (
                         <div className="flex shrink-0 flex-col">
-                          <button type="button" onClick={() => void move(index, -1)} disabled={index === 0} className="rounded p-0.5 text-dim hover:text-ink disabled:opacity-25" aria-label="Move up" title="Move up">
+                          <button type="button" onClick={() => void move(index, -1)} disabled={index === 0} className="rounded p-0.5 text-dim hover:text-ink disabled:opacity-25" aria-label={tr("Move up")} title={tr("Move up")}>
                             <ArrowUp className="size-3.5" />
                           </button>
-                          <button type="button" onClick={() => void move(index, 1)} disabled={index === tracks.length - 1} className="rounded p-0.5 text-dim hover:text-ink disabled:opacity-25" aria-label="Move down" title="Move down">
+                          <button type="button" onClick={() => void move(index, 1)} disabled={index === tracks.length - 1} className="rounded p-0.5 text-dim hover:text-ink disabled:opacity-25" aria-label={tr("Move down")} title={tr("Move down")}>
                             <ArrowDown className="size-3.5" />
                           </button>
                         </div>
@@ -372,9 +373,9 @@ export function PlaylistPage() {
                 <div className="rounded-control border border-line bg-card">
                   <EmptyState
                     icon={<ListMusic className="size-6" />}
-                    title="Nothing on this shelf yet"
+                    title={tr("Nothing on this shelf yet")}
                     body={playlist.mine ? "Add the first track and this playlist starts here." : "The owner has not put anything on it yet."}
-                    action={playlist.mine ? <Button size="sm" onClick={() => setAddOpen(true)}>Add a track</Button> : undefined}
+                    action={playlist.mine ? <Button size="sm" onClick={() => setAddOpen(true)}>{tr("Add a track")}</Button> : undefined}
                   />
                 </div>
               )}
@@ -386,26 +387,26 @@ export function PlaylistPage() {
       <Modal
         open={renameOpen}
         onClose={() => setRenameOpen(false)}
-        title="Playlist details"
+        title={tr("Playlist details")}
         footer={
           <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => setRenameOpen(false)}>Cancel</Button>
-            <Button onClick={() => void saveDetails()} loading={saving}>Save</Button>
+            <Button variant="secondary" onClick={() => setRenameOpen(false)}>{tr("Cancel")}</Button>
+            <Button onClick={() => void saveDetails()} loading={saving}>{tr("Save")}</Button>
           </div>
         }
       >
         <div className="space-y-4 px-5 py-4">
           <label className="block">
-            <span className="mb-1.5 block text-[11px] font-bold text-dim">Name</span>
+            <span className="mb-1.5 block text-[11px] font-bold text-dim">{tr("Name")}</span>
             <input value={name} onChange={(event) => setName(event.target.value)} className="min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none w-full" />
           </label>
           <div>
-            <span className="mb-1.5 block text-[11px] font-bold text-dim">Cover</span>
+            <span className="mb-1.5 block text-[11px] font-bold text-dim">{tr("Cover")}</span>
             <button type="button" onClick={() => fileRef.current?.click()} className="flex w-full items-center gap-3 rounded-[14px] border border-dashed border-line p-3 text-left">
               <span className="flex size-11 items-center justify-center rounded-[12px] bg-[var(--accent-soft)] text-accent"><Camera className="size-5" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[12px] font-bold">{coverFile ? coverFile.name : "Replace the cover"}</span>
-                <span className="block text-[10px] text-dim">A square picture reads best.</span>
+                <span className="block text-[10px] text-dim">{tr("A square picture reads best.")}</span>
               </span>
             </button>
             <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(event) => setCoverFile(event.target.files?.[0] ?? null)} />
@@ -413,21 +414,21 @@ export function PlaylistPage() {
         </div>
       </Modal>
 
-      <Modal open={addOpen} onClose={() => setAddOpen(false)} title="Add tracks" description="Search the catalogue and add one at a time." size="lg">
+      <Modal open={addOpen} onClose={() => setAddOpen(false)} title={tr("Add tracks")} description="Search the catalogue and add one at a time." size="lg">
         <div className="px-5 py-4">
           <label className="relative block">
             <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-dim" />
-            <input value={trackQuery} onChange={(event) => setTrackQuery(event.target.value)} autoFocus placeholder="Search the catalogue" className="min-h-10 rounded-control border border-line bg-card pr-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none h-11 w-full pl-11" />
+            <input value={trackQuery} onChange={(event) => setTrackQuery(event.target.value)} autoFocus placeholder={tr("Search the catalogue")} className="min-h-10 rounded-control border border-line bg-card pr-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none h-11 w-full pl-11" />
           </label>
           <div className="mt-3">
             {trackQuery.trim().length < 2 ? (
-              <p className="py-8 text-center text-xs text-dim">Type at least two letters.</p>
+              <p className="py-8 text-center text-xs text-dim">{tr("Type at least two letters.")}</p>
             ) : search.isLoading ? (
-              <p className="py-8 text-center text-xs text-dim">Searching...</p>
+              <p className="py-8 text-center text-xs text-dim">{tr("Searching...")}</p>
             ) : search.isError ? (
               <ErrorState compact error={search.error} onRetry={() => void search.refetch()} />
             ) : !search.data?.tracks.length ? (
-              <p className="py-8 text-center text-xs text-dim">Nothing matched.</p>
+              <p className="py-8 text-center text-xs text-dim">{tr("Nothing matched.")}</p>
             ) : (
               <div className="max-h-[50dvh] overflow-y-auto">
                 {search.data.tracks.map((track) => {
@@ -453,24 +454,24 @@ export function PlaylistPage() {
         </div>
       </Modal>
 
-      <Modal open={shareOpen} onClose={() => setShareOpen(false)} title="Share playlist" description="Send it into a convo or copy a link." size="lg">
+      <Modal open={shareOpen} onClose={() => setShareOpen(false)} title={tr("Share playlist")} description="Send it into a convo or copy a link." size="lg">
         <div className="px-5 py-4">
           <button type="button" onClick={() => void makeLink()} disabled={sharing} className="flex w-full items-center gap-3 rounded-[14px] border border-line bg-[var(--accent-soft)] p-3 text-left transition hover:border-accent/40 disabled:opacity-60">
             <span className="flex size-10 items-center justify-center rounded-full bg-accent text-on-accent"><Link2 className="size-4" /></span>
             <span className="min-w-0 flex-1">
-              <span className="block text-[12px] font-extrabold">Copy a link</span>
-              <span className="block text-[10px] text-dim">Anyone with the link can listen, even without an account.</span>
+              <span className="block text-[12px] font-extrabold">{tr("Copy a link")}</span>
+              <span className="block text-[10px] text-dim">{tr("Anyone with the link can listen, even without an account.")}</span>
             </span>
             <Copy className="size-4 text-accent" />
           </button>
 
           {playlist?.mine ? (
             <div className="mt-5">
-              <p className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-dim">Who has it</p>
+              <p className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-dim">{tr("Who has it")}</p>
               {shares.isLoading ? (
-                <p className="py-3 text-xs text-dim">Loading...</p>
+                <p className="py-3 text-xs text-dim">{tr("Loading...")}</p>
               ) : !shares.data?.shared_with.length ? (
-                <p className="py-3 text-xs text-dim">Nobody yet.</p>
+                <p className="py-3 text-xs text-dim">{tr("Nobody yet.")}</p>
               ) : (
                 <div className="space-y-1.5">
                   {shares.data.shared_with.map((share) => (
@@ -482,7 +483,7 @@ export function PlaylistPage() {
                         <span className="block truncate text-[12px] font-bold">{share.token ? "A link" : share.to || share.to_username || "Someone"}</span>
                         <span className="block text-[10px] text-dim">{share.token ? "Anyone holding it" : "In a convo"}</span>
                       </span>
-                      <button type="button" onClick={() => void revoke(share)} className="text-[10px] font-bold text-dim hover:text-[var(--bad)]">Revoke</button>
+                      <button type="button" onClick={() => void revoke(share)} className="text-[10px] font-bold text-dim hover:text-[var(--bad)]">{tr("Revoke")}</button>
                     </div>
                   ))}
                 </div>
@@ -491,13 +492,13 @@ export function PlaylistPage() {
           ) : null}
 
           <div className="mt-5">
-            <p className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-dim">Send to a convo</p>
+            <p className="mb-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-dim">{tr("Send to a convo")}</p>
             {threads.isLoading ? (
-              <p className="py-3 text-xs text-dim">Loading convos...</p>
+              <p className="py-3 text-xs text-dim">{tr("Loading convos...")}</p>
             ) : threads.isError ? (
               <ErrorState compact error={threads.error} onRetry={() => void threads.refetch()} />
             ) : !threads.data?.threads.length ? (
-              <p className="py-3 text-xs text-dim">No convos yet.</p>
+              <p className="py-3 text-xs text-dim">{tr("No convos yet.")}</p>
             ) : (
               <div className="max-h-[38dvh] space-y-1 overflow-y-auto">
                 {threads.data.threads.slice(0, 20).map((thread) => {
@@ -527,7 +528,7 @@ export function PlaylistPage() {
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => void removePlaylist()}
-        title="Take this playlist down?"
+        title={tr("Take this playlist down?")}
         body="It leaves your shelf and every link and convo card stops working. This cannot be undone."
         confirmLabel="Take it down"
         destructive
@@ -536,7 +537,7 @@ export function PlaylistPage() {
 
       {playlist && !playlist.mine ? (
         <div className="mx-auto mt-4 max-w-[900px] px-4 pb-8 text-center text-[11px] text-dim md:px-7">
-          Shared with you by <Link to={`/profile/${playlist.owner_username}`} className="font-bold text-accent hover:underline">{playlist.owner || "the owner"}</Link>.
+          {tr("Shared with you by")} <Link to={`/profile/${playlist.owner_username}`} className="font-bold text-accent hover:underline">{playlist.owner || "the owner"}</Link>.
         </div>
       ) : null}
     </div>

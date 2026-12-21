@@ -49,6 +49,7 @@ import type {
   ThreadMember,
   UserCard,
 } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 const RANK: Record<string, number> = { member: 0, admin: 1, owner: 2 };
 
@@ -433,7 +434,7 @@ export function GroupPanel({
   async function sendPhoto(file?: File) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      toast({ title: "A group photo has to be a picture.", tone: "error" });
+      toast({ title: tr("A group photo has to be a picture."), tone: "error" });
       return;
     }
     const form = new FormData();
@@ -449,7 +450,7 @@ export function GroupPanel({
     if (!url) return;
     void navigator.clipboard
       ?.writeText(url)
-      .then(() => toast({ title: "Link copied.", tone: "success" }))
+      .then(() => toast({ title: tr("Link copied."), tone: "success" }))
       .catch(() => toast({ title: url, tone: "info" }));
   }
 
@@ -475,7 +476,7 @@ export function GroupPanel({
           disabled={!canRun || busy !== null}
           onClick={() => setSheet("photo")}
           className="relative flex size-11 shrink-0 items-center justify-center disabled:pointer-events-none"
-          aria-label="Group photo" title="Group photo"
+          aria-label={tr("Group photo")} title={tr("Group photo")}
         >
           <Avatar name={title} src={thread.avatar} size={40} />
           {canRun ? (
@@ -498,7 +499,7 @@ export function GroupPanel({
             disabled={busy !== null}
             onClick={() => setPrompt({ kind: "renameGroup" })}
             className="flex size-10 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink active:scale-95 disabled:opacity-50"
-            aria-label="Rename" title="Rename"
+            aria-label={tr("Rename")} title={tr("Rename")}
           >
             <Pencil className="size-4" />
           </button>
@@ -507,7 +508,7 @@ export function GroupPanel({
           type="button"
           onClick={onClose}
           className="flex size-10 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink active:scale-95"
-          aria-label="Close group settings" title="Close group settings"
+          aria-label={tr("Close group settings")} title={tr("Close group settings")}
         >
           <X className="size-5" />
         </button>
@@ -617,8 +618,7 @@ export function GroupPanel({
             <GroupHeading text="Invite links" note={String(invites.length)} />
             {!invitesOn ? (
               <p className="px-3 pb-2 text-[11.5px] leading-5 text-dim">
-                Invites are off, so there are no working links right now. Turn
-                them back on above.
+                {tr("Invites are off, so there are no working links right now. Turn them back on above.")}
               </p>
             ) : null}
             {invites.map((row) => {
@@ -672,7 +672,7 @@ export function GroupPanel({
               <input
                 value={typed}
                 onChange={(event) => setTyped(event.target.value)}
-                placeholder="Find a member"
+                placeholder={tr("Find a member")}
                 className="min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-dim"
               />
               {roster.isFetching ? (
@@ -681,7 +681,7 @@ export function GroupPanel({
                 <button
                   type="button"
                   onClick={() => setTyped("")}
-                  aria-label="Clear the search" title="Clear the search"
+                  aria-label={tr("Clear the search")} title={tr("Clear the search")}
                 >
                   <X className="size-4 text-dim" />
                 </button>
@@ -691,8 +691,7 @@ export function GroupPanel({
         ) : null}
         {capped && members.length ? (
           <p className="px-3 pb-1.5 pt-1 text-[11px] leading-4 text-dim">
-            A group this size is drawn a page at a time. Everybody is still here
-            — search for a name to reach them.
+            {tr("A group this size is drawn a page at a time. Everybody is still here — search for a name to reach them.")}
           </p>
         ) : null}
         {members.map((row) => {
@@ -739,7 +738,7 @@ export function GroupPanel({
                     setSheet("member");
                   }}
                   className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] shrink-0"
-                  aria-label="Member controls" title="Member controls"
+                  aria-label={tr("Member controls")} title={tr("Member controls")}
                 >
                   <MoreHorizontal className="size-4 text-dim" />
                 </button>
@@ -769,8 +768,7 @@ export function GroupPanel({
         })}
         {!members.length && wanted ? (
           <p className="px-3 py-2.5 text-[12.5px] leading-5 text-dim">
-            Nobody here by that name. The search looks through the whole group,
-            not just the page on screen.
+            {tr("Nobody here by that name. The search looks through the whole group, not just the page on screen.")}
           </p>
         ) : null}
         {canRun ? (
@@ -855,7 +853,7 @@ export function GroupPanel({
         {channel ? (
           <div className="p-2 pb-5">
             <p className="px-3 pb-1 pt-1 text-[11px] font-extrabold">
-              Who may post
+              {tr("Who may post")}
             </p>
             {["everyone", "admins"].map((key) => (
               <ChoiceRow
@@ -868,7 +866,7 @@ export function GroupPanel({
               />
             ))}
             <p className="px-3 pb-1 pt-4 text-[11px] font-extrabold">
-              What can go in it
+              {tr("What can go in it")}
             </p>
             {["any", "photos", "video", "words"].map((key) => (
               <ChoiceRow
@@ -1000,7 +998,7 @@ export function GroupPanel({
       <Modal
         open={sheet === "addPeople"}
         onClose={() => setSheet(null)}
-        title="Add people"
+        title={tr("Add people")}
         size="sm"
         footer={
           <div className="flex items-center justify-between gap-3">
@@ -1023,7 +1021,7 @@ export function GroupPanel({
                 });
               }}
             >
-              Add{picked.length ? ` ${picked.length}` : ""}
+              {tr("Add")}{picked.length ? ` ${picked.length}` : ""}
             </Button>
           </div>
         }
@@ -1032,7 +1030,7 @@ export function GroupPanel({
           <input
             value={peopleQuery}
             onChange={(event) => setPeopleQuery(event.target.value)}
-            placeholder="Search by name or @handle"
+            placeholder={tr("Search by name or @handle")}
             className="w-full min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
             autoComplete="off"
           />
@@ -1088,9 +1086,9 @@ export function GroupPanel({
       <PromptDialog
         open={prompt?.kind === "renameGroup"}
         onClose={() => setPrompt(null)}
-        title="Group name"
+        title={tr("Group name")}
         label="Group name"
-        placeholder="Sunday plan"
+        placeholder={tr("Sunday plan")}
         initial={title}
         submitLabel="Save"
         loading={busy === "rename"}
@@ -1105,9 +1103,9 @@ export function GroupPanel({
       <PromptDialog
         open={prompt?.kind === "newChannel"}
         onClose={() => setPrompt(null)}
-        title="New channel"
+        title={tr("New channel")}
         label="New channel"
-        placeholder="photos"
+        placeholder={tr("photos")}
         note="A room inside this group. Everybody in the group can read it."
         submitLabel="Open"
         maxLength={40}
@@ -1123,7 +1121,7 @@ export function GroupPanel({
       <PromptDialog
         open={prompt?.kind === "renameChannel"}
         onClose={() => setPrompt(null)}
-        title="Rename channel"
+        title={tr("Rename channel")}
         label="Rename channel"
         placeholder={
           prompt?.kind === "renameChannel" ? prompt.channel.name : ""
@@ -1159,7 +1157,7 @@ export function GroupPanel({
               onClose();
             } catch (error) {
               toast({
-                title: "Could not leave the group",
+                title: tr("Could not leave the group"),
                 description: errorMessage(error),
                 tone: "error",
               });
@@ -1251,7 +1249,7 @@ export function GroupPanel({
             return "That link is off.";
           });
         }}
-        title="Turn off this link?"
+        title={tr("Turn off this link?")}
         body="Anybody holding it can no longer come in. A new link is a tap away, and the two are not the same link."
         confirmLabel="Turn it off"
         cancelLabel="Leave it"

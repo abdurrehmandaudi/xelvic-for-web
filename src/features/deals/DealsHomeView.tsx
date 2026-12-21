@@ -11,6 +11,7 @@ import type { Deal } from "@/types/api";
 import { counterpart, isClosed, money, stampLine } from "./model";
 import { DealRetry, GroupHeading, StatusChip, VerifiedTick } from "./parts";
 import { useDeals } from "@/hooks/useDeals";
+import { tr } from "@/i18n/live";
 
 /**
  * My paid collaborations, both sides of them on one screen.
@@ -51,7 +52,7 @@ export function DealsHomeView() {
   if (query.isLoading) {
     return (
       <>
-        <PageHeader title="Deals" back />
+        <PageHeader title={tr("Deals")} back />
         <div className="flex min-h-[40vh] items-center justify-center">
           <Spinner className="size-6 text-accent" />
         </div>
@@ -62,9 +63,9 @@ export function DealsHomeView() {
   if (query.isError) {
     return (
       <>
-        <PageHeader title="Deals" back />
+        <PageHeader title={tr("Deals")} back />
         <DealRetry
-          title="Could not load your deals"
+          title={tr("Could not load your deals")}
           line="Check your connection and try again."
           onRetry={() => void query.refetch()}
         />
@@ -83,7 +84,7 @@ export function DealsHomeView() {
   return (
     <>
       <PageHeader
-        title="Deals"
+        title={tr("Deals")}
         back
         actions={
           iAmCompany ? (
@@ -92,7 +93,7 @@ export function DealsHomeView() {
               icon={<Plus className="size-4" aria-hidden />}
               onClick={() => navigate("/deals/new")}
             >
-              Invite a creator
+              {tr("Invite a creator")}
             </Button>
           ) : null
         }
@@ -102,7 +103,7 @@ export function DealsHomeView() {
         <div className="pt-[90px]">
           <EmptyState
             icon={<Handshake className="size-6" aria-hidden />}
-            title="No deals yet"
+            title={tr("No deals yet")}
             body="Paid collaborations you send or receive show up here."
           />
         </div>
@@ -126,7 +127,7 @@ export function DealsHomeView() {
 
           {asCompany.length > 0 ? (
             <>
-              <GroupHeading>As a company</GroupHeading>
+              <GroupHeading>{tr("As a company")}</GroupHeading>
               {asCompany.map((deal) => (
                 <DealRow key={deal.id} deal={deal} onOpen={() => navigate(`/deals/${deal.id}`)} />
               ))}
@@ -135,7 +136,7 @@ export function DealsHomeView() {
 
           {asCreator.length > 0 ? (
             <>
-              <GroupHeading>As a creator</GroupHeading>
+              <GroupHeading>{tr("As a creator")}</GroupHeading>
               {asCreator.map((deal) => (
                 <DealRow key={deal.id} deal={deal} onOpen={() => navigate(`/deals/${deal.id}`)} />
               ))}
@@ -150,7 +151,7 @@ export function DealsHomeView() {
                 loading={query.isFetchingNextPage}
                 onClick={() => void query.fetchNextPage()}
               >
-                Show more
+                {tr("Show more")}
               </Button>
             </div>
           ) : null}

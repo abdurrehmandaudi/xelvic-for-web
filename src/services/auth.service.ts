@@ -78,6 +78,11 @@ export const authService = {
     return response.data;
   },
 
+  setPreviews: async (on: boolean): Promise<{ on: boolean }> => {
+    const response = await api.patch<{ on: boolean }>("/auth/me/previews/", { on });
+    return response.data;
+  },
+
   verifyContact: async (contact: string, password: string, code: string): Promise<Me> => {
     const response = await api.post<Me>("/auth/me/contact/verify/", {
       contact,
@@ -152,11 +157,23 @@ export const authService = {
    * The people picker. An empty `q` asks for the suggestions the server keeps
    * for somebody who has not typed anything yet.
    */
-  searchUsers: async (q?: string): Promise<Page<UserCard>> => {
-    const response = await api.get<Page<UserCard>>(
-      "/auth/users/search/",
-      q === undefined ? undefined : { params: { q } },
-    );
+  searchUsers: async (
+    q?: string,
+    cursor?: string | null,
+  ): Promise<Page<UserCard>> => {
+    const params: Record<string, string> = {};
+    if (q !== undefined) params.q = q;
+    if (cursor) params.cursor = cursor;
+    const response = await api.get<Page<UserCard>>("/auth/users/search/", {
+      params,
+    });
+    return response.data;
+  },
+
+  suggestedUsers: async (cursor?: string | null): Promise<Page<UserCard>> => {
+    const response = await api.get<Page<UserCard>>("/auth/users/suggested/", {
+      params: cursor ? { cursor } : undefined,
+    });
     return response.data;
   },
 

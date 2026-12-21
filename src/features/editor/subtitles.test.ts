@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { exportSubtitles, parseSubtitles } from "./subtitles";
+import { exportSubtitles, parseSubtitles, splitSubtitleCue } from "./subtitles";
 
 describe("manual subtitles", () => {
   const cues = [
@@ -38,5 +38,28 @@ describe("manual subtitles", () => {
 
   it("rejects cue text with a blank line rather than changing its meaning", () => {
     expect(() => exportSubtitles([{ startMs: 0, endMs: 1000, text: "one\n\ntwo" }], "vtt")).toThrow("blank line");
+  });
+
+  it("splits a cue at an interior project time and preserves valid text", () => {
+    expect(splitSubtitleCue({ startMs: 0, endMs: 4000, text: "hello world" }, 2000)).toEqual([
+      { startMs: 0, endMs: 2000, text: "hello" },
+      { startMs: 2000, endMs: 4000, text: "world" },
+    ]);
+    expect(() => splitSubtitleCue({ startMs: 0, endMs: 1000, text: "hello" }, 0)).toThrow("inside");
+  });
+
+  it("splits Unicode captions without breaking surrogate pairs", () => {
+    const [first, second] = splitSubtitleCue({ startMs: 0, endMs: 4000, text: "😀 hello world" }, 2000);
+    expect(first.text).toBe("😀 hello");
+    expect(second.text).toBe("world");
+  });
+  it("partitions a single-word caption instead of duplicating it", () => {
+    expect(splitSubtitleCue({ startMs: 0, endMs: 4000, text: "unbroken" }, 2000)).toEqual([
+      { startMs: 0, endMs: 2000, text: "unbr" },
+      { startMs: 2000, endMs: 4000, text: "oken" },
+    ]);
+  });
+  it("rejects a one-code-point cue instead of creating an empty half", () => {
+    expect(() => splitSubtitleCue({ startMs: 0, endMs: 1000, text: "😀" }, 500)).toThrow("too short");
   });
 });

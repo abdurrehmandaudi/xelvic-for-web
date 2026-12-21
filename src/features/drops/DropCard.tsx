@@ -63,8 +63,11 @@ import {
   repostTrouble,
 } from "./model";
 import { useSaved } from "@/hooks/useSaved";
+import { useQueryClient } from "@tanstack/react-query";
+import { patchCachedDrop, patchDropLikes } from "@/store/likes";
 import { savedKindOf } from "@/store/saved";
 import type { Asset, Drop, Poll, UserCard } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 export function DropCard({
   drop: incoming,
@@ -113,6 +116,7 @@ export function DropCard({
   const navigate = useNavigate();
 
   const { has, toggle: toggleSaved } = useSaved();
+  const queryClient = useQueryClient();
   const saved = has(savedKindOf(drop), drop.id);
   // The ring on the author's face — their day is still unwatched. `drops.dart`
   // rings it on the feed the same way the person page and the convo row do.
@@ -166,11 +170,12 @@ export function DropCard({
       const answer = await dropsService.like(dropBase(drop), drop.id, want);
       setLiked(answer.liked);
       setLikes(answer.likes);
+      patchDropLikes(queryClient, drop.id, answer.likes, answer.liked);
     } catch (error) {
       setLiked(!want);
       setLikes((value) => Math.max(0, value + (want ? -1 : 1)));
       toast({
-        title: "That like did not stick",
+        title: tr("That like did not stick"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -203,7 +208,11 @@ export function DropCard({
         : await dropsService.repost(dropBase(drop), drop.id);
       setReposted(state.reposted);
       setReposts(state.reposts);
-      if (!state.reposted) toast({ title: "Repost removed", tone: "info" });
+      patchCachedDrop(queryClient, drop.id, {
+        reposted: state.reposted,
+        reposts: state.reposts,
+      });
+      if (!state.reposted) toast({ title: tr("Repost removed"), tone: "info" });
       onChanged?.();
     } catch (error) {
       setReposted(was);
@@ -379,8 +388,8 @@ export function DropCard({
           type="button"
           onClick={() => setMenuOpen(true)}
           className="inline-flex flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -mr-1.5 size-9"
-          aria-label="Post options"
-          title="Post options"
+          aria-label={tr("Post options")}
+          title={tr("Post options")}
         >
           <EllipsisVertical className="size-4" />
         </button>
@@ -499,7 +508,10 @@ export function DropCard({
         open={shareOpen}
         onClose={() => setShareOpen(false)}
         onShared={(sent) => {
-          setShares((value) => value + sent);
+          setShares((value) => {
+            patchCachedDrop(queryClient, drop.id, { shares: value + sent });
+            return value + sent;
+          });
           onChanged?.();
         }}
       />
@@ -532,7 +544,10 @@ export function DropCard({
         open={commentsOpen}
         onClose={() => setCommentsOpen(false)}
         onCommented={() => {
-          setComments((value) => value + 1);
+          setComments((value) => {
+            patchCachedDrop(queryClient, drop.id, { comments: value + 1 });
+            return value + 1;
+          });
           onChanged?.();
         }}
       />
@@ -726,7 +741,7 @@ function Words({ body, poll }: { body: string; poll: boolean }) {
             tabIndex={open ? -1 : 0}
             className="text-[13px] font-bold text-accent transition-colors duration-150 hover:underline"
           >
-            more
+            {tr("more")}
           </button>
         </span>
       ) : null}
@@ -747,7 +762,7 @@ function Words({ body, poll }: { body: string; poll: boolean }) {
                 open ? "opacity-100" : "opacity-0",
               )}
             >
-              Show less
+              {tr("Show less")}
             </button>
           </div>
         </div>
@@ -1085,8 +1100,8 @@ function DropMedia({
                 <button
                   type="button"
                   onClick={() => go(page - 1)}
-                  aria-label="Previous picture"
-                  title="Previous picture"
+                  aria-label={tr("Previous picture")}
+                  title={tr("Previous picture")}
                   className="absolute inset-y-0 left-0 w-10"
                 />
               ) : null}
@@ -1094,8 +1109,8 @@ function DropMedia({
                 <button
                   type="button"
                   onClick={() => go(page + 1)}
-                  aria-label="Next picture"
-                  title="Next picture"
+                  aria-label={tr("Next picture")}
+                  title={tr("Next picture")}
                   className="absolute inset-y-0 right-0 w-10"
                 />
               ) : null}
@@ -1130,8 +1145,8 @@ function DropMedia({
             <button
               type="button"
               onClick={onWho}
-              aria-label="Who is in it"
-              title="Who is in it"
+              aria-label={tr("Who is in it")}
+              title={tr("Who is in it")}
               className="absolute inset-0"
             />
           ) : null}
@@ -1216,7 +1231,7 @@ function SoundCard({ drop }: { drop: Drop }) {
   const media = useMediaUrl(drop.asset?.content_url);
   const still = dropStill(drop);
   const seconds = drop.asset?.duration_ms ? drop.asset.duration_ms / 1000 : 0;
-  const title = drop.title?.trim() || "Audio";
+  const title = drop.title?.trim() || "Wave";
   const [playing, setPlaying] = useState(false);
   const { muted, gate, setMuted } = useSoundSwitch();
   const [at, setAt] = useState(0);
@@ -1310,7 +1325,7 @@ function SoundCard({ drop }: { drop: Drop }) {
   function toggle() {
     const node = element.current;
     if (!node || !playable) {
-      toast({ title: "The audio is not here any more.", tone: "error" });
+      toast({ title: tr("The Wave is not here any more."), tone: "error" });
       return;
     }
     if (!node.paused) {
@@ -1412,8 +1427,8 @@ function SoundCard({ drop }: { drop: Drop }) {
           <button
             type="button"
             onClick={() => nudge(-10)}
-            aria-label="Back 10 seconds"
-            title="Back 10 seconds"
+            aria-label={tr("Back 10 seconds")}
+            title={tr("Back 10 seconds")}
             className="relative flex size-11 items-center justify-center rounded-full bg-white/15 transition-colors hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             <RotateCcw className="size-[22px]" strokeWidth={1.75} aria-hidden />
@@ -1443,8 +1458,8 @@ function SoundCard({ drop }: { drop: Drop }) {
           <button
             type="button"
             onClick={() => nudge(10)}
-            aria-label="Forward 10 seconds"
-            title="Forward 10 seconds"
+            aria-label={tr("Forward 10 seconds")}
+            title={tr("Forward 10 seconds")}
             className="relative flex size-11 items-center justify-center rounded-full bg-white/15 transition-colors hover:bg-white/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             <RotateCw className="size-[22px]" strokeWidth={1.75} aria-hidden />
@@ -1458,7 +1473,7 @@ function SoundCard({ drop }: { drop: Drop }) {
           <div
             ref={bar}
             role="slider"
-            aria-label="Seek"
+            aria-label={tr("Seek")}
             aria-valuemin={0}
             aria-valuemax={Math.round(total)}
             aria-valuenow={Math.round(shown * total)}
@@ -1594,7 +1609,7 @@ function soundKind(kind: string) {
     audiobook: "Audiobook",
     live: "Live",
   };
-  return words[kind] ?? "Audio";
+  return words[kind] ?? "Wave";
 }
 
 /** The sheet a tap on a picture opens: who the post names. `openDropTags`. */
@@ -1609,7 +1624,7 @@ function WhoIsIn({
 }) {
   const navigate = useNavigate();
   return (
-    <Modal open={open} onClose={onClose} title="Who is in it" size="sm">
+    <Modal open={open} onClose={onClose} title={tr("Who is in it")} size="sm">
       <div className="pb-2">
         {people.map((person) => (
           <button

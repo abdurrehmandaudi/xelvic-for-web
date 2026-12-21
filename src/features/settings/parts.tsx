@@ -4,6 +4,7 @@ import { Backdrop } from "@/components/layout/Backdrop";
 import { Modal } from "@/components/overlays/Modal";
 import { cn } from "@/utils/cn";
 import type { ScreenBackdrop } from "@/hooks/useTheme";
+import { tr } from "@/i18n/live";
 
 /**
  * The settings furniture: the page frame and the two row shapes every settings
@@ -41,12 +42,18 @@ export function SettingsShell({
   onBack,
   action,
   backdrop,
+  nav,
+  navAlign = "center",
+  wide = false,
   children,
 }: {
   title: string;
   onBack: () => void;
   action?: ReactNode;
   backdrop?: ScreenBackdrop | null;
+  nav?: ReactNode;
+  navAlign?: "center" | "start" | "end";
+  wide?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -55,14 +62,56 @@ export function SettingsShell({
           shell sits inside the app shell's own box, and a layer pinned to the
           viewport from here would travel over the app shell's bar. */}
       <Backdrop backdrop={backdrop ?? null} position="absolute" />
-      <header className="sticky top-0 z-30 flex h-[64px] items-center gap-2 border-b border-line bg-[color-mix(in_srgb,var(--page)_92%,transparent)] px-2 backdrop-blur-xl">
-        <button type="button" onClick={onBack} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" aria-label="Back" title="Back">
-          <ArrowLeft className="size-6" />
-        </button>
-        <h1 className="min-w-0 flex-1 truncate text-[17px] font-extrabold">{title}</h1>
-        {action}
+      <header className="sticky top-0 z-30 border-b border-line bg-[color-mix(in_srgb,var(--page)_86%,transparent)] backdrop-blur-xl">
+        <div
+          className={cn(
+            "mx-auto flex h-[60px] w-full items-center gap-1 px-2.5 md:px-4",
+            wide ? "max-w-[1440px]" : "max-w-[760px]",
+          )}
+        >
+          <button
+            type="button"
+            onClick={onBack}
+            className="-ml-1 inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            aria-label={tr("Back")}
+            title={tr("Back")}
+          >
+            <ArrowLeft className="size-5" />
+          </button>
+          <h1
+            className={cn(
+              "min-w-0 truncate px-1 text-[20px] font-semibold md:text-[21px]",
+              nav ? "flex-1 md:flex-none" : "flex-1",
+            )}
+          >
+            {title}
+          </h1>
+          {nav ? (
+            <div
+              className={cn(
+                "hidden min-w-0 flex-1 md:flex",
+                navAlign === "start"
+                  ? "justify-start md:pl-4"
+                  : navAlign === "end"
+                    ? "justify-end"
+                    : "justify-center",
+              )}
+            >
+              {nav}
+            </div>
+          ) : null}
+          {action ? <div className="flex shrink-0 items-center gap-1.5 pr-1">{action}</div> : null}
+        </div>
+        {nav ? <div className="md:hidden">{nav}</div> : null}
       </header>
-      <main className="mx-auto w-full max-w-[760px] pb-[calc(100px+env(safe-area-inset-bottom,0px))] md:pb-16">
+      <main
+        className={cn(
+          "mx-auto w-full",
+          wide
+            ? "max-w-none pb-0"
+            : "max-w-[760px] pb-[calc(100px+env(safe-area-inset-bottom,0px))] md:pb-16",
+        )}
+      >
         {children}
       </main>
     </div>
@@ -77,20 +126,21 @@ export function SettingsShell({
  * card as `bg-card` with hairlines between rows rather than as a floating
  * rounded block, which is how the rest of this app's lists are drawn.
  */
+const GROUP_CARD =
+  "overflow-hidden rounded-[18px] border border-line bg-card divide-y divide-[color-mix(in_srgb,var(--line)_70%,transparent)]";
+
 export function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="mt-4 first:mt-0">
-      <h2 className="px-4 pb-2 pt-2 text-[11px] font-extrabold uppercase tracking-[0.08em] text-dim">
-        {title}
-      </h2>
-      <div className="divide-y divide-line border-y border-line bg-card">{children}</div>
+    <section className="mx-4 mt-6 first:mt-2">
+      <h2 className="px-2 pb-2 text-[12px] font-medium text-dim">{title}</h2>
+      <div className={GROUP_CARD}>{children}</div>
     </section>
   );
 }
 
 /** A bare card of rows, for a page that has no group headings of its own. */
 export function SettingsRows({ children }: { children: ReactNode }) {
-  return <div className="divide-y divide-line border-y border-line bg-card">{children}</div>;
+  return <div className={cn(GROUP_CARD, "mx-4 mt-3")}>{children}</div>;
 }
 
 export function SettingsRow({
@@ -110,60 +160,79 @@ export function SettingsRow({
   onClick?: () => void;
   danger?: boolean;
 }) {
-  /**
-   * No uniform gap on this row, on purpose: the app spaces each piece by hand —
-   * 14px after the icon and nothing between the value, whatever is drawn after
-   * it, and the chevron's own 6px — which is why a switch sits flush against the
-   * right edge rather than 14px shy of it. Everything on the line is centred
-   * against the tallest child, which is the app's `CrossAxisAlignment.center`
-   * default, so a 21px icon sits level with a two-line label rather than with
-   * its first line.
-   */
   const body = (
     <>
       <span
         className={cn(
-          "ml-3.5 shrink-0",
-          danger ? "text-[var(--bad)]" : "text-accent",
+          "flex size-5 shrink-0 items-center justify-center",
+          danger ? "text-[var(--bad)]" : "text-dim",
         )}
       >
         {icon}
       </span>
-      <span className="min-w-0 flex-1">
-        <span className={cn("block text-[14.5px] font-semibold leading-5", danger && "text-[var(--bad)]")}>
+      <span className="ml-3 min-w-0 flex-1">
+        <span
+          className={cn(
+            "block text-[14.5px] font-semibold leading-5",
+            danger && "text-[var(--bad)]",
+          )}
+        >
           {title}
         </span>
         {note ? (
-          <span className="mt-0.5 block max-w-[620px] text-[12px] leading-[1.35] text-dim">
-            {note}
-          </span>
+          <span className="mt-0.5 block text-[12px] leading-[1.4] text-dim">{note}</span>
         ) : null}
       </span>
       {value ? (
-        <span className="ml-2 max-w-[46%] shrink-0 truncate text-[13px] font-semibold text-dim">
+        <span className="ml-3 max-w-[42%] shrink-0 truncate text-[12.5px] tabular-nums text-dim">
           {value}
         </span>
       ) : null}
-      {trailing ? <span className="ml-1.5 shrink-0">{trailing}</span> : null}
+      {trailing ? <span className="ml-2.5 flex shrink-0 items-center">{trailing}</span> : null}
       {onClick && !trailing ? (
-        <ChevronRight className="ml-1.5 size-[19px] shrink-0 text-dim" aria-hidden />
+        <ChevronRight
+          className="ml-1 size-4 shrink-0 text-dim/60 transition-colors duration-150 group-hover:text-dim"
+          aria-hidden
+        />
       ) : null}
     </>
   );
 
   if (onClick) {
+    const rowClass = cn(
+      "group flex min-h-[56px] w-full items-center px-4 py-3 text-left transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-accent/35",
+      danger
+        ? "hover:bg-[color-mix(in_srgb,var(--bad)_5%,transparent)] active:bg-[color-mix(in_srgb,var(--bad)_8%,transparent)]"
+        : "hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] active:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]",
+    );
+    if (trailing) {
+      return (
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={onClick}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              onClick();
+            }
+          }}
+          className={rowClass}
+        >
+          {body}
+        </div>
+      );
+    }
     return (
-      <button
-        type="button"
-        onClick={onClick}
-        className="flex w-full items-center px-4 py-3.5 text-left transition hover:bg-[color-mix(in_srgb,var(--ink)_3%,transparent)]"
-      >
+      <button type="button" onClick={onClick} className={rowClass}>
         {body}
       </button>
     );
   }
 
-  return <div className="flex w-full items-center px-4 py-3.5">{body}</div>;
+  return (
+    <div className="flex min-h-[56px] w-full items-center px-4 py-3 group">{body}</div>
+  );
 }
 
 /** The app's `SettingsSwitch`: an accent track with a white thumb when on. */
@@ -191,6 +260,7 @@ export function SettingsSwitch({
         event.stopPropagation();
         onChange();
       }}
+      onKeyDown={(event) => event.stopPropagation()}
       style={
         on && tone
           ? {
@@ -268,7 +338,7 @@ export function ChoiceModal<T extends string>({
               )}
             </span>
             <span className="min-w-0 flex-1 text-[15px] font-semibold">{option.name}</span>
-            {value === option.key ? <span className="text-[12px] font-semibold text-dim">On</span> : null}
+            {value === option.key ? <span className="text-[12px] font-semibold text-dim">{tr("On")}</span> : null}
           </button>
         ))}
       </div>

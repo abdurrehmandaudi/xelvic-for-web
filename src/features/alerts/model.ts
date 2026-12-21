@@ -25,7 +25,9 @@ export function alertSelfSpoken(alert: Alert) {
     alert.kind === "login" ||
     alert.kind === "achievement" ||
     alert.kind === "staff" ||
-    alert.kind === "studio"
+    alert.kind === "studio" ||
+    alert.kind === "gift" ||
+    alert.kind === "onboarding"
   );
 }
 
@@ -49,9 +51,21 @@ export function alertLine(alert: Alert) {
   if (kind === "mention") return about === "moment" ? "named you in a moment" : "named you in a respond";
   if (kind === "keep") return "started keeping you";
   if (kind === "keep_request") return "asked to keep you";
+  if (kind === "group_add_request") {
+    const title = (alert.group?.title ?? "").trim();
+    return `wants to add you to ${title || "a group"}`;
+  }
+  if (kind === "moment") return about === "vibe" ? "put your vibe on their moment" : "put your drop on their moment";
   if (kind === "call") return "tried to call you";
-  if (kind === "live") return "went live";
+  if (kind === "live") return "is live now";
   if (kind === "post") return about === "vibe" ? "posted a vibe" : "posted a drop";
+  if (kind === "deal_invited") return "invited you to a deal";
+  if (kind === "deal_accepted") return "accepted your deal";
+  if (kind === "deal_declined") return "declined your deal";
+  if (kind === "deal_delivered") return "delivered your deal";
+  if (kind === "deal_approved") return "approved your delivery";
+  if (kind === "deal_paid") return "marked your deal paid";
+  if (kind === "deal_cancelled") return "cancelled a deal";
   // Somebody the reader keeps has put something on their day. One sentence and
   // no detail, because there is nothing worth saying about a moment the reader
   // has not watched yet — the row exists to take them to it. See
@@ -60,7 +74,7 @@ export function alertLine(alert: Alert) {
   if (kind === "achievement") return milestone(alert, about === "vibe" ? "vibe" : "drop");
   // The shelf's news is written by the studio and arrives whole, with no actor
   // in front of it — the same shape as a verify, a sign-in and a staff notice.
-  if (kind === "verify" || kind === "login" || kind === "staff" || kind === "studio") {
+  if (kind === "verify" || kind === "login" || kind === "staff" || kind === "studio" || kind === "gift" || kind === "onboarding") {
     return alert.body;
   }
   return "did something";
@@ -86,7 +100,9 @@ export function alertQuote(alert: Alert) {
     alert.kind === "verify" ||
     alert.kind === "login" ||
     alert.kind === "staff" ||
-    alert.kind === "studio"
+    alert.kind === "studio" ||
+    alert.kind === "gift" ||
+    alert.kind === "onboarding"
   ) {
     return null;
   }
@@ -104,15 +120,12 @@ export function alertSummary(alert: Alert) {
 export function alertMarkLabel(alert: Alert) {
   if (alert.kind === "note") return "Open the note";
   if (alert.kind === "keep") return "Keep back";
-  // The shelf's news opens the thing itself rather than a conversation about
-  // it, and "Open the comments" would be a sentence about a post.
-  if (alert.kind === "studio") return "Open it";
-  // A repost or quote opens the original post itself, not a conversation
-  // about it.
-  if (alert.kind === "repost" || alert.kind === "quote") return "Open the post";
-  // The door onto a friend's day is the moment itself, not a conversation
-  // about it.
-  if (alert.kind === "friend_moment") return "Open the moment";
+  if (alert.kind === "studio" || alert.kind === "gift") return "Open it";
+  if (alert.kind === "friend_moment" || alert.kind === "moment") return "Open the moment";
+  if (alert.kind === "live") return "Open the live";
+  if (alert.kind === "repost" || alert.kind === "quote") {
+    return alert.about === "vibe" ? "Open the vibe" : "Open the drop";
+  }
   return "Open the comments";
 }
 
@@ -145,15 +158,19 @@ export function alertTone(alert: Alert) {
       return 5;
     case "keep":
     case "keep_request":
+    case "group_add_request":
       return 3;
     case "call":
     case "live":
       return 1;
     case "post":
-      return 4;
+    case "repost":
+    case "quote":
     case "friend_moment":
       return 4;
     case "achievement":
+    case "gift":
+    case "onboarding":
       return 2;
     case "verify":
       return 5;
@@ -161,6 +178,14 @@ export function alertTone(alert: Alert) {
     case "staff":
     case "studio":
       return 7;
+    case "deal_invited":
+    case "deal_accepted":
+    case "deal_declined":
+    case "deal_delivered":
+    case "deal_approved":
+    case "deal_paid":
+    case "deal_cancelled":
+      return 4;
     default:
       return 0;
   }
@@ -209,15 +234,13 @@ export function alertPath(alert: Alert): string | null {
     if (parts.length === 2) {
       if (parts[0] === "theme") return "/settings?section=marketplace&tab=themes";
       if (parts[0] === "l") return "/settings?section=marketplace&tab=logos";
-      if (parts[0] === "c" || parts[0] === "o") return "/settings?section=marketplace";
+      if (parts[0] === "c") return "/settings?section=marketplace&tab=drip";
+      if (parts[0] === "o") return "/settings?section=marketplace&tab=themes";
+      if (parts[0] === "gift") return "/settings?section=marketplace&tab=rewards";
     }
-    // A route this build does not recognise still lands somewhere: the shop is
-    // the shelf every one of those links came from.
     return "/settings?section=marketplace";
   }
-  // A keep request's subject is a person rather than a thing: its two answers
-  // are on the row, and what the row body opens is who is asking.
-  if (alert.kind === "keep_request") {
+  if (alert.kind === "keep_request" || alert.kind === "group_add_request") {
     return alert.actor ? `/profile/${encodeURIComponent(alert.actor.username)}` : null;
   }
   const target = alert.target;
@@ -227,6 +250,7 @@ export function alertPath(alert: Alert): string | null {
   if (target.kind === "drop") return `/drops/${encodeURIComponent(String(target.id))}`;
   if (target.kind === "vibe") return `/drops?vibe=${encodeURIComponent(String(target.id))}`;
   if (target.kind === "moment") return `/moments?moment=${encodeURIComponent(String(target.id))}`;
+  if (target.kind === "memory") return `/moments?memory=${encodeURIComponent(String(target.id))}`;
   if (target.kind === "thread") return `/convo/${encodeURIComponent(String(target.id))}`;
   if (target.kind === "live") return `/live/${encodeURIComponent(String(target.id))}`;
   if (target.kind === "profile") {
@@ -235,6 +259,7 @@ export function alertPath(alert: Alert): string | null {
   // A Memory's only read is its shelf, so the Moments page opens it out of the
   // shelf it belongs to. See the `?memory=` effect in `MomentsPage`.
   if (target.kind === "memory") return `/moments?memory=${encodeURIComponent(String(target.id))}`;
+  if (alert.kind === "call") return "/convo?lane=calls";
   return null;
 }
 

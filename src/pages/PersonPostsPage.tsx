@@ -23,6 +23,7 @@ import { cn } from "@/utils/cn";
 import { ago, count, duration } from "@/utils/format";
 import type { Drop, Page, Track } from "@/types/api";
 import { PageHeader } from "@/components/layout/Page";
+import { tr } from "@/i18n/live";
 
 interface ShelfGate {
   view?: boolean;
@@ -46,7 +47,7 @@ function trackOfDrop(drop: Drop): SoundTrack {
     id: drop.id,
     kind: drop.sound_kind === "podcast" ? "podcast" : "music",
     source: "drop",
-    title: drop.title?.trim() || "Audio",
+    title: drop.title?.trim() || "Wave",
     artist: author.name || author.username,
     artist_slug: author.username,
     artist_id: author.id,
@@ -144,7 +145,7 @@ function SoundRow({
         </span>
       </button>
       <span className="hidden shrink-0 text-right text-[12px] tabular-nums text-dim sm:block">
-        {count(track.plays ?? 0)} plays
+        {count(track.plays ?? 0)} {tr("plays")}
       </span>
       <span className="shrink-0 text-right text-[12px] tabular-nums text-dim">
         {duration(track.seconds ?? 0)}
@@ -210,7 +211,7 @@ function SoundCard({
         {track.title}
       </span>
       <span className="mt-0.5 block truncate text-[11.5px] text-dim">
-        {count(track.plays ?? 0)} plays
+        {count(track.plays ?? 0)} {tr("plays")}
       </span>
     </button>
   );
@@ -250,7 +251,7 @@ function ArtistSkeleton({
           <button
             type="button"
             onClick={onBack}
-            aria-label="Back" title="Back"
+            aria-label={tr("Back")} title={tr("Back")}
             className="flex size-9 items-center justify-center rounded-full border border-white/20 bg-black/25 text-white backdrop-blur-md transition-colors duration-150 hover:bg-black/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
             <ChevronLeft className="size-5" aria-hidden />
@@ -432,7 +433,7 @@ export function PersonPostsPage() {
         <div className="mx-4 rounded-control border border-line bg-card">
           <EmptyState
             icon={<ImageOff className="size-6" />}
-            title={audios ? t("No audios yet") : t("Nothing dropped yet")}
+            title={audios ? t("No waves yet") : t("Nothing dropped yet")}
             body={t("What this account puts up shows here.")}
           />
         </div>
@@ -520,7 +521,7 @@ export function PersonPostsPage() {
             <button
               type="button"
               onClick={() => navigate(-1)}
-              aria-label="Back" title="Back"
+              aria-label={tr("Back")} title={tr("Back")}
               className="flex size-9 items-center justify-center rounded-full border border-white/20 bg-black/25 text-white backdrop-blur-md transition-colors duration-150 hover:bg-black/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
             >
               <ChevronLeft className="size-5" aria-hidden />
@@ -547,8 +548,8 @@ export function PersonPostsPage() {
                 ) : null}
                 <p className="mt-1.5 text-[13px] tabular-nums text-white/65">
                   {count(sounds.length)}{" "}
-                  {sounds.length === 1 ? "audio" : "audios"} ·{" "}
-                  {count(totalPlays)} plays
+                  {sounds.length === 1 ? "wave" : "waves"} ·{" "}
+                  {count(totalPlays)} {tr("plays")}
                 </p>
                 <button
                   type="button"
@@ -575,7 +576,7 @@ export function PersonPostsPage() {
               {mostPlayed.length ? (
                 <div className="w-full shrink-0 lg:w-[320px] lg:pt-2">
                   <p className="mb-2 text-[12px] font-medium text-white/60">
-                    Top sounds
+                    {tr("Top sounds")}
                   </p>
                   <div className="space-y-1">
                     {mostPlayed.slice(0, 3).map((track) => {
@@ -671,14 +672,14 @@ export function PersonPostsPage() {
             <div className="py-10">
               <EmptyState
                 icon={<ListMusic className="size-6" />}
-                title={t("No audios yet")}
+                title={t("No waves yet")}
                 body={t("What this account puts up shows here.")}
               />
             </div>
           ) : (
             <>
               <section className="pt-6">
-                <h2 className="px-2 pb-2 text-[15px] font-semibold">Songs</h2>
+                <h2 className="px-2 pb-2 text-[15px] font-semibold">{tr("Songs")}</h2>
                 {sounds.map((track, index) => (
                   <SoundRow
                     key={String(track.id)}
@@ -692,7 +693,7 @@ export function PersonPostsPage() {
               {mostPlayed.length > 1 ? (
                 <section className="mt-10">
                   <h2 className="px-2 pb-3 text-[15px] font-semibold">
-                    Most played
+                    {tr("Most played")}
                   </h2>
                   <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
                     {mostPlayed.map((track) => (
@@ -709,7 +710,7 @@ export function PersonPostsPage() {
               {similar.length ? (
                 <section className="mt-10">
                   <h2 className="px-2 pb-3 text-[15px] font-semibold">
-                    You may also like
+                    {tr("You may also like")}
                   </h2>
                   <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
                     {similar.map((track) => (

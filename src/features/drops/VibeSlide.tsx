@@ -27,6 +27,8 @@ import { count } from "@/utils/format";
 import { usePreferences } from "@/hooks/usePreferences";
 import { useWideScreen } from "@/hooks/useWideScreen";
 import { useSaved } from "@/hooks/useSaved";
+import { useQueryClient } from "@tanstack/react-query";
+import { patchCachedDrop, patchDropLikes } from "@/store/likes";
 import { savedKindOf } from "@/store/saved";
 import type { VibeEnd } from "@/hooks/useVibeEnd";
 
@@ -38,6 +40,7 @@ import { ShareSheet } from "./ShareSheet";
 import { dropBase, reportDropLook } from "./model";
 import { clipRatio } from "@/features/videos/model";
 import { reportVibeLook } from "./reco";
+import { tr } from "@/i18n/live";
 
 
 export const FLOAT = "[text-shadow:0_0_6px_rgba(0,0,0,0.4)]";
@@ -105,6 +108,7 @@ export function VibeSlide({
   // everything sits on the picture, which is the app's own layout.
   const wide = useWideScreen("(min-width: 1024px)") && !panel;
   const { has, toggle: toggleSaved } = useSaved();
+  const queryClient = useQueryClient();
   const [vibe, setVibe] = useState(incoming);
   const [liked, setLiked] = useState(Boolean(incoming.liked));
   const [likes, setLikes] = useState(incoming.likes ?? 0);
@@ -379,6 +383,7 @@ export function VibeSlide({
       const answer = await dropsService.like(dropBase(vibe), vibe.id, on);
       setLiked(answer.liked);
       setLikes(answer.likes);
+      patchDropLikes(queryClient, vibe.id, answer.likes, answer.liked);
     } catch {
       setLiked(!on);
       setLikes((value) => Math.max(0, value + (on ? -1 : 1)));
@@ -718,7 +723,7 @@ export function VibeSlide({
         >
           <div
             role="presentation"
-            aria-label="Hold to play at double speed"
+            aria-label={tr("Hold to play at double speed")}
             onPointerDown={(event) => {
               event.currentTarget.setPointerCapture?.(event.pointerId);
               setFast(true);
@@ -735,7 +740,7 @@ export function VibeSlide({
               <span
                 className={cn("text-[13px] font-extrabold text-white", FLOAT)}
               >
-                2×
+                {tr("2×")}
               </span>
             ) : null}
           </div>
@@ -881,7 +886,7 @@ export function VibeSlide({
 
             {vibe.collab?.people?.length ? (
               <p className="mt-1.5 truncate text-[12px] font-semibold text-white/90">
-                with{" "}
+                {tr("with")}{" "}
                 {vibe.collab.people
                   .map((person) => person.name || person.username)
                   .join(", ")}
@@ -939,7 +944,12 @@ export function VibeSlide({
             draft={draft}
             inline={wordsOut ? { height: responds } : null}
             onClose={() => setCommentsOpen(false)}
-            onCommented={() => setComments((value) => value + 1)}
+            onCommented={() => {
+              setComments((value) => {
+                patchCachedDrop(queryClient, vibe.id, { comments: value + 1 });
+                return value + 1;
+              });
+            }}
           />
         </div>
 
@@ -1003,8 +1013,8 @@ export function VibeSlide({
               <button
                 type="button"
                 onClick={() => onPlayer(false)}
-                aria-label="Close"
-                title="Close"
+                aria-label={tr("Close")}
+                title={tr("Close")}
                 className="ms-auto flex size-8 shrink-0 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
               >
                 <X className="size-[16px]" aria-hidden />
@@ -1032,7 +1042,7 @@ export function VibeSlide({
                   max={Math.max(1, total)}
                   step={1}
                   value={shown}
-                  aria-label="Seek" title="Seek"
+                  aria-label={tr("Seek")} title={tr("Seek")}
                   onPointerDown={() => {
                     setHeld(true);
                     setScrub(atMs);
@@ -1117,7 +1127,12 @@ export function VibeSlide({
         drop={vibe}
         open={shareOpen}
         onClose={() => setShareOpen(false)}
-        onShared={(sent) => setShares((value) => value + sent)}
+        onShared={(sent) => {
+          setShares((value) => {
+            patchCachedDrop(queryClient, vibe.id, { shares: value + sent });
+            return value + sent;
+          });
+        }}
       />
     </section>
   );

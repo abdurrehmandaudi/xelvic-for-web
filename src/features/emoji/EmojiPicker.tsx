@@ -34,6 +34,7 @@ import {
   shownChar,
   type EmojiRow,
 } from "./model";
+import { tr } from "@/i18n/live";
 
 /** One real icon for each group, in the table's own order. */
 const GROUP_ICONS = [
@@ -143,7 +144,7 @@ export function EmojiPicker({
       ref={root}
       className={cn(SHELF, className)}
       role="dialog"
-      aria-label="Emoji"
+      aria-label={tr("Emoji")}
     >
       <div className={SHELF_SEARCH}>
         <div className="relative flex-1">
@@ -151,8 +152,8 @@ export function EmojiPicker({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search emoji"
-            aria-label="Search emoji" title="Search emoji"
+            placeholder={tr("Search emoji")}
+            aria-label={tr("Search emoji")} title={tr("Search emoji")}
             className="h-8 w-full rounded-md border border-line bg-card pl-8 pr-3 text-[12px] font-medium text-ink outline-none transition placeholder:text-dim focus:border-accent"
           />
         </div>
@@ -255,8 +256,8 @@ export function EmojiPicker({
               ? "bg-[var(--accent-soft)] text-accent ring-1 ring-accent"
               : "text-dim hover:bg-[var(--accent-soft)] hover:text-accent",
           )}
-          title="Recent"
-          aria-label="Recent emoji"
+          title={tr("Recent")}
+          aria-label={tr("Recent emoji")}
           aria-pressed={!searching && shelf === "recent"}
         >
           <FaClockRotateLeft className="size-[14px]" aria-hidden />

@@ -33,9 +33,11 @@ import { profileService } from "@/services/profile.service";
 import { useLater } from "@/hooks/useLater";
 import { useMiniVideo } from "@/hooks/useMiniVideo";
 import { useToast } from "@/hooks/useToast";
+import { patchDropLikes } from "@/store/likes";
 import { cn } from "@/utils/cn";
 import { count } from "@/utils/format";
 import type { Drop } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 const PILL =
   "inline-flex h-9 flex-none items-center gap-2 rounded-full bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] px-3.5 text-[14px] font-medium text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_10%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
@@ -306,14 +308,14 @@ export function VideoWatchPage() {
     return (
       <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-page px-6 text-center">
         <p className="text-[15px] font-medium text-dim">
-          That clip is no longer on the server.
+          {tr("That clip is no longer on the server.")}
         </p>
         <button
           type="button"
           onClick={() => navigate("/videos")}
           className="rounded-full bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] px-4 py-2 text-[14px] font-medium"
         >
-          Back to Videos
+          {tr("Back to Flicks")}
         </button>
       </div>
     );
@@ -410,7 +412,7 @@ export function VideoWatchPage() {
               ) : (
                 <div className="absolute inset-0 grid place-items-center">
                   <p className="text-[14px] font-medium text-white/70">
-                    This clip is gone.
+                    {tr("This clip is gone.")}
                   </p>
                 </div>
               )}
@@ -470,7 +472,7 @@ export function VideoWatchPage() {
                       })
                     }
                     className={PILL}
-                    aria-label="Comments" title="Comments"
+                    aria-label={tr("Comments")} title={tr("Comments")}
                   >
                     <FaRegCommentDots className="size-[18px]" aria-hidden />
                     <span className="relative -top-[1px] tabular-nums">
@@ -481,10 +483,10 @@ export function VideoWatchPage() {
                     type="button"
                     onClick={() => setShare(true)}
                     className={PILL}
-                    aria-label="Share" title="Share"
+                    aria-label={tr("Share")} title={tr("Share")}
                   >
                     <FiShare2 className="size-[18px]" aria-hidden />
-                    <span className="relative -top-[1px]">Share</span>
+                    <span className="relative -top-[1px]">{tr("Share")}</span>
                   </button>
                   <button
                     type="button"
@@ -492,7 +494,7 @@ export function VideoWatchPage() {
                       void later.toggle(drop.id, !later.has(drop.id))
                     }
                     aria-pressed={later.has(drop.id)}
-                    aria-label="Watch later" title="Watch later"
+                    aria-label={tr("Watch later")} title={tr("Watch later")}
                     className={cn(PILL, later.has(drop.id) && "text-accent")}
                   >
                     <Clock className="size-[18px]" aria-hidden />
@@ -510,8 +512,8 @@ export function VideoWatchPage() {
                       menu &&
                         "bg-[color-mix(in_srgb,var(--ink)_12%,transparent)] text-ink",
                     )}
-                    aria-label="More"
-                    title="More"
+                    aria-label={tr("More")}
+                    title={tr("More")}
                     aria-haspopup="menu"
                     aria-expanded={menu}
                   >
@@ -553,7 +555,7 @@ export function VideoWatchPage() {
           {upNext.length ? (
             <div className="mt-3">
               <h2 className="mb-1 text-[15px] font-semibold text-ink">
-                Up next
+                {tr("Up next")}
               </h2>
               <div>
                 {upNext.map((row) => (
@@ -567,7 +569,7 @@ export function VideoWatchPage() {
             </div>
           ) : (
             <p className="mt-4 text-[13px] text-dim">
-              Nothing else in this stream yet.
+              {tr("Nothing else in this stream yet.")}
             </p>
           )}
         </aside>
@@ -639,7 +641,7 @@ export function VideoWatchPage() {
         }}
         onRemoved={() => {
           leftToMini.current = true;
-          toast({ title: "It is gone.", tone: "success" });
+          toast({ title: tr("It is gone."), tone: "success" });
           leave();
         }}
       />
@@ -699,6 +701,7 @@ function FeltPill({ drop }: { drop: Drop }) {
   const [liked, setLiked] = useState(Boolean(drop.liked));
   const [likes, setLikes] = useState(drop.likes ?? 0);
   const busy = useRef(false);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     setLiked(Boolean(drop.liked));
@@ -716,6 +719,7 @@ function FeltPill({ drop }: { drop: Drop }) {
       const answer = await dropsService.like("drops", drop.id, wanted);
       setLiked(answer.liked);
       setLikes(answer.likes);
+      patchDropLikes(queryClient, drop.id, answer.likes, answer.liked);
     } catch {
       setLiked(!wanted);
       setLikes(before);
@@ -729,7 +733,7 @@ function FeltPill({ drop }: { drop: Drop }) {
       type="button"
       onClick={() => void tap()}
       aria-pressed={liked}
-      aria-label="Felt" title="Felt"
+      aria-label={tr("Felt")} title={tr("Felt")}
       className={cn(PILL, liked && "text-accent")}
     >
       <Heart

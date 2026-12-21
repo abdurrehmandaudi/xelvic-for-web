@@ -104,6 +104,7 @@ import type {
   Relation,
   UserCard,
 } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 interface PeopleState {
   user?: UserCard;
@@ -802,7 +803,7 @@ export function PersonProfile() {
                         <MdVerified
                           size={22}
                           className="translate-y-[1px] text-[#1D9BF0] sm:translate-y-[2px]"
-                          aria-label="Verified"
+                          aria-label={tr("Verified")}
                         />
                       </span>
                     ) : null}

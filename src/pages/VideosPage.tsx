@@ -31,6 +31,7 @@ import { cn } from "@/utils/cn";
 import { count } from "@/utils/format";
 import { warmMedia } from "@/utils/mediaCache";
 import type { Drop } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 const AUTOPLAY_KEY = "videos_autoplay";
 const VIEW_KEY = "xelvic.videos.view";
@@ -465,7 +466,7 @@ export function VideosPage() {
               onClick={() => setMoreOpen(true)}
               className="inline-flex h-8 flex-none items-center gap-1.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] px-3 text-[14px] font-medium text-dim transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_12%,transparent)] hover:text-ink"
             >
-              <span className="relative -top-[1px]">More</span>
+              <span className="relative -top-[1px]">{tr("More")}</span>
               <ChevronDown className="size-4" aria-hidden />
             </button>
           ) : null}
@@ -520,7 +521,7 @@ export function VideosPage() {
                 className="mt-4"
                 onClick={() => void feed.refetch()}
               >
-                Look again
+                {tr("Look again")}
               </Button>
             }
           />
@@ -573,10 +574,10 @@ export function VideosPage() {
                 size="sm"
                 onClick={() => void fetchNextPage()}
               >
-                Try again
+                {tr("Try again")}
               </Button>
             ) : (
-              <p className="text-[13px] text-dim">That is every clip.</p>
+              <p className="text-[13px] text-dim">{tr("That is every clip.")}</p>
             )}
           </div>
         ) : null}
@@ -587,7 +588,7 @@ export function VideosPage() {
       <Modal
         open={moreOpen}
         onClose={() => setMoreOpen(false)}
-        title="Categories"
+        title={tr("Categories")}
         description="Every shelf with enough clips to be a page."
       >
         <div className="p-2 pb-3">
@@ -597,7 +598,7 @@ export function VideosPage() {
               <input
                 value={find}
                 onChange={(event) => setFind(event.target.value)}
-                placeholder="Find a category"
+                placeholder={tr("Find a category")}
                 className="min-w-0 flex-1 bg-transparent text-[14px] outline-none placeholder:text-dim"
               />
             </label>
@@ -632,7 +633,7 @@ export function VideosPage() {
             ))
           ) : (
             <p className="px-3 py-5 text-[14px] text-dim">
-              Nothing by that name.
+              {tr("Nothing by that name.")}
             </p>
           )}
         </div>
@@ -663,13 +664,13 @@ function VibesBlock({
   return (
     <section className="pb-2">
       <div className="mb-3 flex items-center gap-3">
-        <h2 className="flex-1 text-[16px] font-semibold">Vibes</h2>
+        <h2 className="flex-1 text-[16px] font-semibold">{tr("Vibes")}</h2>
         <button
           type="button"
           onClick={onSeeAll}
           className="text-[13px] font-medium text-accent transition-colors hover:opacity-80"
         >
-          See all
+          {tr("See all")}
         </button>
       </div>
       <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-6 md:overflow-visible md:px-0">
@@ -731,10 +732,10 @@ function LiveStrip() {
       <div className="mb-3 flex items-center gap-3">
         <p className="flex flex-1 items-center gap-1.5 text-[13px] font-semibold text-ink">
           <Radio className="size-[15px] text-accent" aria-hidden />
-          Live now
+          {tr("Live now")}
         </p>
         <Link to="/videos" className="text-[13px] font-medium text-accent">
-          See all
+          {tr("See all")}
         </Link>
       </div>
       <div className="no-scrollbar flex gap-3 overflow-x-auto pb-1">
@@ -759,7 +760,7 @@ function LiveStrip() {
                 {row.title || row.owner?.name || "Live"}
               </span>
               <span className="block truncate text-[12px] tabular-nums text-dim">
-                {count(row.viewers)} watching
+                {count(row.viewers)} {tr("watching")}
               </span>
             </span>
           </Link>

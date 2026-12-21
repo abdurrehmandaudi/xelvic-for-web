@@ -7,6 +7,7 @@ import { Modal } from "@/components/overlays/Modal";
 import { cn } from "@/utils/cn";
 import { errorMessage } from "@/utils/errors";
 import { spacesService } from "@/services/spaces.service";
+import { tr } from "@/i18n/live";
 
 /**
  * A room, described — the app's `OpenRoomSheet`.
@@ -139,13 +140,13 @@ export function OpenRoomSheet({
     <Modal
       open={open}
       onClose={onClose}
-      title="Open a room"
+      title={tr("Open a room")}
       description="Anybody can walk in. You hold the room, which means you hand out the microphones and you are the one who closes it."
       size="lg"
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button onClick={() => void openRoom()} loading={busy}>
             {busy ? "Opening..." : later ? "Announce it" : "Open it"}
@@ -156,22 +157,22 @@ export function OpenRoomSheet({
       <div className="space-y-4 px-5 py-4">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block">
-            <span className="mb-1.5 block text-[11px] font-bold text-dim">What is it called?</span>
+            <span className="mb-1.5 block text-[11px] font-bold text-dim">{tr("What is it called?")}</span>
             <input
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               maxLength={140}
-              placeholder="Late Night Talk"
+              placeholder={tr("Late Night Talk")}
               className="min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none w-full"
             />
           </label>
           <label className="block">
-            <span className="mb-1.5 block text-[11px] font-bold text-dim">A line under it (optional)</span>
+            <span className="mb-1.5 block text-[11px] font-bold text-dim">{tr("A line under it (optional)")}</span>
             <input
               value={note}
               onChange={(event) => setNote(event.target.value)}
               maxLength={200}
-              placeholder="Open mic. Anyone can speak."
+              placeholder={tr("Open mic. Anyone can speak.")}
               className="min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none w-full"
             />
           </label>
@@ -203,12 +204,12 @@ export function OpenRoomSheet({
         </div>
 
         <label className="block">
-          <span className="mb-1.5 block text-[11px] font-bold text-dim">Tags, comma separated (optional)</span>
+          <span className="mb-1.5 block text-[11px] font-bold text-dim">{tr("Tags, comma separated (optional)")}</span>
           <input
             value={tags}
             onChange={(event) => setTags(event.target.value)}
             maxLength={80}
-            placeholder="Design, Startup"
+            placeholder={tr("Design, Startup")}
             className="min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none w-full"
           />
         </label>
@@ -223,8 +224,8 @@ export function OpenRoomSheet({
             className="flex w-full items-center gap-3 text-left disabled:opacity-60"
           >
             <span className="min-w-0 flex-1">
-              <span className="block text-[14px] font-semibold">Start it later</span>
-              <span className="block text-[12px] text-dim">It is announced on the shelf with a time on it.</span>
+              <span className="block text-[14px] font-semibold">{tr("Start it later")}</span>
+              <span className="block text-[12px] text-dim">{tr("It is announced on the shelf with a time on it.")}</span>
             </span>
             <span
               className={cn(

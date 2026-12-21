@@ -14,6 +14,7 @@ import {
   MentionSheet,
   type Audience,
 } from "./AudienceSheet";
+import { tr } from "@/i18n/live";
 
 /**
  * A moment that is nothing but words on a colour.
@@ -172,7 +173,7 @@ export function TextMoment({
   async function post() {
     const words = text.trim();
     if (!words) {
-      toast({ title: "Write something first", description: "A card with no words on it is a colour.", tone: "info" });
+      toast({ title: tr("Write something first"), description: tr("A card with no words on it is a colour."), tone: "info" });
       field.current?.focus();
       return;
     }
@@ -186,11 +187,11 @@ export function TextMoment({
         audience: audience.mode,
         ...(audience.mode === "everyone" ? {} : { audience_users: audienceIds(audience) }),
       });
-      toast({ title: "Your card is up", tone: "success" });
+      toast({ title: tr("Your card is up"), tone: "success" });
       onPosted();
       onClose();
     } catch (error) {
-      toast({ title: "That card did not post", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That card did not post"), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -215,7 +216,7 @@ export function TextMoment({
               onClick={onClose}
               disabled={busy}
               className="flex size-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150 hover:bg-[color-mix(in_srgb,currentColor_12%,transparent)]"
-              aria-label="Close" title="Close"
+              aria-label={tr("Close")} title={tr("Close")}
             >
               <X className="size-5" />
             </button>
@@ -245,7 +246,7 @@ export function TextMoment({
               style={{ backgroundColor: furniture, color: background }}
             >
               {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : null}
-              Put up
+              {tr("Put up")}
             </button>
           </header>
 
@@ -256,8 +257,8 @@ export function TextMoment({
               onChange={(event) => setText(event.target.value)}
               maxLength={2200}
               rows={4}
-              placeholder="Write it in the frame..."
-              aria-label="The words on the card" title="The words on the card"
+              placeholder={tr("Write it in the frame...")}
+              aria-label={tr("The words on the card")} title={tr("The words on the card")}
               className="max-h-full w-full resize-none bg-transparent text-center text-[28px] font-semibold leading-[1.3] outline-none placeholder:opacity-40"
               style={{ color: ink, caretColor: ink }}
             />

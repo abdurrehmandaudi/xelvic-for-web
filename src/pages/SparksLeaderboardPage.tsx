@@ -1,8 +1,8 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Bolt, Flame, Trophy } from "lucide-react";
-import { FiShare2 } from "react-icons/fi";
+import { Trophy } from "lucide-react";
+import { AppMark } from "@/components/icons/AppMark";
 import { Avatar } from "@/components/ui/Avatar";
 import { Blank } from "@/components/ui/Blank";
 import { sparksService } from "@/services/sparks.service";
@@ -169,18 +169,7 @@ export function SparksLeaderboardPage() {
   }
 
   return (
-    <div
-      className="min-h-dvh pb-[calc(92px+env(safe-area-inset-bottom,0px))] md:pb-16"
-      // The wash is the page's ground rather than a band inside it: the header
-      // sits on its deepest end, the pill on its middle, and the list arrives
-      // at the plain page by the time there is a run of names to read. One tone
-      // of the accent over the page and nothing else — no second hue to
-      // disagree with whichever theme is being worn.
-      style={{
-        backgroundImage:
-          "linear-gradient(180deg, color-mix(in srgb, var(--accent) 26%, var(--page)), color-mix(in srgb, var(--accent) 12%, var(--page)) 32%, var(--page) 72%)",
-      }}
-    >
+    <div className="min-h-dvh pb-[calc(92px+env(safe-area-inset-bottom,0px))] md:pb-16">
       {/* The way out, the title, and the way out to somebody else. The title is
           centred between two buttons of the same width, which is what keeps it
           centred whether or not the share button is drawn. Both buttons are the
@@ -193,9 +182,9 @@ export function SparksLeaderboardPage() {
           className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
           aria-label={t("Back")} title={t("Back")}
         >
-          <ArrowLeft className="size-5" />
+          <AppMark name="back" mirror className="size-5" />
         </button>
-        <h1 className="min-w-0 flex-1 truncate text-center text-[17px] font-extrabold tracking-[-0.2px]">
+        <h1 className="min-w-0 flex-1 truncate text-center text-[17px] font-semibold">
           {t("Leaderboard")}
         </h1>
         <button
@@ -205,7 +194,7 @@ export function SparksLeaderboardPage() {
           className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
           aria-label={t("Share")} title={t("Share")}
         >
-          <FiShare2 className="size-5" />
+          <AppMark name="share" className="size-5" />
         </button>
       </div>
 
@@ -223,9 +212,9 @@ export function SparksLeaderboardPage() {
                 onClick={() => setLane(which)}
                 aria-pressed={on}
                 className={cn(
-                  "flex flex-1 items-center justify-center rounded-full text-[13.5px] transition",
+                  "flex flex-1 items-center justify-center rounded-full text-[13.5px] transition-colors duration-150",
                   on
-                    ? "bg-card font-extrabold text-ink shadow-sm"
+                    ? "bg-card font-semibold text-ink shadow-sm"
                     : "font-semibold text-dim hover:text-ink",
                 )}
               >
@@ -288,7 +277,7 @@ function Body({
     // are simply not read.
     return (
       <div className="py-2">
-        <p className="text-[14px] font-bold">{t("The leaderboard could not be read just now.")}</p>
+        <p className="text-[14px] font-semibold">{t("The leaderboard could not be read just now.")}</p>
         <p className="mt-1.5 text-[12.5px] leading-[1.5] text-dim">{errorMessage(error)}</p>
         <button type="button" onClick={onRetry} className="mt-2 text-[14px] font-semibold text-accent">
           {t("Try again")}
@@ -331,7 +320,7 @@ function Body({
       <div className="mt-[18px]">
         {people.length === 0 ? (
           <Blank
-            icon={<Flame className="size-[46px]" />}
+            icon={<AppMark name="flame" className="size-10 text-dim" />}
             title={t(lane === "month" ? "Nobody's spark is going" : "No spark is going right now")}
             line={t(
               lane === "month"
@@ -366,8 +355,8 @@ function Body({
 function SectionHead({ title, over }: { title: string; over: string }) {
   return (
     <div className="text-center">
-      <p className="truncate text-[21px] font-extrabold leading-[1.1] tracking-[-0.5px]">{title}</p>
-      <p className="mt-0.5 text-[9.5px] font-bold tracking-[1.1px] text-dim">{over.toUpperCase()}</p>
+      <p className="truncate text-[20px] font-semibold leading-[1.15]">{title}</p>
+      <p className="mt-0.5 text-[11px] font-medium text-dim">{over}</p>
     </div>
   );
 }
@@ -408,7 +397,7 @@ function Place({ entry, size, inset = 0 }: { entry: Entry; size: number; inset?:
         {/* The badge hangs over the face's bottom edge the way a medal is
             pinned rather than printed. */}
         <span
-          className="absolute -bottom-[11px] left-1/2 flex size-6 -translate-x-1/2 items-center justify-center rounded-full border text-[10px] font-extrabold"
+          className="absolute -bottom-[11px] left-1/2 flex size-6 -translate-x-1/2 items-center justify-center rounded-full border text-[10px] font-semibold tabular-nums"
           style={{
             backgroundColor: entry.rank <= 1 ? "var(--accent)" : "var(--card)",
             borderColor: entry.rank <= 1 ? "var(--accent)" : "var(--line)",
@@ -446,7 +435,7 @@ function RankRow({ entry }: { entry: Entry }) {
       onClick={open}
       disabled={!open}
       className={cn(
-        "mb-2 flex w-full items-center rounded-full border py-[7px] pl-2 pr-3.5 text-left transition",
+        "mb-2 flex w-full items-center rounded-full border py-[7px] pl-2 pr-3.5 text-left transition-colors duration-150",
         entry.me
           ? "border-[color-mix(in_srgb,var(--accent)_50%,transparent)]"
           : "border-line",
@@ -464,7 +453,7 @@ function RankRow({ entry }: { entry: Entry }) {
           rather than in a column of loose numbers. */}
       <span
         className={cn(
-          "flex size-[30px] shrink-0 items-center justify-center rounded-full text-[12.5px] font-extrabold",
+          "flex size-[30px] shrink-0 items-center justify-center rounded-full text-[12.5px] font-semibold tabular-nums",
           entry.me ? "text-accent" : "text-ink",
         )}
         style={{
@@ -481,7 +470,7 @@ function RankRow({ entry }: { entry: Entry }) {
       <span
         className={cn(
           "ml-[11px] min-w-0 flex-1 truncate text-[13.5px]",
-          entry.me ? "font-extrabold text-accent" : "font-semibold",
+          entry.me ? "font-semibold text-accent" : "font-medium",
         )}
       >
         {entry.name}
@@ -495,10 +484,10 @@ function RankRow({ entry }: { entry: Entry }) {
           number. A number the server did not send is an em dash, never a
           nought: zero would be a claim that nothing counted, and a missing
           number is a claim that nobody said. */}
-      <Bolt className="ml-2 size-[17px] shrink-0 text-accent" aria-hidden />
+      <AppMark name="bolt" className="ml-2 size-[17px] shrink-0 text-accent" />
       <span
         className={cn(
-          "ml-[3px] shrink-0 text-[13px] font-extrabold tabular-nums",
+          "ml-[3px] shrink-0 text-[13px] font-semibold tabular-nums",
           entry.me && "text-accent",
         )}
       >
@@ -515,8 +504,8 @@ function SparkChip({ days, me }: { days: number | null; me: boolean }) {
       className="flex items-center rounded-full border bg-card py-[3px] pl-[7px] pr-[9px]"
       style={{ borderColor: me ? "color-mix(in srgb, var(--accent) 50%, transparent)" : "var(--line)" }}
     >
-      <Bolt className="size-[13px] text-accent" aria-hidden />
-      <span className="ml-0.5 text-[11.5px] font-extrabold tabular-nums">
+      <AppMark name="bolt" className="size-[13px] text-accent" />
+      <span className="ml-0.5 text-[11.5px] font-semibold tabular-nums">
         {days === null ? "—" : count(days)}
       </span>
     </span>
@@ -527,7 +516,7 @@ function SparkChip({ days, me }: { days: number | null; me: boolean }) {
 function YouTag() {
   const { t } = usePreferences();
   return (
-    <span className="rounded-[6px] bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] px-1.5 py-0.5 text-[9.5px] font-extrabold text-accent">
+    <span className="rounded-[6px] bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] px-1.5 py-0.5 text-[9.5px] font-semibold text-accent">
       {t("You")}
     </span>
   );

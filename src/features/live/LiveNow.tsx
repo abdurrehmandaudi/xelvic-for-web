@@ -6,6 +6,7 @@ import { useSocketEvent } from "@/hooks/useSocket";
 import { OpenRoomSheet } from "./OpenRoomSheet";
 import { crowdLine, RoomCover } from "./parts";
 import type { SpaceRoom } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 /**
  * Who this account keeps is on right now — the strip under the Moments rail.
@@ -41,7 +42,7 @@ function Tile({ room }: { room: SpaceRoom }) {
           <RoomCover room={room} size={60} radius={20} />
         </span>
         <span className="absolute -bottom-0.5 -left-0.5 rounded-[5px] bg-accent px-[5px] py-0.5 text-[7.5px] font-black tracking-[0.6px] text-on-accent">
-          LIVE
+          {tr("LIVE")}
         </span>
       </span>
       <span className="mt-1.5 block truncate text-[11px] font-semibold">{name}</span>
@@ -76,19 +77,19 @@ export function LiveNow() {
         {/* The one place a colour means a state rather than a thing: a dot that
             is on is the whole of "this is happening now". */}
         <span className={rooms.length ? "size-[7px] rounded-full bg-accent" : "size-[7px] rounded-full bg-[color-mix(in_srgb,var(--ink)_25%,transparent)]"} />
-        <span className="text-[13px] font-extrabold tracking-[0.2px]">Live now</span>
+        <span className="text-[13px] font-extrabold tracking-[0.2px]">{tr("Live now")}</span>
         <span className="flex-1" />
         <button
           type="button"
           onClick={() => setCreateOpen(true)}
           className="rounded-full px-2.5 py-1 text-[12px] font-bold text-accent transition hover:bg-[var(--accent-soft)]"
         >
-          Start a room
+          {tr("Start a room")}
         </button>
       </div>
 
       {!rooms.length ? (
-        <p className="px-4 text-[12px] font-medium text-dim">Nobody you keep is on right now.</p>
+        <p className="px-4 text-[12px] font-medium text-dim">{tr("Nobody you keep is on right now.")}</p>
       ) : (
         <div className="no-scrollbar flex gap-3 overflow-x-auto px-4 pb-1">
           {rooms.map((room) => (

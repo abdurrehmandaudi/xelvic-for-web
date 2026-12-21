@@ -19,6 +19,30 @@ export interface TagSuggestion {
   count: number;
 }
 
+export interface TrendRow {
+  rank?: number;
+  kind?: string;
+  text?: string;
+  display?: string;
+  posts?: number;
+  total_posts?: number;
+  authors?: number;
+  lift?: number | null;
+  is_new?: boolean;
+}
+
+export interface TrendsAnswer {
+  country?: string;
+  window?: string;
+  kind?: string;
+  fallback?: boolean;
+  words_pending?: boolean;
+  min_posts?: number;
+  min_authors?: number;
+  enough?: boolean;
+  trends?: TrendRow[];
+}
+
 export interface MediaSearchAnswer {
   query: string;
   words: string[];
@@ -68,6 +92,11 @@ export const searchService = {
   suggestedPeople: async (): Promise<UserCard[]> => {
     const response = await api.get<{ results: UserCard[] }>("/search/people/");
     return response.data.results ?? [];
+  },
+
+  trends: async (params: { window?: "24h" | "7d" } = {}): Promise<TrendsAnswer> => {
+    const response = await api.get<TrendsAnswer>("/tags/trends/", { params });
+    return response.data;
   },
 
   trendingTags: async (): Promise<TagSuggestion[]> => {

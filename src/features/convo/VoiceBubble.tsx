@@ -25,6 +25,7 @@ import {
   trackProgress,
   waveCell,
 } from "./voiceclip";
+import { tr } from "@/i18n/live";
 
 /**
  * How many bars a recorded note draws.
@@ -129,7 +130,7 @@ export function VoiceBubble({ asset }: { asset?: Asset | null }) {
     return (
       <div className="flex items-center gap-2 rounded-full border border-line bg-[var(--paper)] px-3 py-1.5">
         <TimerOff className="size-3.5 shrink-0 text-dim" aria-hidden />
-        <span className="text-[11px] font-medium text-dim">Expired</span>
+        <span className="text-[11px] font-medium text-dim">{tr("Expired")}</span>
       </div>
     );
   }
@@ -163,7 +164,7 @@ export function VoiceBubble({ asset }: { asset?: Asset | null }) {
       <div style={{ width: WAVE_TRACK_WIDTH }} className="shrink-0">
         <div
           role="progressbar"
-          aria-label="Audio waveform"
+          aria-label={tr("Audio waveform")}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(progress * 100)}
@@ -230,8 +231,8 @@ export function VoiceBubble({ asset }: { asset?: Asset | null }) {
             type="button"
             onClick={cycle}
             disabled={!held}
-            aria-label="Playback speed"
-            title="Playback speed"
+            aria-label={tr("Playback speed")}
+            title={tr("Playback speed")}
             className={cn(
               "flex h-5 min-w-[36px] shrink-0 items-center justify-center rounded-full border px-2 text-[11px] font-bold tabular-nums transition-colors",
               held

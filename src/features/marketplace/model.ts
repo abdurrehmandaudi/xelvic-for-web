@@ -45,6 +45,29 @@ export interface FigureArt {
   bio?: string | null;
 }
 
+const THEME_FIGURES = new Set([
+  "pink", "catgirl", "kitsune", "shojo", "idol", "mecha", "ronin", "shinobi", "toon",
+  "bubblegum", "dino", "windup", "cutlass", "astro", "teddy", "animeblue", "alone",
+]);
+
+/** The same character in the profile and preview, including a pending figure choice. */
+export function themePoses(key: string, row?: CatalogueTheme | null, pick?: FigurePick): FigureArt | null {
+  if (row) {
+    // Complete the chosen character's poses before considering the account's
+    // resolved pictures. A missing typing pose should not switch characters.
+    const chosen = pick && hasFigure(row, pick) ? pick : null;
+    const wait = chosen ? row[`character_${chosen}_wait`] : row.character_wait;
+    const typing = chosen ? row[`character_${chosen}_typing`] : row.character_typing;
+    const bio = chosen ? row[`character_${chosen}_bio`] : row.character_bio;
+    if (wait || typing || bio) {
+      return { wait: wait ?? typing ?? bio, typing: typing ?? wait ?? bio, bio: bio ?? wait ?? typing };
+    }
+  }
+  if (!THEME_FIGURES.has(key)) return null;
+  const wait = `/themes/${key}/wait.png`;
+  return { wait, typing: `/themes/${key}/typing.png`, bio: wait };
+}
+
 // ---------------------------------------------------------------------------
 // Framing
 // ---------------------------------------------------------------------------

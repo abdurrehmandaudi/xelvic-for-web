@@ -28,6 +28,7 @@ import { ShareSheet } from "@/features/drops/ShareSheet";
 import { claimEar, releaseEar } from "@/utils/playback";
 import { cn } from "@/utils/cn";
 import type { Drop } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 const ARM = 6;
 const PAD = 12;
@@ -395,7 +396,7 @@ export function VideoMini() {
             <button
               type="button"
               onClick={restore}
-              aria-label="Expand to the watch page" title="Expand to the watch page"
+              aria-label={tr("Expand to the watch page")} title={tr("Expand to the watch page")}
               className="absolute start-1.5 top-1.5 flex size-8 items-center justify-center rounded-full bg-[rgb(8_8_12_/_0.42)] text-white backdrop-blur-sm transition hover:bg-[rgb(8_8_12_/_0.62)]"
             >
               <Maximize2 className="size-[16px]" aria-hidden />
@@ -404,7 +405,7 @@ export function VideoMini() {
             <button
               type="button"
               onClick={() => mini.stop()}
-              aria-label="Close mini player" title="Close mini player"
+              aria-label={tr("Close mini player")} title={tr("Close mini player")}
               className="absolute end-1.5 top-1.5 flex size-8 items-center justify-center rounded-full bg-[rgb(8_8_12_/_0.42)] text-white backdrop-blur-sm transition hover:bg-[rgb(8_8_12_/_0.62)]"
             >
               <X className="size-[17px]" aria-hidden />
@@ -417,7 +418,7 @@ export function VideoMini() {
             <div
               ref={bar}
               role="slider"
-              aria-label="Seek"
+              aria-label={tr("Seek")}
               aria-valuemin={0}
               aria-valuemax={Math.round(span)}
               aria-valuenow={Math.round(at)}
@@ -473,7 +474,7 @@ export function VideoMini() {
                 setMenu(false);
                 setTray((value) => !value);
               }}
-              aria-label="Up next" title="Up next"
+              aria-label={tr("Up next")} title={tr("Up next")}
               aria-expanded={tray}
               className="mt-0.5 flex size-7 flex-none items-center justify-center rounded-full text-dim transition hover:bg-ink-6 hover:text-ink"
             >
@@ -488,7 +489,7 @@ export function VideoMini() {
                 setTray(false);
                 setMenu((value) => !value);
               }}
-              aria-label="More" title="More"
+              aria-label={tr("More")} title={tr("More")}
               aria-expanded={menu}
               className="mt-0.5 flex size-7 flex-none items-center justify-center rounded-full text-dim transition hover:bg-ink-6 hover:text-ink"
             >
@@ -517,7 +518,7 @@ export function VideoMini() {
                   className="flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left text-[13px] font-medium text-ink transition hover:bg-ink-5"
                 >
                   <Share2 className="size-4 text-dim" aria-hidden />
-                  Share
+                  {tr("Share")}
                 </button>
                 <button
                   type="button"
@@ -528,7 +529,7 @@ export function VideoMini() {
                   className="flex w-full items-center gap-2.5 rounded-[9px] px-2.5 py-2 text-left text-[13px] font-medium text-ink transition hover:bg-ink-5"
                 >
                   <X className="size-4 text-dim" aria-hidden />
-                  Close mini player
+                  {tr("Close mini player")}
                 </button>
               </div>
             ) : null}
@@ -572,7 +573,7 @@ export function VideoMini() {
               ))
             ) : (
               <p className="px-2 py-2 text-[12.5px] text-dim">
-                Nothing else in this stream yet.
+                {tr("Nothing else in this stream yet.")}
               </p>
             )}
             </div>

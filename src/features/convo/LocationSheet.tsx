@@ -11,6 +11,7 @@ import {
   type PlaceChoice,
   type PlaceRefusal,
 } from "@/utils/place";
+import { tr } from "@/i18n/live";
 
 /** A place this sheet is willing to send: one with a position on it. */
 export interface SharablePlace extends PlaceChoice {
@@ -253,7 +254,7 @@ export function LocationSheet({
     <Modal
       open={open}
       onClose={onClose}
-      title="Share a location"
+      title={tr("Share a location")}
       description="Where you are, or a place you look up."
       size="md"
       footer={button}
@@ -264,8 +265,8 @@ export function LocationSheet({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search a hotel, a street, a city..."
-            aria-label="Search for a place" title="Search for a place"
+            placeholder={tr("Search a hotel, a street, a city...")}
+            aria-label={tr("Search for a place")} title={tr("Search for a place")}
             className="h-11 min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-dim"
           />
           {query ? (
@@ -273,7 +274,7 @@ export function LocationSheet({
               type="button"
               onClick={() => setQuery("")}
               className="flex size-7 items-center justify-center rounded-full text-dim transition hover:text-ink"
-              aria-label="Clear the search" title="Clear the search"
+              aria-label={tr("Clear the search")} title={tr("Clear the search")}
             >
               <X className="size-4" />
             </button>
@@ -297,7 +298,7 @@ export function LocationSheet({
         {finding ? (
           <p className="flex items-center gap-2.5 px-1 py-2 text-[13px] font-semibold text-dim">
             <Spinner className="size-4" />
-            Finding where you are...
+            {tr("Finding where you are...")}
           </p>
         ) : null}
 
@@ -309,10 +310,8 @@ export function LocationSheet({
                   "This page is running inside a frame — an editor's preview or an embedded view — and a frame is not allowed to ask the browser for a location. Open the app in a normal browser tab and it will."
                 ) : refusal === "denied" ? (
                   <>
-                    Location is blocked for{" "}
-                    <span className="font-semibold text-ink">{origin}</span>.
-                    Open the icon at the left of the address bar → Location →
-                    Allow, then press Try again.
+                    {tr("Location is blocked for")}{" "}
+                    <span className="font-semibold text-ink">{origin}</span>{tr(". Open the icon at the left of the address bar → Location → Allow, then press Try again.")}
                     {windows
                       ? " If Windows also has location switched off, the browser cannot get a fix even once the site is allowed."
                       : null}
@@ -330,7 +329,7 @@ export function LocationSheet({
                   onClick={() => setAttempt((count) => count + 1)}
                   className="shrink-0 rounded-full border border-line bg-card px-2.5 py-1 text-[11px] font-bold text-ink transition hover:border-[color-mix(in_srgb,var(--accent)_50%,var(--line))]"
                 >
-                  Try again
+                  {tr("Try again")}
                 </button>
               ) : null}
             </div>
@@ -343,7 +342,7 @@ export function LocationSheet({
                 className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-line bg-card px-2.5 py-1 text-[11px] font-bold text-ink transition hover:border-[color-mix(in_srgb,var(--accent)_50%,var(--line))]"
               >
                 <LocateFixed className="size-3.5" />
-                Open Windows location settings
+                {tr("Open Windows location settings")}
               </a>
             ) : null}
           </div>
@@ -373,10 +372,10 @@ export function LocationSheet({
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[13px] font-bold text-ink">
-                Use my current location
+                {tr("Use my current location")}
               </span>
               <span className="block text-[11px] text-dim">
-                The browser will ask before it says where you are.
+                {tr("The browser will ask before it says where you are.")}
               </span>
             </span>
           </button>
@@ -385,7 +384,7 @@ export function LocationSheet({
         {searching ? (
           <p className="flex items-center gap-2.5 px-1 py-2 text-[12px] font-semibold text-dim">
             <Spinner className="size-4" />
-            Searching places...
+            {tr("Searching places...")}
           </p>
         ) : null}
 

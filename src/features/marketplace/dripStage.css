@@ -1,0 +1,171 @@
+.drip-stage, .drip-detail {
+  container-type: inline-size;
+  color-scheme: dark;
+}
+.drip-scene {
+  display: flex;
+  position: relative;
+  isolation: isolate;
+  align-items: center;
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+  background: var(--shade);
+  border: 1px solid #ffffff32;
+  color: white;
+  animation: drip-reveal .55s ease-out;
+}
+.drip-landscape, .drip-landscape > img, .drip-landscape::after, .drip-beams, .drip-particles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.drip-landscape { z-index: -1; }
+.drip-landscape > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: drip-pan 11s ease-in-out infinite alternate;
+}
+.drip-landscape::after {
+  content: "";
+  background:
+    linear-gradient(90deg, var(--shade), color-mix(in srgb, var(--shade) 86%, transparent) 25%, transparent 66%, color-mix(in srgb, var(--shade) 38%, transparent)),
+    linear-gradient(transparent 44%, color-mix(in srgb, var(--shade) 75%, transparent));
+}
+.drip-beams {
+  z-index: 1;
+  background: radial-gradient(ellipse 34% 68% at 68% 55%, color-mix(in srgb, var(--light) 33%, transparent), transparent);
+}
+.drip-beams::before, .drip-beams::after {
+  content: "";
+  position: absolute;
+  inset: -18% 0 0 32%;
+  background: linear-gradient(color-mix(in srgb, var(--light) 24%, transparent), transparent 84%);
+  clip-path: polygon(12% 0, 22% 0, 75% 100%, 42% 100%);
+  transform-origin: 50% 100%;
+  animation: drip-sweep 6s ease-in-out infinite alternate;
+}
+.drip-beams::after { clip-path: polygon(79% 0, 88% 0, 55% 100%, 20% 100%); animation-delay: -6s; }
+.drip-performer {
+  position: absolute;
+  z-index: 2;
+  width: 46%;
+  height: 100%;
+  left: 44%;
+  top: 0;
+  animation: drip-drift 6s ease-in-out infinite alternate;
+}
+.drip-art {
+  display: flex;
+  position: absolute;
+  inset: 9% 0 17%;
+  filter: drop-shadow(0 10px 12px #05071152);
+  animation: drip-entrance .74s cubic-bezier(.16,.85,.26,1);
+}
+.drip-podium {
+  position: absolute;
+  left: 50%;
+  top: 83%;
+  transform: translate(-50%, -33%);
+  width: min(78%, 43cqw, 44dvh);
+  height: 18%;
+  filter: drop-shadow(0 12px 10px #030411a1);
+}
+.drip-podium i {
+  position: absolute;
+  inset: 20% 0 0;
+  border-radius: 50% / 41%;
+  background: linear-gradient(90deg, var(--light), #0c111d 9%, var(--shade) 23%, var(--light) 33%, #12121f 44%, #0e111f 65%, #343548 74%, var(--light) 85%, #0b0a10 94%, var(--light));
+  box-shadow: inset 0 -2px 1px var(--light), 0 3px 12px color-mix(in srgb, var(--light) 22%, transparent);
+}
+.drip-podium i + i { inset: 0 5% 20%; }
+.drip-podium i::before, .drip-podium i::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 20%;
+  border-radius: 50%;
+}
+.drip-podium i::before {
+  border: 1px solid #fffc;
+  background: radial-gradient(ellipse 33% 32%, #030510be, transparent), linear-gradient(var(--light), #29354d 25%, #0c1020 72%, var(--light) 160%);
+}
+.drip-podium i::after {
+  border-bottom: 3px solid white;
+  mask-image: linear-gradient(90deg, transparent, black 45%, transparent 55%);
+  mask-size: 65% 100%;
+  animation: drip-shine 2.9s linear infinite;
+}
+.drip-podium i + i::after { animation-direction: reverse; }
+.drip-particles { z-index: 1; inset-inline-start: 35%; }
+.drip-particles i {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: 5px;
+  animation: drip-rise linear infinite;
+}
+.drip-particles i::before {
+  display: block;
+  content: "";
+  height: 5px;
+  background: var(--light);
+  border-radius: 50%;
+  box-shadow: 0 0 9px var(--light);
+}
+.drip-particles[data-effect="laser"] i::before { height: 23px; width: 2px; background: linear-gradient(transparent, var(--light)); }
+.drip-particles:is([data-effect="rain"], [data-effect="snow"], [data-effect="petal"], [data-effect="leaf"], [data-effect="confetti"]) i { animation-direction: reverse; }
+.drip-particles[data-effect="rain"] i::before { width: 1px; height: 22px; rotate: 14deg; }
+.drip-particles:is([data-effect="leaf"], [data-effect="petal"], [data-effect="confetti"]) i::before {
+  width: 13px;
+  height: 7px;
+  border-radius: 100% 0;
+  animation: drip-spin 3s linear infinite;
+}
+.drip-particles[data-effect="confetti"] i::before { border-radius: 1px; }
+.drip-particles[data-effect="snow"] i::before, .drip-particles[data-effect="confetti"] i:nth-child(even)::before { background: white; }
+.drip-particles[data-effect="sand"] i { rotate: 57deg; }
+.drip-particles[data-effect="glint"] i::before, .drip-particles[data-effect="orbit"] i::before {
+  width: 12px;
+  height: 12px;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+}
+.drip-particles[data-effect="orbit"] { animation: drip-spin 38s linear infinite; }
+.drip-particles:is([data-effect="heart"], [data-effect="plus"], [data-effect="wings"]) i::before {
+  content: "♥";
+  height: auto;
+  background: transparent;
+  box-shadow: none;
+  color: var(--light);
+  font-size: 18px;
+  text-shadow: 0 0 6px var(--shade);
+}
+.drip-particles[data-effect="plus"] i::before { content: "+"; }
+.drip-particles[data-effect="wings"] i::before { content: "ʚɞ"; animation: drip-flutter .7s ease-in-out infinite alternate; }
+@container (max-width: 640px) {
+  .drip-landscape::after {
+    background: linear-gradient(transparent 31%, color-mix(in srgb, var(--shade) 60%, transparent) 58%, var(--shade) 79%);
+  }
+  .drip-performer { width: 86%; left: 7%; height: min(72%, calc(100% - 116px)); }
+  .drip-podium { width: min(75%, 27dvh); }
+  .drip-particles { inset: 0 0 25%; }
+  .drip-beams { left: -38%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .drip-particles { display: none; }
+  .drip-scene, .drip-scene *, .drip-scene *::before, .drip-scene *::after { animation: none; }
+}
+@keyframes drip-reveal { from { opacity: .25; } }
+@keyframes drip-pan { from { transform: scale(1.01); } to { transform: scale(1.09) translateX(-1.5%); } }
+@keyframes drip-sweep { from { transform: rotate(-12deg); } to { transform: rotate(12deg); } }
+@keyframes drip-drift { from { transform: translateX(-1.5%); } to { transform: translateX(1.5%) scale(1.025); } }
+@keyframes drip-entrance { from { transform: translateX(10%) scale(.92); opacity: 0; } }
+@keyframes drip-shine { to { mask-position: 185% 0; } }
+@keyframes drip-spin { to { transform: rotate(360deg); } }
+@keyframes drip-flutter { to { transform: scaleX(.24); } }
+@keyframes drip-rise {
+  0% { transform: translate(0,100%); opacity: 0; }
+  40% { opacity: .8; }
+  70% { opacity: .52; }
+  100% { transform: translate(-38px,0); opacity: 0; }
+}

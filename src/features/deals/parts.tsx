@@ -5,6 +5,7 @@ import { VerifiedTick } from "@/components/icons/Tick";
 import { cn } from "@/utils/cn";
 import type { DealStatus, DealUser } from "@/types/api";
 import { isClosed, statusWord } from "./model";
+import { tr } from "@/i18n/live";
 
 /**
  * The pieces all three deal screens draw with.
@@ -83,7 +84,7 @@ export function PartyRow({ role, user }: { role: string; user: DealUser | null |
             ) : null}
           </>
         ) : (
-          <p className="text-sm text-dim">Not assigned</p>
+          <p className="text-sm text-dim">{tr("Not assigned")}</p>
         )}
       </div>
     </div>
@@ -153,7 +154,7 @@ export function DealRetry({
         className="mt-4 inline-flex items-center gap-2 rounded-xl border border-accent px-4 py-2.5 text-sm font-bold text-accent transition hover:bg-[color-mix(in_srgb,var(--accent)_10%,transparent)]"
       >
         <RefreshCw className="size-4" aria-hidden />
-        Try again
+        {tr("Try again")}
       </button>
     </div>
   );

@@ -7,6 +7,7 @@ import { cn } from "@/utils/cn";
 import { errorMessage } from "@/utils/errors";
 import { useToast } from "@/hooks/useToast";
 import { socialService } from "@/services/social.service";
+import { tr } from "@/i18n/live";
 
 /** The kinds of thing a complaint can be about — `social.models.Report.Target`. */
 export type ReportKind =
@@ -27,7 +28,7 @@ const TITLE: Record<ReportKind, string> = {
   user: "Report this account?",
   message: "Report this line?",
   drop: "Report this post?",
-  vibe: "Report this video?",
+  vibe: "Report this Flick?",
   drop_comment: "Report this comment?",
   vibe_comment: "Report this comment?",
   room: "Report this room?",
@@ -111,7 +112,7 @@ export function ReportSheet({
         tone: result.new ? "success" : "info",
       });
     } catch (error) {
-      toast({ title: "That could not be sent.", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That could not be sent."), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -142,7 +143,7 @@ export function ReportSheet({
             ))}
           </div>
         ) : reasons.length ? (
-          <div role="radiogroup" aria-label="Reason"  className="space-y-1.5">
+          <div role="radiogroup" aria-label={tr("Reason")}  className="space-y-1.5">
             {reasons.map((row) => (
               <button
                 key={row.value}
@@ -166,7 +167,7 @@ export function ReportSheet({
           </div>
         ) : (
           <p className="py-4 text-center text-[12.5px] text-dim">
-            The server has no reasons to offer for this yet.
+            {tr("The server has no reasons to offer for this yet.")}
           </p>
         )}
 
@@ -184,24 +185,23 @@ export function ReportSheet({
               onChange={(event) => setNote(event.target.value)}
               rows={3}
               maxLength={1000}
-              placeholder="What happened, if the reason does not cover it."
+              placeholder={tr("What happened, if the reason does not cover it.")}
               className="mt-2 w-full resize-none rounded-[12px] border border-line bg-transparent px-3 py-2.5 text-[13px] outline-none focus:border-accent"
             />
             <p className="mt-1 text-[11px] text-dim">
-              Optional. The reason is what the queue is sorted by.
+              {tr("Optional. The reason is what the queue is sorted by.")}
             </p>
           </>
         ) : null}
 
         <p className="mt-3 flex items-start gap-2 text-[11.5px] leading-[1.45] text-dim">
           <Flag className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          A moderator will look at it. Nobody is told you reported this, and nothing
-          happens to them on its own.
+          {tr("A moderator will look at it. Nobody is told you reported this, and nothing happens to them on its own.")}
         </p>
       </div>
       <div className="flex justify-end gap-2 px-4 pb-4 pt-2">
         <button type="button" className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-line bg-card text-ink hover:[&:not(:disabled)]:border-accent-30 hover:[&:not(:disabled)]:bg-accent-5" onClick={onClose}>
-          Cancel
+          {tr("Cancel")}
         </button>
         <button
           type="button"

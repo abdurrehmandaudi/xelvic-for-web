@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Piece, Recipe } from "./doc";
 
-const observed = vi.hoisted(() => ({ frames: [] as number[], sourceTimes: [] as number[], audio: [] as number[], peak: [] as number[], fills: [] as string[], closed: 0, disposed: 0, cancelled: 0, failVideo: false, failAudio: false, noAudio: false, origin: 0, probeBlocked: false, probeRelease: undefined as (() => void) | undefined }));
+const observed = vi.hoisted(() => ({ frames: [] as number[], sourceTimes: [] as number[], audio: [] as number[], peak: [] as number[], fills: [] as string[], closed: 0, disposed: 0, cancelled: 0, failStart: false, failVideo: false, failAudio: false, failProbeVideo: false, failProbeAudio: false, noAudio: false, undecodable: false, origin: 0, probeBlocked: false, probeRelease: undefined as (() => void) | undefined }));
 vi.mock("mediabunny", () => {
   class Input {
     async getPrimaryVideoTrack() { return { canDecode: async () => true }; }
-    async getPrimaryAudioTrack() { if (observed.probeBlocked) await new Promise<void>(resolve => { observed.probeRelease = resolve; }); return observed.noAudio ? null : { canDecode: async () => true, getNumberOfChannels: async () => 2, getSampleRate: async () => 10 }; }
+    async getPrimaryAudioTrack() { if (observed.probeBlocked) await new Promise<void>(resolve => { observed.probeRelease = resolve; }); return observed.noAudio ? null : { canDecode: async () => !observed.undecodable, getNumberOfChannels: async () => 2, getSampleRate: async () => 10 }; }
     async getFirstTimestamp() { return observed.origin; }
     dispose() { observed.disposed += 1; }
   }
@@ -15,7 +15,7 @@ vi.mock("mediabunny", () => {
     constructor(options: { target: { buffer: ArrayBuffer | null } }) { this.target = options.target; }
     addVideoTrack() { /* track registered */ }
     addAudioTrack() { /* track registered */ }
-    async start() { this.state = "started"; }
+    async start() { this.state = "started"; if (observed.failStart) throw new Error("muxer startup failed"); }
     async cancel() { this.state = "canceled"; observed.cancelled += 1; }
     async finalize() { this.target.buffer = new ArrayBuffer(16); this.state = "finalized"; }
   }
@@ -45,7 +45,7 @@ vi.mock("mediabunny", () => {
   }
   return { Input, Output, CanvasSource, AudioSampleSource, AudioSample, VideoSampleSink, AudioSampleSink,
     BlobSource: class {}, BufferTarget: class { buffer: ArrayBuffer | null = null; }, Mp4OutputFormat: class {},
-    ALL_FORMATS: [], canEncodeVideo: async () => true, canEncodeAudio: async () => true };
+    ALL_FORMATS: [], canEncodeVideo: async () => { if (observed.failProbeVideo) throw new TypeError("unsupported video"); return true; }, canEncodeAudio: async () => { if (observed.failProbeAudio) throw new TypeError("unsupported audio"); return true; } };
 });
 
 const { exportOfflinePrototype } = await import("./offlineExport");
@@ -53,12 +53,22 @@ const clip = (muted: boolean): Piece => ({ id: "a", file: new File([], "a.mp4"),
 const recipe = (muted: boolean): Recipe => ({ pieces: [clip(muted)], words: [], look: "original", music: [], voice: null });
 
 beforeEach(() => {
-  observed.frames.length = 0; observed.sourceTimes.length = 0; observed.audio.length = 0; observed.peak.length = 0; observed.fills.length = 0; observed.closed = 0; observed.disposed = 0; observed.cancelled = 0; observed.failVideo = false; observed.failAudio = false; observed.noAudio = false; observed.origin = 0; observed.probeBlocked = false; observed.probeRelease = undefined;
+  observed.frames.length = 0; observed.sourceTimes.length = 0; observed.audio.length = 0; observed.peak.length = 0; observed.fills.length = 0; observed.closed = 0; observed.disposed = 0; observed.cancelled = 0; observed.failStart = false; observed.failVideo = false; observed.failAudio = false; observed.failProbeVideo = false; observed.failProbeAudio = false; observed.noAudio = false; observed.undecodable = false; observed.origin = 0; observed.probeBlocked = false; observed.probeRelease = undefined;
   vi.stubGlobal("document", { createElement: () => ({ getContext: () => ({ fillRect() {}, get fillStyle() { return observed.fills.at(-1) ?? ""; }, set fillStyle(value: string) { observed.fills.push(value); } }) }) });
 });
 afterEach(() => vi.unstubAllGlobals());
 
 describe("offline export orchestration with fake codecs", () => {
+  it("normalizes thrown video capability probes into an actionable preflight error", async () => {
+    observed.failProbeVideo = true;
+    await expect(exportOfflinePrototype(recipe(true), { width: 2, height: 2, fps: 2 })).rejects.toThrow(/cannot encode.*H\.264/i);
+    expect(observed.frames).toEqual([]);
+  });
+  it("normalizes thrown audio capability probes into an actionable preflight error", async () => {
+    observed.failProbeAudio = true;
+    await expect(exportOfflinePrototype(recipe(false), { width: 2, height: 2, fps: 2 })).rejects.toThrow(/cannot encode.*AAC/i);
+    expect(observed.frames).toEqual([]);
+  });
   it("passes explicit frame timestamps and original audio to the muxer", async () => {
     const file = await exportOfflinePrototype(recipe(false), { width: 2, height: 2, fps: 2 });
     expect(file.type).toBe("video/mp4");
@@ -85,6 +95,10 @@ describe("offline export orchestration with fake codecs", () => {
     expect(observed.frames).toEqual([0, 0.5]);
     expect(observed.sourceTimes).toEqual([37.25, 37.75]);
   });
+  it("rejects a non-finite original media timestamp origin before encoding audio", async () => {
+    observed.origin = Number.NaN;
+    await expect(exportOfflinePrototype(recipe(false), { width: 2, height: 2, fps: 2 })).rejects.toThrow(/invalid timestamp origin/);
+  });
   it("uses the recipe canvas background for encoded frames", async () => {
     await exportOfflinePrototype({ ...recipe(true), background: "#14213d" }, { width: 2, height: 2, fps: 2 });
     expect(observed.fills).toContain("#14213d");
@@ -102,6 +116,12 @@ describe("offline export orchestration with fake codecs", () => {
     const music = { id: "music", file: new File([], "missing.wav"), url: "blob:missing", gain: 1, at: 0, seconds: 0.5 };
     await expect(exportOfflinePrototype({ ...recipe(true), music: [music] }, { width: 2, height: 2, fps: 2 })).rejects.toThrow(/missing\.wav/);
   });
+  it("rejects an undecodable original audio track during preflight", async () => {
+    observed.undecodable = true;
+    await expect(exportOfflinePrototype(recipe(false), { width: 2, height: 2, fps: 2 })).rejects.toThrow(/original audio track/);
+    expect(observed.frames).toEqual([]);
+    expect(observed.audio).toEqual([]);
+  });
   it("rebases a selected export range for video and audio", async () => {
     await exportOfflinePrototype(recipe(false), { width: 2, height: 2, fps: 2, rangeStart: 0.5, rangeEnd: 1 });
     expect(observed.frames).toEqual([0]);
@@ -113,6 +133,11 @@ describe("offline export orchestration with fake codecs", () => {
     await expect(exportOfflinePrototype(recipe(true), { width: 2, height: 2, fps: 2, signal: controller.signal, onProgress: () => controller.abort() })).rejects.toMatchObject({ name: "AbortError" });
     expect(observed.cancelled).toBeGreaterThan(0);
     expect(observed.disposed).toBeGreaterThan(0);
+  });
+  it("cancels a muxer that fails after acquiring the output stream during startup", async () => {
+    observed.failStart = true;
+    await expect(exportOfflinePrototype(recipe(true), { width: 2, height: 2, fps: 2 })).rejects.toThrow("muxer startup failed");
+    expect(observed.cancelled).toBeGreaterThan(0);
   });
   it("places audio after a muted first clip on the common project clock", async () => {
     const first = clip(true), second = { ...clip(false), id: "b" };

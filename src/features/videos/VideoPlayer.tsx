@@ -39,6 +39,7 @@ import type { QualityChoice, QualityTier } from "./model";
 import { useClipSource } from "./useClipSource";
 import { reportWatch, flushWatch } from "./watchSignals";
 import { mediaSize } from "@/utils/format";
+import { tr } from "@/i18n/live";
 
 const RATES = [1, 0.5, 1.5, 2];
 const LINGER = 3000;
@@ -623,7 +624,7 @@ export function VideoPlayer({
       {failed ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
           <span className="text-[15px] font-semibold text-white/75">
-            This clip will not play here.
+            {tr("This clip will not play here.")}
           </span>
           <button
             type="button"
@@ -635,7 +636,7 @@ export function VideoPlayer({
             }}
             className="mt-3 rounded-full bg-white/15 px-4 py-2 text-[13px] font-bold text-white transition hover:bg-white/25"
           >
-            Try again
+            {tr("Try again")}
           </button>
         </div>
       ) : null}
@@ -669,7 +670,7 @@ export function VideoPlayer({
               <button
                 type="button"
                 onClick={previous}
-                aria-label="Previous" title="Previous"
+                aria-label={tr("Previous")} title={tr("Previous")}
                 className="flex size-11 items-center justify-center rounded-full text-white transition hover:bg-white/15"
               >
                 <SkipBack className="size-7 fill-current" aria-hidden />
@@ -691,7 +692,7 @@ export function VideoPlayer({
               <button
                 type="button"
                 onClick={next}
-                aria-label="Next" title="Next"
+                aria-label={tr("Next")} title={tr("Next")}
                 className="flex size-11 items-center justify-center rounded-full text-white transition hover:bg-white/15"
               >
                 <SkipForward className="size-7 fill-current" aria-hidden />
@@ -707,7 +708,7 @@ export function VideoPlayer({
               step={0.1}
               value={Math.min(shownAt, total || 1)}
               disabled={total <= 0}
-              aria-label="Seek" title="Seek"
+              aria-label={tr("Seek")} title={tr("Seek")}
               style={
                 {
                   "--seek": `${pct}%`,
@@ -776,7 +777,7 @@ export function VideoPlayer({
                   setShown(true);
                   setSheet("root");
                 }}
-                aria-label="Settings" title="Settings"
+                aria-label={tr("Settings")} title={tr("Settings")}
                 className="flex size-9 items-center justify-center rounded-full text-white transition hover:bg-white/15"
               >
                 <SettingsIcon className="size-[19px]" aria-hidden />
@@ -787,7 +788,7 @@ export function VideoPlayer({
                   setShown(true);
                   onTheater?.();
                 }}
-                aria-label="Theater mode" title="Theater mode"
+                aria-label={tr("Theater mode")} title={tr("Theater mode")}
                 className="flex size-9 items-center justify-center rounded-full text-white transition hover:bg-white/15"
               >
                 <RectangleHorizontal className="size-[19px]" aria-hidden />
@@ -834,7 +835,7 @@ export function VideoPlayer({
                   4000,
                 );
               }}
-              aria-label="Unlock" title="Unlock"
+              aria-label={tr("Unlock")} title={tr("Unlock")}
               className="flex size-11 items-center justify-center rounded-full bg-black/45 text-white"
             >
               <Lock className="size-5" aria-hidden />
@@ -850,7 +851,7 @@ export function VideoPlayer({
                   window.clearTimeout(forgetAsk.current);
                 forgetAsk.current = null;
               }}
-              aria-label="Unlock" title="Unlock"
+              aria-label={tr("Unlock")} title={tr("Unlock")}
               className="absolute left-1/2 top-1/2 flex size-16 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white"
             >
               <Lock className="size-7" aria-hidden />
@@ -865,7 +866,7 @@ export function VideoPlayer({
             type="button"
             className="absolute inset-0 z-10"
             onClick={() => setSheet(null)}
-            aria-label="Close settings" title="Close settings"
+            aria-label={tr("Close settings")} title={tr("Close settings")}
           />
           <div className="absolute bottom-14 right-2 z-20 w-[min(268px,calc(100%-16px))] overflow-hidden rounded-[10px] bg-[rgb(28_28_28/0.96)] py-1.5 text-white shadow-[0_6px_24px_rgb(0_0_0/0.45)] backdrop-blur">
             {sheet !== "root" ? (
@@ -881,19 +882,19 @@ export function VideoPlayer({
             {sheet === "root" ? (
               <>
                 <MenuRow
-                  title="Playback speed"
+                  title={tr("Playback speed")}
                   value={rate === 1 ? "Normal" : `${rate}×`}
                   onClick={() => setSheet("speed")}
                 />
                 <MenuRow
-                  title="Quality"
+                  title={tr("Quality")}
                   value={qualityText}
                   onClick={
                     tiers.length > 1 ? () => setSheet("quality") : undefined
                   }
                 />
                 <MenuRow
-                  title="Lock screen"
+                  title={tr("Lock screen")}
                   onClick={() => {
                     setLocked(true);
                     setSheet(null);

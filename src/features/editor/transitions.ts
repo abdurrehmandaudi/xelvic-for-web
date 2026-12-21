@@ -4,13 +4,25 @@ export interface TransitionMix { outgoing: number; incoming: number; overlay: nu
 
 export interface TransitionDropTarget { id: string }
 
+/** Order a transition pair by project time rather than storage-array order. */
+export function orderTransitionPair<T extends { id: string; start: number }>(left: T, right: T): [T, T] {
+  if (!Number.isFinite(left.start) || !Number.isFinite(right.start)) throw new RangeError("Transition clip starts must be finite.");
+  if (typeof left.id !== "string" || typeof right.id !== "string" || !left.id.trim() || !right.id.trim()) throw new Error("Transition clip IDs must be non-empty strings.");
+  if (left.start < right.start || (left.start === right.start && left.id.localeCompare(right.id) <= 0)) return [left, right];
+  return [right, left];
+}
+
 /** Resolve the clip pair targeted by a transition-library drop. */
 export function transitionDropPair(clientX: number, left: number, width: number, clip: TransitionDropTarget, previous?: TransitionDropTarget, next?: TransitionDropTarget): { outgoingId: string; incomingId: string } | null {
-  if (![clientX, left, width].every(Number.isFinite) || width <= 0 || (!previous && !next)) return null;
+  if (![clientX, left, width].every(Number.isFinite) || width <= 0 || clientX < left || clientX > left + width || (!previous && !next)) return null;
   const before = previous !== undefined && clientX - left < width / 2;
   const outgoing = before ? previous : clip;
   const incoming = before ? clip : next;
-  return outgoing && incoming ? { outgoingId: outgoing.id, incomingId: incoming.id } : null;
+  // A drag payload can be synthetic or stale; never manufacture a transition
+  // with blank endpoint IDs because the normalized project validator cannot
+  // recover the intended clips later.
+  if (typeof outgoing?.id !== "string" || typeof incoming?.id !== "string" || !outgoing.id.trim() || !incoming.id.trim()) return null;
+  return { outgoingId: outgoing.id, incomingId: incoming.id };
 }
 
 /**

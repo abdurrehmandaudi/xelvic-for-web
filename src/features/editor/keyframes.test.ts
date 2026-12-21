@@ -48,4 +48,11 @@ describe("numeric keyframe evaluation", () => {
     editable[1].value = 100;
     expect(sample(0.5)).toBe(5);
   });
+  it("returns the evaluated value used when inserting an effect keyframe", () => {
+    const effectFrames: NumberKeyframe[] = [
+      { time: 0, value: 0.2, interpolation: "linear" },
+      { time: 2, value: 0.8, interpolation: "linear" },
+    ];
+    expect(evaluateKeyframes(effectFrames, 1, 1)).toBeCloseTo(0.5);
+  });
 });

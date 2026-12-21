@@ -12,6 +12,7 @@ import { useMiniVideo } from "@/hooks/useMiniVideo";
 import { useToast } from "@/hooks/useToast";
 import { clipLength, clipStill, clipTitle } from "@/features/videos/model";
 import type { Drop } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 export function WatchLaterPage() {
   const queryClient = useQueryClient();
@@ -41,7 +42,7 @@ export function WatchLaterPage() {
       await queryClient.invalidateQueries({ queryKey: ["videos", "later"] });
     } catch (error) {
       toast({
-        title: "Could not take that off",
+        title: tr("Could not take that off"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -59,7 +60,7 @@ export function WatchLaterPage() {
 
   return (
     <div className="min-h-dvh pb-[calc(92px+env(safe-area-inset-bottom,0px))] text-ink md:pb-16">
-      <PageHeader title="Watch later" back />
+      <PageHeader title={tr("Watch later")} back />
 
       <main className="mx-auto w-full max-w-[680px]">
         {queue.isLoading ? (
@@ -71,7 +72,7 @@ export function WatchLaterPage() {
         ) : !rows.length ? (
           <Blank
             icon={<Clock className="size-[46px]" />}
-            title="Nothing in Watch later yet"
+            title={tr("Nothing in Watch later yet")}
             line="Clips you put here wait for you."
           />
         ) : (
@@ -122,7 +123,7 @@ export function WatchLaterPage() {
             })}
             {queue.data?.more ? (
               <p className="px-5 pb-1 pt-4 text-center text-[12.5px] leading-[1.4] text-dim">
-                Only the newest clips in Watch later are shown.
+                {tr("Only the newest clips in Watch later are shown.")}
               </p>
             ) : null}
           </>

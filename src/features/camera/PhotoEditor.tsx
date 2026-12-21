@@ -85,6 +85,7 @@ import { AudioArt } from "@/features/audio/soundBits";
 import { PartChooser } from "@/features/audio/PartChooser";
 import type { SoundWindow } from "@/features/audio/audioWindow";
 import { SoundPicker, type PickedSound } from "@/features/audio/SoundPicker";
+import { tr } from "@/i18n/live";
 
 type Tool =
   | "frame"
@@ -738,7 +739,7 @@ export function PhotoEditor({
 
   function applyCutout() {
     if (lassoDraft.length < 3) {
-      toast({ title: "Draw around something first.", tone: "info" });
+      toast({ title: tr("Draw around something first."), tone: "info" });
       return;
     }
     commit(
@@ -933,7 +934,7 @@ export function PhotoEditor({
   function addLinkSticker() {
     const value = linkDraft.trim();
     if (!value) {
-      toast({ title: "Paste a link first.", tone: "info" });
+      toast({ title: tr("Paste a link first."), tone: "info" });
       return;
     }
     addTextSticker(value);
@@ -942,7 +943,7 @@ export function PhotoEditor({
 
   async function addImageFile(file: File) {
     if (kindOf(file) !== "image") {
-      toast({ title: "Pick a picture.", tone: "error" });
+      toast({ title: tr("Pick a picture."), tone: "error" });
       return;
     }
     try {
@@ -974,7 +975,7 @@ export function PhotoEditor({
       setTool("image");
     } catch (cause) {
       toast({
-        title: "That picture would not load",
+        title: tr("That picture would not load"),
         description: errorMessage(cause),
         tone: "error",
       });
@@ -1043,7 +1044,7 @@ export function PhotoEditor({
     const id = String(person.id);
     const selected = doc.people.some((item) => String(item.id) === id);
     if (!selected && doc.people.length >= 5) {
-      toast({ title: "You can name up to 5 people.", tone: "info" });
+      toast({ title: tr("You can name up to 5 people."), tone: "info" });
       return;
     }
     commit(
@@ -1114,7 +1115,7 @@ export function PhotoEditor({
       action: () => setTool((value) => (value === "frame" ? null : "frame")),
     },
     audio: {
-      label: "Audio",
+      label: "Wave",
       icon: <Music2 className="size-6" />,
       action: () => {
         setTool("audio");
@@ -1247,7 +1248,7 @@ export function PhotoEditor({
             type="button"
             onClick={cancelEditor}
             className="flex size-10 items-center justify-center rounded-full bg-black/65 text-white backdrop-blur"
-            aria-label="Close editor" title="Close editor"
+            aria-label={tr("Close editor")} title={tr("Close editor")}
           >
             <X className="size-5" />
           </button>
@@ -1256,7 +1257,7 @@ export function PhotoEditor({
               type="button"
               onClick={exitTool}
               className="flex size-11 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur"
-              aria-label="Back" title="Back"
+              aria-label={tr("Back")} title={tr("Back")}
             >
               <ArrowLeft className="size-5" />
             </button>
@@ -1268,7 +1269,7 @@ export function PhotoEditor({
             onClick={undo}
             disabled={historyCount === 0}
             className="flex size-10 items-center justify-center rounded-full bg-black/35 text-white/80 backdrop-blur disabled:opacity-30"
-            aria-label="Undo" title="Undo"
+            aria-label={tr("Undo")} title={tr("Undo")}
           >
             <Undo2 className="size-5" />
           </button>
@@ -1588,7 +1589,7 @@ export function PhotoEditor({
           {tool === "frame" && mode === "edit" ? (
             <div
               role="group"
-              aria-label="Frame controls"
+              aria-label={tr("Frame controls")}
               className="absolute inset-x-3 bottom-3 z-50 flex items-center justify-between gap-2"
               onPointerDown={(event) => event.stopPropagation()}
             >
@@ -1631,7 +1632,7 @@ export function PhotoEditor({
                     )
                   }
                   className="flex h-[27px] w-[27px] items-center justify-center rounded-full bg-black/30 text-white"
-                  aria-label="Zoom out" title="Zoom out"
+                  aria-label={tr("Zoom out")} title={tr("Zoom out")}
                 >
                   <Minus className="size-3.5" />
                 </button>
@@ -1650,7 +1651,7 @@ export function PhotoEditor({
                     )
                   }
                   className="flex h-[27px] w-[27px] items-center justify-center rounded-full bg-black/30 text-white backdrop-blur-sm"
-                  aria-label="Zoom in" title="Zoom in"
+                  aria-label={tr("Zoom in")} title={tr("Zoom in")}
                 >
                   <Plus className="size-3.5" />
                 </button>
@@ -1768,9 +1769,9 @@ export function PhotoEditor({
                     }
                     pushHistory(docRef.current);
                   }}
-                  placeholder="Type something"
+                  placeholder={tr("Type something")}
                   maxLength={140}
-                  aria-label="Text" title="Text"
+                  aria-label={tr("Text")} title={tr("Text")}
                   className="h-9 min-w-0 flex-1 bg-transparent text-[15px] font-semibold text-ink outline-none placeholder:text-dim"
                   style={{ fontFamily: fontByKey(selectedText.font).css }}
                 />
@@ -1786,7 +1787,7 @@ export function PhotoEditor({
                     })
                   }
                   className="flex size-9 shrink-0 touch-manipulation items-center justify-center rounded-full text-dim transition hover:bg-surface-3 hover:text-ink active:scale-95"
-                  aria-label="Rotate text left" title="Rotate text left"
+                  aria-label={tr("Rotate text left")} title={tr("Rotate text left")}
                 >
                   <RotateCcw className="size-5" />
                 </button>
@@ -1798,7 +1799,7 @@ export function PhotoEditor({
                     })
                   }
                   className="flex size-9 shrink-0 touch-manipulation items-center justify-center rounded-full text-dim transition hover:bg-surface-3 hover:text-ink active:scale-95"
-                  aria-label="Rotate text right" title="Rotate text right"
+                  aria-label={tr("Rotate text right")} title={tr("Rotate text right")}
                 >
                   <RotateCw className="size-5" />
                 </button>
@@ -1806,7 +1807,7 @@ export function PhotoEditor({
                   type="button"
                   onClick={() => deleteText(selectedText.id)}
                   className="flex size-9 shrink-0 touch-manipulation items-center justify-center rounded-full text-bad transition hover:bg-[color-mix(in_srgb,var(--bad)_12%,transparent)] active:scale-95"
-                  aria-label="Delete text" title="Delete text"
+                  aria-label={tr("Delete text")} title={tr("Delete text")}
                 >
                   <Trash2 className="size-5" />
                 </button>
@@ -1819,7 +1820,7 @@ export function PhotoEditor({
                 onClick={addText}
                 className="flex h-8 shrink-0 touch-manipulation items-center gap-1.5 rounded-full bg-accent px-3.5 text-[12px] font-extrabold text-on-accent transition active:scale-95"
               >
-                <Plus className="size-4" /> Add text
+                <Plus className="size-4" /> {tr("Add text")}
               </button>
               {EDIT_FONTS.map((font) => (
                 <button
@@ -1863,9 +1864,9 @@ export function PhotoEditor({
                   })
                 }
                 className="flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-black text-dim transition enabled:hover:bg-surface-3 enabled:hover:text-ink enabled:active:scale-95 disabled:opacity-40"
-                aria-label="Smaller text" title="Smaller text"
+                aria-label={tr("Smaller text")} title={tr("Smaller text")}
               >
-                A-
+                {tr("A-")}
               </button>
               <input
                 type="range"
@@ -1883,7 +1884,7 @@ export function PhotoEditor({
                   )
                 }
                 className="min-w-0 flex-1 accent-[var(--accent)] disabled:opacity-40"
-                aria-label="Text size" title="Text size"
+                aria-label={tr("Text size")} title={tr("Text size")}
               />
               <button
                 type="button"
@@ -1895,9 +1896,9 @@ export function PhotoEditor({
                   })
                 }
                 className="flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-black text-dim transition enabled:hover:bg-surface-3 enabled:hover:text-ink enabled:active:scale-95 disabled:opacity-40"
-                aria-label="Larger text" title="Larger text"
+                aria-label={tr("Larger text")} title={tr("Larger text")}
               >
-                A+
+                {tr("A+")}
               </button>
               <span className="w-6 shrink-0 text-center text-[10px] font-extrabold tabular-nums text-dim">
                 {selectedText?.size ?? 34}
@@ -1948,7 +1949,7 @@ export function PhotoEditor({
                   aria-pressed={subtool === item.key}
                   onClick={() => {
                     if (!selectedText && item.key !== "font") {
-                      toast({ title: "Add text first.", tone: "info" });
+                      toast({ title: tr("Add text first."), tone: "info" });
                       return;
                     }
                     setSubtool(item.key);
@@ -2095,7 +2096,7 @@ export function PhotoEditor({
               >
                 <span className="flex items-center gap-2">
                   <Square className="size-4" />
-                  Text box
+                  {tr("Text box")}
                 </span>
                 <span
                   className={cn(
@@ -2170,7 +2171,7 @@ export function PhotoEditor({
                     CHIP,
                   )}
                 >
-                  Change
+                  {tr("Change")}
                 </button>
                 <button
                   type="button"
@@ -2179,7 +2180,7 @@ export function PhotoEditor({
                     commit((current) => ({ ...current, audio: null }), true);
                   }}
                   className="flex size-9 items-center justify-center rounded-full bg-red-100 text-red-600 hover:bg-red-300"
-                  aria-label="Remove audio" title="Remove audio"
+                  aria-label={tr("Remove the Wave")} title={tr("Remove the Wave")}
                 >
                   <Trash2 className="size-4" />
                 </button>
@@ -2187,14 +2188,14 @@ export function PhotoEditor({
             ) : (
               <div className="flex items-center gap-3">
                 <span className="min-w-0 flex-1 text-[12px] font-bold text-dim">
-                  No audio on this moment yet.
+                  {tr("No Wave on this moment yet.")}
                 </span>
                 <button
                   type="button"
                   onClick={() => setAudioOpen(true)}
                   className="rounded-full bg-accent px-4 py-2 text-[11px] font-extrabold text-on-accent"
                 >
-                  Add audio
+                  {tr("Add a Wave")}
                 </button>
               </div>
             )}
@@ -2209,7 +2210,7 @@ export function PhotoEditor({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] font-extrabold">
-                  {doc.people.length}/5 · who you keep or chat with
+                  {doc.people.length}{tr("/5 · who you keep or chat with")}
                 </span>
                 <span className="block truncate text-[10px] text-dim">
                   {doc.people.length
@@ -2227,7 +2228,7 @@ export function PhotoEditor({
                   CHIP,
                 )}
               >
-                Edit
+                {tr("Edit")}
               </button>
             </div>
           </section>
@@ -2254,7 +2255,7 @@ export function PhotoEditor({
             </div>
             <div className="mt-1.5 flex items-center gap-3">
               <span className="text-[11px] font-extrabold text-dim">
-                Pen
+                {tr("Pen")}
               </span>
               <input
                 type="range"
@@ -2264,7 +2265,7 @@ export function PhotoEditor({
                 value={drawWidth}
                 onChange={(event) => setDrawWidth(Number(event.target.value))}
                 className="min-w-0 flex-1 accent-[var(--accent)]"
-                aria-label="Pen size" title="Pen size"
+                aria-label={tr("Pen size")} title={tr("Pen size")}
               />
               <button
                 type="button"
@@ -2273,7 +2274,7 @@ export function PhotoEditor({
                 }
                 className="shrink-0 text-[12px] font-extrabold text-accent"
               >
-                Clear
+                {tr("Clear")}
               </button>
             </div>
           </section>
@@ -2283,7 +2284,7 @@ export function PhotoEditor({
           <section className={cn("mx-3 px-2 py-1", PANEL)}>
             <div className="flex items-center gap-3">
               <span className="min-w-0 flex-1 text-[12px] font-bold text-dim">
-                Keeps what you drew around
+                {tr("Keeps what you drew around")}
               </span>
               <button
                 type="button"
@@ -2293,14 +2294,14 @@ export function PhotoEditor({
                   keepInside ? "text-accent bg-accent/10 transition" : "text-dim bg-accent/30 transition",
                 )}
               >
-                Keep inside
+                {tr("Keep inside")}
               </button>
               <button
                 type="button"
                 onClick={applyCutout}
                 className="shrink-0 rounded-full bg-accent px-4 py-2 text-[11px] font-extrabold text-on-accent"
               >
-                Cut
+                {tr("Cut")}
               </button>
             </div>
             {doc.cutout ? (
@@ -2309,7 +2310,7 @@ export function PhotoEditor({
                 onClick={removeCutout}
                 className="mt-2 text-[11px] font-bold text-dim"
               >
-                Remove cut out
+                {tr("Remove cut out")}
               </button>
             ) : null}
           </section>
@@ -2326,9 +2327,9 @@ export function PhotoEditor({
               <Crop className="size-4" />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[12px] font-extrabold text-ink">Crop photo</p>
+              <p className="text-[12px] font-extrabold text-ink">{tr("Crop photo")}</p>
               <p className="truncate text-[10px] font-semibold text-dim">
-                Drag a corner to resize.
+                {tr("Drag a corner to resize.")}
               </p>
             </div>
             <button
@@ -2336,7 +2337,7 @@ export function PhotoEditor({
               onClick={applyCrop}
               className="flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 text-[11px] font-extrabold text-on-accent transition active:scale-95"
             >
-              Done
+              {tr("Done")}
               <Check className="size-4" />
             </button>
           </section>
@@ -2416,7 +2417,7 @@ export function PhotoEditor({
                   "flex size-9 items-center justify-center rounded-full",
                   CHIP,
                 )}
-                aria-label="Rotate layer left" title="Rotate layer left"
+                aria-label={tr("Rotate layer left")} title={tr("Rotate layer left")}
               >
                 <RotateCcw className="size-4" />
               </button>
@@ -2431,7 +2432,7 @@ export function PhotoEditor({
                   "flex size-9 items-center justify-center rounded-full",
                   CHIP,
                 )}
-                aria-label="Rotate layer right" title="Rotate layer right"
+                aria-label={tr("Rotate layer right")} title={tr("Rotate layer right")}
               >
                 <RotateCw className="size-4" />
               </button>
@@ -2439,14 +2440,14 @@ export function PhotoEditor({
                 type="button"
                 onClick={() => deleteLayer(selectedLayer.id)}
                 className="flex size-9 items-center justify-center rounded-full bg-surface-2 text-accent"
-                aria-label="Delete layer" title="Delete layer"
+                aria-label={tr("Delete layer")} title={tr("Delete layer")}
               >
                 <Trash2 className="size-4" />
               </button>
             </div>
             <div className="mt-2 flex items-center gap-3">
               <span className="text-[10px] font-extrabold text-dim">
-                Size
+                {tr("Size")}
               </span>
               <input
                 type="range"
@@ -2463,7 +2464,7 @@ export function PhotoEditor({
                   )
                 }
                 className="min-w-0 flex-1 accent-[var(--accent)]"
-                aria-label="Layer size" title="Layer size"
+                aria-label={tr("Layer size")} title={tr("Layer size")}
               />
             </div>
           </section>
@@ -2502,16 +2503,16 @@ export function PhotoEditor({
             <div className="px-5 py-2">
               <div className="flex items-start justify-between">
                 <div>
-                  <h2 className="text-[19px] font-black">Who is in it</h2>
+                  <h2 className="text-[19px] font-black">{tr("Who is in it")}</h2>
                   <p className="-mt-0.5 text-[11px] font-semibold text-dim">
-                    {doc.people.length}/5 · who you keep or chat with
+                    {doc.people.length}{tr("/5 · who you keep or chat with")}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setTagOpen(false)}
                   className="flex size-9 items-center justify-center rounded-full bg-surface-2 hover:bg-surface-3"
-                  aria-label="Close" title="Close"
+                  aria-label={tr("Close")} title={tr("Close")}
                 >
                   <X className="size-5" />
                 </button>
@@ -2521,7 +2522,7 @@ export function PhotoEditor({
                 <input
                   value={tagQuery}
                   onChange={(event) => setTagQuery(event.target.value)}
-                  placeholder="Search people ..."
+                  placeholder={tr("Search people ...")}
                   className="h-10 min-w-0 flex-1 bg-transparent text-[13px] font-semibold outline-none"
                   autoFocus
                 />
@@ -2535,7 +2536,7 @@ export function PhotoEditor({
               ) : null}
               {!tagLoading && tagPeople.length === 0 ? (
                 <p className="py-10 text-center text-[13px] font-bold text-dim">
-                  Nobody to name
+                  {tr("Nobody to name")}
                 </p>
               ) : null}
               {tagPeople.map((person) => {
@@ -2587,7 +2588,7 @@ export function PhotoEditor({
                   }
                   className="rounded-full bg-surface-2 px-4 py-2 text-[12px] font-extrabold text-dim"
                 >
-                  Clear
+                  {tr("Clear")}
                 </button>
               ) : null}
               <button
@@ -2636,7 +2637,7 @@ export function PhotoEditor({
           <section
             role="dialog"
             aria-modal="true"
-            aria-label="Stickers"
+            aria-label={tr("Stickers")}
             className="flex max-h-[78%] min-h-[48%] w-full animate-fade-up flex-col overflow-hidden rounded-t-[30px] border-t border-line bg-card pb-[max(16px,env(safe-area-inset-bottom))] text-ink shadow-2xl"
             onClick={(event) => event.stopPropagation()}
           >
@@ -2644,7 +2645,7 @@ export function PhotoEditor({
             <div className="flex shrink-0 items-center justify-between gap-3 px-5 pb-1 pt-1">
               <div className="min-w-0 flex-1">
                 <h2 className="text-[22px] font-black leading-tight tracking-tight">
-                  Stickers
+                  {tr("Stickers")}
                 </h2>
                 <p className="-mt-0.5 truncate text-[11px] font-semibold text-dim">
                   {stickerTab === "link"
@@ -2660,7 +2661,7 @@ export function PhotoEditor({
                 }}
                 className="shrink-0 rounded-full bg-[var(--accent-soft)] px-4 py-1.5 text-[12px] font-extrabold text-accent transition hover:brightness-95 active:scale-95 hover:bg-[var(--accent)] hover:text-on-accent"
               >
-                Done
+                {tr("Done")}
               </button>
             </div>
             <div className="flex shrink-0 gap-2 overflow-x-auto px-5 pb-2 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -2689,7 +2690,7 @@ export function PhotoEditor({
                 <input
                   value={linkDraft}
                   onChange={(event) => setLinkDraft(event.target.value)}
-                  placeholder="Paste a link"
+                  placeholder={tr("Paste a link")}
                   className="h-8 min-w-0 flex-1 bg-transparent text-[13px] font-semibold text-ink outline-none placeholder:text-dim"
                   autoFocus
                 />
@@ -2698,7 +2699,7 @@ export function PhotoEditor({
                   onClick={addLinkSticker}
                   className="h-8 shrink-0 rounded-full bg-accent px-4 text-[11px] font-extrabold text-on-accent transition active:scale-95"
                 >
-                  Add
+                  {tr("Add")}
                 </button>
               </div>
             ) : (
@@ -2707,8 +2708,8 @@ export function PhotoEditor({
                 <input
                   value={stickerFind}
                   onChange={(event) => setStickerFind(event.target.value)}
-                  placeholder="Search stickers"
-                  aria-label="Search stickers" title="Search stickers"
+                  placeholder={tr("Search stickers")}
+                  aria-label={tr("Search stickers")} title={tr("Search stickers")}
                   className="h-10 min-w-0 flex-1 bg-transparent text-[13px] font-semibold text-ink outline-none placeholder:text-dim"
                 />
                 {stickerFind ? (
@@ -2716,7 +2717,7 @@ export function PhotoEditor({
                     type="button"
                     onClick={() => setStickerFind("")}
                     className="flex size-7 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-surface-3 hover:text-ink active:scale-95"
-                    aria-label="Clear sticker search" title="Clear sticker search"
+                    aria-label={tr("Clear sticker search")} title={tr("Clear sticker search")}
                   >
                     <X className="size-4" />
                   </button>
@@ -2735,7 +2736,7 @@ export function PhotoEditor({
                     <Sticker className="size-5" aria-hidden />
                   </span>
                   <p className="text-[12px] font-bold text-dim">
-                    No stickers on offer right now.
+                    {tr("No stickers on offer right now.")}
                   </p>
                 </div>
               ) : null}
@@ -2782,14 +2783,14 @@ export function PhotoEditor({
       {posting ? (
         <div className="absolute inset-0 z-[90] flex flex-col items-center justify-center gap-3 bg-black/80 text-white backdrop-blur-sm">
           <Spinner className="size-8 text-white" />
-          <p className="text-[13px] font-extrabold">Putting it up</p>
+          <p className="text-[13px] font-extrabold">{tr("Putting it up")}</p>
           {onStop ? (
             <button
               type="button"
               onClick={stopPosting}
               className="rounded-full border border-white/25 px-4 py-1.5 text-[10.5px] font-bold text-white/80"
             >
-              Stop
+              {tr("Stop")}
             </button>
           ) : null}
         </div>

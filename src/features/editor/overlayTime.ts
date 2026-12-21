@@ -1,9 +1,15 @@
 import type { VisualOverlay } from './doc';
 /** Video layers play once, holding their last source frame if extended. */
 export function overlaySourceTime(overlay: VisualOverlay, time: number): number | null {
+  // Persisted drafts can contain malformed timing after an interrupted or
+  // older migration. Rendering must fail closed rather than propagating NaN
+  // into decoder seeks or canvas timestamps.
+  if (!Number.isFinite(time) || !Number.isFinite(overlay.start) || !Number.isFinite(overlay.end) || overlay.end <= overlay.start) return null;
+  const sourceStart = overlay.sourceStart ?? 0;
+  const sourceDuration = overlay.sourceDuration ?? (overlay.end - overlay.start);
+  if (!Number.isFinite(sourceStart) || sourceStart < 0 || !Number.isFinite(sourceDuration) || sourceDuration <= 0 || sourceStart >= sourceDuration) return null;
   if (time < overlay.start || time >= overlay.end) return null;
-  const sourceStart = Math.max(0, overlay.sourceStart ?? 0);
-  return Math.max(sourceStart, Math.min(sourceStart + time - overlay.start, Math.max(sourceStart, (overlay.sourceDuration ?? overlay.end - overlay.start) - 0.001)));
+  return Math.max(sourceStart, Math.min(sourceStart + time - overlay.start, Math.max(sourceStart, sourceDuration - 0.001)));
 }
 
 /** Keep an overlay inside the current project duration after primary edits. */

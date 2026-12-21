@@ -112,6 +112,10 @@ describe("splitting selected clips", () => {
     expect(splitPieceAt(clips, 1, 4.1)).toBeNull();
     expect(splitPieceAt(clips, 1, 20)).toBeNull();
   });
+  it("fails closed for malformed source timing", () => {
+    expect(splitPieceAt([piece({ end: Number.NaN })], 0, 1)).toBeNull();
+    expect(splitPieceAt([piece({ span: 4, start: 0, end: 6 })], 0, 1)).toBeNull();
+  });
 });
 
 describe("piece timing validation", () => {

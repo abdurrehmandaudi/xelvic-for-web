@@ -30,6 +30,7 @@ import {
   placePartMenu,
   type PartMenuPlacement,
 } from "./partLength";
+import { tr } from "@/i18n/live";
 
 interface PartLengthMenuProps {
   /** The pill the menu hangs off. Its rect is re-read as the sheet scrolls. */
@@ -121,7 +122,7 @@ export function PartLengthMenu({
       <div
         ref={menuRef}
         role="menu"
-        aria-label="How many seconds"
+        aria-label={tr("How many seconds")}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown") {
             event.preventDefault();

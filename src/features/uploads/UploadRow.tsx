@@ -1,6 +1,7 @@
 import { Clapperboard } from "lucide-react";
 import { useUploads } from "@/hooks/useUploads";
 import type { UploadJob } from "@/context/uploads";
+import { tr } from "@/i18n/live";
 
 export function UploadCards() {
   const { jobs, retry } = useUploads();
@@ -40,7 +41,7 @@ function Card({ job, onRetry }: { job: UploadJob; onRetry: () => void }) {
               onClick={onRetry}
               className="rounded-full bg-white/92 px-4 py-1.5 text-[12.5px] font-bold text-[var(--solid)] transition-transform duration-150 hover:scale-[1.03]"
             >
-              Retry
+              {tr("Retry")}
             </button>
           </span>
         ) : (

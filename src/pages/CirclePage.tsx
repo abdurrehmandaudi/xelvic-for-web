@@ -11,6 +11,7 @@ import { DropComposer } from "@/features/drops/DropComposer";
 import { circlesService } from "@/services/circles.service";
 import type { CircleDay } from "@/types/api";
 import { circleTitle, Faces, Flame, PostButton, StatusLine, TaskLine } from "@/features/circles/parts";
+import { tr } from "@/i18n/live";
 
 /**
  * One circle, opened — `CircleScreen` in `app/lib/screens/circles.dart`.
@@ -51,7 +52,7 @@ export function CirclePage() {
 
   if (circle.isLoading && !day) {
     return (
-      <div className="flex justify-center py-24" aria-label="Loading" >
+      <div className="flex justify-center py-24" aria-label={tr("Loading")} >
         <LoaderCircle className="size-6 animate-spin text-accent" aria-hidden />
       </div>
     );
@@ -60,14 +61,14 @@ export function CirclePage() {
   if (!day) {
     return (
       <div className="pb-[calc(92px+env(safe-area-inset-bottom,0px))] md:pb-24">
-        <PageHeader title="Circle" back />
+        <PageHeader title={tr("Circle")} back />
         <EmptyState
           icon={<RefreshCw className="size-6" />}
           title={circle.isError ? "That circle could not be reached" : "That circle is not here"}
           body={circle.isError ? errorMessage(circle.error) : "You may not have a seat in it any more."}
           action={
             <button type="button" className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-line bg-card text-ink hover:[&:not(:disabled)]:border-accent-30 hover:[&:not(:disabled)]:bg-accent-5" onClick={() => void circle.refetch()}>
-              Try again
+              {tr("Try again")}
             </button>
           }
           className="py-14"
@@ -84,7 +85,7 @@ export function CirclePage() {
         actions={
           <>
             {day.run > 0 ? <Flame run={day.run} /> : null}
-            <button type="button" className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" onClick={refresh} aria-label="Refresh" title="Refresh">
+            <button type="button" className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]" onClick={refresh} aria-label={tr("Refresh")} title={tr("Refresh")}>
               <RefreshCw className="size-[18px]" />
             </button>
           </>
@@ -107,7 +108,7 @@ export function CirclePage() {
         </div>
 
         <div className="flex items-center gap-2 px-0.5 pb-2 pt-3.5">
-          <h2 className="text-[15px] font-extrabold">Today’s board</h2>
+          <h2 className="text-[15px] font-extrabold">{tr("Today’s board")}</h2>
           <span className="text-[13px] text-dim">{count(day.count)}</span>
         </div>
 

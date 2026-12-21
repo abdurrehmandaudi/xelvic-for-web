@@ -17,8 +17,32 @@ import { useToast } from "@/hooks/useToast";
 import { ApiError, errorMessage } from "@/utils/errors";
 import type { Drop } from "@/types/api";
 
-function refusal(cause: unknown) {
-  return cause instanceof ApiError && cause.status >= 400 && cause.status < 500;
+/**
+ * Permanent client refusals should stop the retry affordance, but timeout and
+ * throttling responses are transient even though they use a 4xx status.
+ * Keeping those jobs retryable is important for uploads because a 408/425/429
+ * otherwise leaves the user with a failed item that cannot be recovered from
+ * the upload tray.
+ */
+export function isUploadRefusal(cause: unknown) {
+  if (!(cause instanceof ApiError) || cause.status < 400 || cause.status >= 500) return false;
+  return cause.status !== 408 && cause.status !== 425 && cause.status !== 429;
+}
+
+/** Dispose a queued draft at most once, even if success and dismissal race. */
+export async function disposeUploadDraftOnce(registry: WeakSet<object>, draft: UploadDraft) {
+  if (!draft.dispose || registry.has(draft)) return;
+  registry.add(draft);
+  try {
+    await draft.dispose();
+  } catch {
+    // Disposal is best-effort; upload state must still settle.
+  }
+}
+
+/** Keep a rapid double-click from starting two posts for the same queued job. */
+export function canRetryUpload(running: ReadonlyMap<string, unknown>, id: string) {
+  return !running.has(id);
 }
 
 export function UploadsProvider({ children }: { children: ReactNode }) {
@@ -29,6 +53,8 @@ export function UploadsProvider({ children }: { children: ReactNode }) {
   const running = useRef(new Map<string, AbortController>());
   const thumbs = useRef(new Map<string, string>());
   const gone = useRef(new Set<string>());
+  const disposedDrafts = useRef(new WeakSet<object>());
+  const disposeDraft = useCallback((draft: UploadDraft) => disposeUploadDraftOnce(disposedDrafts.current, draft), []);
 
   const patch = useCallback((id: string, answer: Partial<UploadJob>) => {
     if (gone.current.has(id)) return;
@@ -61,6 +87,11 @@ export function UploadsProvider({ children }: { children: ReactNode }) {
       try {
         const made = await draft.run(report, controller.signal);
         if (gone.current.has(id)) return;
+        // A queued editor export is retained while its post is retryable, but
+        // once the server accepts it the temporary OPFS/file-backed source is
+        // no longer needed. Release it before the job is hidden so successful
+        // publishes cannot accumulate orphan export leases.
+        await disposeDraft(draft);
         await queryClient.invalidateQueries({ queryKey: ["videos"] });
         await queryClient.invalidateQueries({ queryKey: ["drops"] });
         await queryClient.invalidateQueries({ queryKey: ["feed"] });
@@ -87,13 +118,13 @@ export function UploadsProvider({ children }: { children: ReactNode }) {
           line: null,
           progress: null,
           trouble: message,
-          retryable: !refusal(cause),
+          retryable: !isUploadRefusal(cause),
         });
       } finally {
         running.current.delete(id);
       }
     },
-    [drop, patch, queryClient, toast],
+    [disposeDraft, drop, patch, queryClient, toast],
   );
 
   const start = useCallback<UploadsValue["start"]>(
@@ -129,6 +160,7 @@ export function UploadsProvider({ children }: { children: ReactNode }) {
 
   const retry = useCallback(
     (id: string) => {
+      if (!canRetryUpload(running.current, id)) return;
       const draft = drafts.current.get(id);
       if (!draft) return;
       patch(id, {
@@ -145,11 +177,16 @@ export function UploadsProvider({ children }: { children: ReactNode }) {
   const dismiss = useCallback(
     (id: string) => {
       gone.current.add(id);
+      const draft = drafts.current.get(id);
       running.current.get(id)?.abort();
+      // A cancelled export is intentionally retained while retry is possible.
+      // Explicit dismissal is the terminal discard action, so release any
+      // OPFS/file-backed lease owned by the queued draft as well.
+      if (draft) void disposeDraft(draft);
       drop(id);
       window.setTimeout(() => gone.current.delete(id), 0);
     },
-    [drop],
+    [disposeDraft, drop],
   );
 
   const value = useMemo<UploadsValue>(

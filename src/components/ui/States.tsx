@@ -3,6 +3,7 @@ import { AlertTriangle, CloudOff, RefreshCw, ServerOff } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/utils/cn";
 import { ApiError } from "@/utils/errors";
+import { tr } from "@/i18n/live";
 
 export function EmptyState({
   icon,
@@ -58,7 +59,7 @@ export function ErrorState({
       <p className="mt-2 max-w-sm text-sm leading-6 text-dim">{message}</p>
       {onRetry ? (
         <Button variant="secondary" size="sm" className="mt-5" icon={<RefreshCw className="size-3.5" />} onClick={onRetry}>
-          Try again
+          {tr("Try again")}
         </Button>
       ) : null}
     </div>

@@ -2,13 +2,13 @@ import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Bolt,
   ChevronRight,
   MinusCircle,
   TrendingUp,
   Trophy,
-  UserPlus,
+  Zap,
 } from "lucide-react";
+import { AppMark } from "@/components/icons/AppMark";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { PageHeader } from "@/components/layout/Page";
@@ -80,7 +80,7 @@ function Explain({ label, value, line }: { label: string; value: number; line: s
       <span className="min-w-[76px] max-w-[120px] shrink-0 text-[11.5px] font-semibold text-dim">
         {label}
       </span>
-      <span className="w-[42px] shrink-0 text-[16px] font-extrabold tabular-nums">{count(value)}</span>
+      <span className="w-[48px] shrink-0 text-[17px] font-semibold tabular-nums">{count(value)}</span>
       <span className="min-w-0 flex-1 text-[11px] leading-[1.4] text-dim">{line}</span>
     </div>
   );
@@ -90,7 +90,7 @@ function Explain({ label, value, line }: { label: string; value: number; line: s
 function Head({ children, right }: { children: React.ReactNode; right?: React.ReactNode }) {
   return (
     <div className="flex items-center">
-      <span className="flex-1 text-[10.5px] font-bold tracking-[0.8px] text-dim">{children}</span>
+      <span className="flex-1 text-[11px] font-medium text-dim">{children}</span>
       {right}
     </div>
   );
@@ -204,161 +204,164 @@ export function SparksPage({ panel = false }: { panel?: boolean }) {
       className={cn(
         panel
           ? "w-full pb-6"
-          : "mx-auto w-full max-w-[760px] pb-[calc(100px+env(safe-area-inset-bottom,0px))] md:pb-16",
+          : "w-full pb-[calc(100px+env(safe-area-inset-bottom,0px))] md:pb-16",
       )}
     >
-      {panel ? null : <PageHeader title={t("Wallet")} back />}
+      {panel ? null : <PageHeader title={t("Wallet")} back width="w-full" />}
 
-      <div className={panel ? "px-4 pt-4" : "px-4 pt-1"}>
-        {/* ---- the balance, with what it is not said underneath ------------ */}
-        <div className="rounded-[18px] border border-line bg-card px-[18px] pb-4 pt-[18px]">
-          <div className="flex items-end">
-            <span className="text-[40px] font-extrabold leading-[1.05] tracking-[-1.4px] tabular-nums">
-              {count(balance)}
-            </span>
-            <span className="mb-[5px] ml-2 text-[12.5px] text-dim">
-              {t(balance === 1 ? "spark" : "sparks")}
-            </span>
-            <span className="flex-1" />
-            <Bolt className="size-[18px] text-accent" aria-hidden />
-          </div>
-          <div className="mt-2.5 flex items-start">
-            <TrendingUp className="mt-0.5 size-4 shrink-0 text-[var(--good)]" aria-hidden />
-            <p className="ml-[7px] min-w-0 flex-1 text-[11.5px] leading-[1.4] text-dim">
-              {notes.join(" ")}
-            </p>
-          </div>
-        </div>
-
-        {/* ---- the door to the boards ------------------------------------- */}
-        <button
-          type="button"
-          onClick={() => navigate("/sparks/leaderboard")}
-          className="mt-3.5 flex w-full items-center rounded-[16px] border border-line bg-card py-[13px] pl-4 pr-3 text-left transition hover:bg-[color-mix(in_srgb,var(--ink)_3%,transparent)]"
-        >
-          <span className="flex size-[34px] shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] text-accent">
-            <Trophy className="size-[18px]" aria-hidden />
-          </span>
-          <span className="ml-3 min-w-0 flex-1">
-            <span className="block text-[13.5px] font-bold">{t("Sparks leaderboard")}</span>
-            <span className="mt-0.5 block truncate text-[11.5px] text-dim">
-              {t("Who earned the most this month, and this year")}
-            </span>
-          </span>
-          <ChevronRight className="size-[17px] shrink-0 text-dim" aria-hidden />
-        </button>
-
-        {/* ---- the three numbers, together, because they are different ----- */}
-        <div className="mt-3.5 rounded-[16px] border border-line bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] px-4 py-3.5">
-          <p className="text-[13px] font-bold">{t("These are three different numbers")}</p>
-          <div className="mt-2.5 space-y-2.5">
-            <Explain
-              label={t("Alive now")}
-              value={alive}
-              line={t("The runs going right now. This one falls — 48 hours of one person's silence breaks a run, and its days stop being counted here.")}
-            />
-            <Explain
-              label={t("Ever earned")}
-              value={earned}
-              line={t("Every day that was ever counted. Days earned stay earned; an ended run leaves this alone, and it is what the themes are unlocked by.")}
-            />
-            <Explain
-              label={t("Spent")}
-              value={spent}
-              line={t("What the themes have taken. It only ever goes up as well — a bought theme is not given back.")}
-            />
-          </div>
-        </div>
-
-        {/* ---- the share-to-win door -------------------------------------- */}
-        <div className="mt-3.5 rounded-[18px] border border-line bg-card p-[18px]">
-          <div className="flex">
-            <span className="flex size-[38px] shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] text-accent">
-              <UserPlus className="size-[19px]" aria-hidden />
-            </span>
-            <div className="ml-3 min-w-0 flex-1">
-              <p className="text-[14px] font-extrabold">{t("Invite friends, win sparks")}</p>
-              <p className="mt-[3px] text-[11.5px] leading-[1.35] text-dim">
-                {inviteReward > 0
-                  ? t(`A friend who joins pays you ${count(inviteReward)} sparks.`)
-                  : t("A friend who joins pays you sparks.")}
+      <div className={panel ? "px-4 pt-4" : "px-4 pt-1 md:px-6"}>
+        <section className="border-b border-line pb-6 pt-2">
+          <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
+            <div className="flex items-end gap-3">
+              <span className="text-[56px] font-semibold leading-none tracking-[-0.035em] tabular-nums md:text-[68px]">
+                {count(balance)}
+              </span>
+              <span className="mb-2 text-[13px] text-dim">
+                {t(balance === 1 ? "spark" : "sparks")}
+              </span>
+              <AppMark name="bolt" className="mb-2.5 size-[22px] text-accent" />
+            </div>
+            <div className="flex max-w-[560px] items-start gap-2">
+              <TrendingUp className="mt-0.5 size-4 shrink-0 text-[#11836a]" aria-hidden />
+              <p className="min-w-0 flex-1 text-[12px] leading-[1.5] text-dim">
+                {notes.join(" ")}
               </p>
             </div>
           </div>
-          <Button
-            className="mt-3.5 w-full"
-            loading={sharing}
-            onClick={() => void invite()}
-          >
-            {t("Share your link")}
-          </Button>
-        </div>
+        </section>
 
-        {/* ---- the two halves of the wallet -------------------------------- */}
-        <div className="mt-5 flex gap-2">
-          <TabChip
-            on={tab === 0}
-            label={t("People")}
-            total={people.length}
-            onTap={() => setTab(0)}
-          />
-          <TabChip
-            on={tab === 1}
-            label={t("History")}
-            total={lines.length}
-            onTap={() => setTab(1)}
-          />
-        </div>
+        <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px]">
+          <aside className="flex flex-col gap-3 lg:col-start-2 lg:row-start-1">
+            <button
+              type="button"
+              onClick={() => navigate("/sparks/leaderboard")}
+              className="flex w-full items-center rounded-[16px] border border-line bg-card px-4 py-4 text-left transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_3%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] text-accent">
+                <Trophy className="size-[18px]" aria-hidden />
+              </span>
+              <span className="ml-3 min-w-0 flex-1">
+                <span className="block text-[14px] font-semibold">{t("Sparks leaderboard")}</span>
+                <span className="mt-0.5 block truncate text-[11.5px] text-dim">
+                  {t("Who earned the most this month, and this year")}
+                </span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-dim" aria-hidden />
+            </button>
 
-        <div className="mt-3">
-          {/* The three ways this body is not the body: refused, still being
-              read, and genuinely nothing. On a refresh the last answer stays on
-              the screen while the new one is asked for — a pull that blanked the
-              page and filled it again a moment later would be a page that
-              flickered every time somebody looked at it. */}
-          {book.isError ? (
-            <p className="whitespace-pre-line py-1.5 text-[12.5px] leading-[1.5] text-dim">
-              {t(`The ledger could not be read just now.\n${errorMessage(book.error)}`)}
-            </p>
-          ) : book.isLoading ? (
-            <div className="flex justify-center py-[26px]">
-              <span className="size-[22px] animate-spin rounded-full border-2 border-accent border-t-transparent" />
+            <div className="rounded-[16px] border border-line bg-card px-4 py-4">
+              <p className="text-[13px] font-semibold">{t("These are three different numbers")}</p>
+              <div className="mt-2 divide-y divide-[color-mix(in_srgb,var(--line)_60%,transparent)]">
+                <div className="py-2.5 first:pt-2 last:pb-0">
+                  <Explain
+                    label={t("Alive now")}
+                    value={alive}
+                    line={t("The runs going right now. This one falls — 48 hours of one person's silence breaks a run, and its days stop being counted here.")}
+                  />
+                </div>
+                <div className="py-2.5 last:pb-0">
+                  <Explain
+                    label={t("Ever earned")}
+                    value={earned}
+                    line={t("Every day that was ever counted. Days earned stay earned; an ended run leaves this alone, and it is what the themes are unlocked by.")}
+                  />
+                </div>
+                <div className="py-2.5 last:pb-0">
+                  <Explain
+                    label={t("Spent")}
+                    value={spent}
+                    line={t("What the themes have taken. It only ever goes up as well — a bought theme is not given back.")}
+                  />
+                </div>
+              </div>
             </div>
-          ) : tab === 1 ? (
-            <>
-              <Head>{t("EVERY LINE")}</Head>
-              <div className="mt-1">
-                {lines.length === 0 ? (
-                  <Empty line={t("Nothing here yet.")} />
-                ) : (
-                  lines.map((line) => <LedgerLine key={line.id} line={line} />)
-                )}
+
+            <div className="flex flex-col rounded-[16px] border border-line bg-card p-4">
+              <div className="flex">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] text-accent">
+                  <AppMark name="person-add" className="size-[18px]" />
+                </span>
+                <div className="ml-3 min-w-0 flex-1">
+                  <p className="text-[14px] font-semibold">{t("Invite friends, win sparks")}</p>
+                  <p className="mt-0.5 text-[11.5px] leading-[1.4] text-dim">
+                    {inviteReward > 0
+                      ? t(`A friend who joins pays you ${count(inviteReward)} sparks.`)
+                      : t("A friend who joins pays you sparks.")}
+                  </p>
+                </div>
               </div>
-            </>
-          ) : (
-            <>
-              <Head
-                right={
-                  people.length > 1 ? (
-                    <span className="text-[10.5px] text-dim">
-                      {t(`${count(people.length)} people`)}
-                    </span>
-                  ) : undefined
-                }
+              <Button
+                className="mt-3.5 w-full"
+                loading={sharing}
+                onClick={() => void invite()}
               >
-                {t("WHO THE DAYS CAME FROM")}
-              </Head>
-              <div className="mt-1.5">
-                {people.length === 0 ? (
-                  <Empty line={t("Nobody yet. A day two people talk on is one spark, and it does not matter who of you sent first.")} />
-                ) : (
-                  people.map((person) => (
-                    <Person key={person.thread_id} person={person} spark={live.get(person.thread_id)} />
-                  ))
-                )}
-              </div>
-            </>
-          )}
+                {t("Share your link")}
+              </Button>
+            </div>
+          </aside>
+
+          <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <TabChip
+                on={tab === 0}
+                label={t("People")}
+                total={people.length}
+                onTap={() => setTab(0)}
+              />
+              <TabChip
+                on={tab === 1}
+                label={t("History")}
+                total={lines.length}
+                onTap={() => setTab(1)}
+              />
+            </div>
+
+            <div className="mt-4">
+              {book.isError ? (
+                <p className="whitespace-pre-line py-1.5 text-[12.5px] leading-[1.5] text-dim">
+                  {t(`The ledger could not be read just now.\n${errorMessage(book.error)}`)}
+                </p>
+              ) : book.isLoading ? (
+                <div className="flex justify-center py-[26px]">
+                  <span className="size-[22px] animate-spin rounded-full border-2 border-accent border-t-transparent" />
+                </div>
+              ) : tab === 1 ? (
+                <>
+                  <Head>{t("Every line")}</Head>
+                  <div className="mt-1 divide-y divide-[color-mix(in_srgb,var(--line)_60%,transparent)]">
+                    {lines.length === 0 ? (
+                      <Empty line={t("Nothing here yet.")} />
+                    ) : (
+                      lines.map((line) => <LedgerLine key={line.id} line={line} />)
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <Head
+                    right={
+                      people.length > 1 ? (
+                        <span className="text-[11px] tabular-nums text-dim">
+                          {t(`${count(people.length)} people`)}
+                        </span>
+                      ) : undefined
+                    }
+                  >
+                    {t("Who the days came from")}
+                  </Head>
+                  <div className="mt-1.5 divide-y divide-[color-mix(in_srgb,var(--line)_60%,transparent)]">
+                    {people.length === 0 ? (
+                      <Empty line={t("Nobody yet. A day two people talk on is one spark, and it does not matter who of you sent first.")} />
+                    ) : (
+                      people.map((person) => (
+                        <Person key={person.thread_id} person={person} spark={live.get(person.thread_id)} />
+                      ))
+                    )}
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -383,18 +386,18 @@ function TabChip({
       onClick={onTap}
       aria-pressed={on}
       className={cn(
-        "flex flex-1 items-center justify-center rounded-[12px] border py-[9px] transition",
+        "flex flex-1 items-center justify-center rounded-[12px] border px-5 py-2.5 transition-colors duration-150 sm:flex-none",
         on
           ? "border-[color-mix(in_srgb,var(--accent)_45%,transparent)] bg-[color-mix(in_srgb,var(--accent)_14%,transparent)]"
           : "border-transparent bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]",
       )}
     >
-      <span className={cn("text-[13px]", on ? "font-extrabold text-accent" : "font-semibold text-dim")}>
+      <span className={cn("text-[13px]", on ? "font-semibold text-accent" : "font-medium text-dim")}>
         {label}
       </span>
       <span
         className={cn(
-          "ml-1.5 text-[12px] font-bold",
+          "ml-1.5 text-[12px] font-medium tabular-nums",
           on ? "text-[color-mix(in_srgb,var(--accent)_75%,transparent)]" : "text-[color-mix(in_srgb,var(--ink)_38%,transparent)]",
         )}
       >
@@ -421,14 +424,14 @@ function Person({ person, spark }: { person: WalletPerson; spark?: Spark }) {
   return (
     <Link
       to={person.thread_id ? `/convo/${person.thread_id}` : "/convo"}
-      className="flex items-center py-[7px]"
+      className="flex items-center py-3"
     >
       <Avatar name={name} src={person.other?.avatar} size={34} />
       <span className="ml-[11px] min-w-0 flex-1">
         <span className="flex items-center">
           <span className="truncate text-[13.5px] font-semibold">{name || t("Somebody")}</span>
           {isAlive ? (
-            <span className="ml-1.5 shrink-0 rounded-[5px] bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] px-[5px] py-[1.5px] text-[9.5px] font-extrabold text-accent">
+            <span className="ml-1.5 shrink-0 rounded-[5px] bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] px-[5px] py-[1.5px] text-[9.5px] font-semibold text-accent">
               {t("live")}
             </span>
           ) : null}
@@ -442,18 +445,19 @@ function Person({ person, spark }: { person: WalletPerson; spark?: Spark }) {
       <span className="ml-2 flex shrink-0 items-center">
         {spark ? (
           <>
-            <Bolt
+            <Zap
               className={cn("size-[17px]", isAlive ? "text-accent" : "text-[color-mix(in_srgb,var(--ink)_30%,transparent)]")}
+              fill="currentColor"
               aria-hidden
             />
-            <span className={cn("ml-0.5 text-[13px] font-extrabold tabular-nums", isAlive && "text-accent")}>
+            <span className={cn("ml-0.5 text-[13px] font-semibold tabular-nums", isAlive && "text-accent")}>
               {count(spark.count)}
             </span>
           </>
         ) : (
           // No live run with this person, so the number that stands is the one
           // this page is certain of: every day ever counted between them.
-          <span className="text-[13px] font-bold tabular-nums">{plural(person.days, "day")}</span>
+          <span className="text-[13px] font-medium tabular-nums">{plural(person.days, "day")}</span>
         )}
       </span>
     </Link>
@@ -487,11 +491,11 @@ function LedgerLine({ line }: { line: WalletEntry }) {
       : t(`${line.day ?? ""} · a day you two talked`);
 
   return (
-    <div className="flex items-center py-[7px]">
+    <div className="flex items-center py-3">
       {isSpent ? (
         <MinusCircle className="size-[18px] shrink-0 text-[var(--bad)]" aria-hidden />
       ) : isInvite ? (
-        <UserPlus className="size-[18px] shrink-0 text-[var(--good)]" aria-hidden />
+        <AppMark name="person-add" className="size-[18px] shrink-0 text-[var(--good)]" />
       ) : (
         <Avatar
           name={line.other?.name || line.other?.username || ""}
@@ -505,7 +509,7 @@ function LedgerLine({ line }: { line: WalletEntry }) {
       </span>
       <span
         className={cn(
-          "ml-2 shrink-0 text-[13px] font-bold tabular-nums",
+          "ml-2 shrink-0 text-[13px] font-semibold tabular-nums",
           isSpent && "text-[var(--bad)]",
         )}
       >

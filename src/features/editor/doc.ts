@@ -1,4 +1,5 @@
 import type { NumberKeyframe } from "./keyframes";
+import type { CubeLut } from "./cubeLut";
 
 export interface Piece {
   id: string;
@@ -20,6 +21,8 @@ export interface Piece {
   pan?: number;
   fadeIn?: number;
   fadeOut?: number;
+  /** Deterministic EQ/noise-gate processing for embedded clip audio. */
+  processing?: AudioProcessing;
   width: number;
   height: number;
   opacity?: number;
@@ -93,6 +96,17 @@ export interface Layer {
   sourceStart?: number;
   fadeIn?: number;
   fadeOut?: number;
+  /** Deterministic three-band tone shaping and bounded noise reduction. */
+  processing?: AudioProcessing;
+}
+
+export interface AudioProcessing {
+  /** Low/mid/high shelf gain, normalized to -1..1 (mapped to ±12 dB). */
+  low?: number;
+  mid?: number;
+  high?: number;
+  /** Soft noise gate amount, normalized 0..1. */
+  noiseReduction?: number;
 }
 
 export type OverlayKeyframeField = "x" | "y" | "width" | "height" | "rotation" | "opacity";
@@ -128,6 +142,8 @@ export interface CropRect {
 }
 
 export interface VisualOverlay {
+  /** Optional RGB chroma-key removal applied before compositing. */
+  chromaKey?: { color: string; tolerance: number; softness: number };
   audio?: boolean;
   /** Canvas compositing mode applied while drawing this overlay. */
   blendMode?: GlobalCompositeOperation;
@@ -179,6 +195,8 @@ export interface Recipe {
   background?: string;
   music: Layer[];
   voice: Layer | null;
+  /** Optional parsed 3D LUT applied after the complete composition. */
+  lut?: CubeLut;
 }
 
 export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
@@ -228,7 +246,9 @@ export function runBefore(pieces: Piece[], index: number) {
 export function splitPieceAt(pieces: Piece[], index: number, time: number): Piece[] | null {
   const piece = pieces[index];
   if (piece?.freeze) return null;
-  if (!piece || !Number.isFinite(time) || piece.speed <= 0) return null;
+  if (!piece || !Number.isFinite(time) ||
+      ![piece.span, piece.start, piece.end, piece.speed].every(Number.isFinite) ||
+      piece.span <= 0 || piece.start < 0 || piece.end > piece.span || piece.end <= piece.start || piece.speed <= 0) return null;
   const offset = time - runBefore(pieces, index);
   if (offset < 0 || offset > pieceRun(piece)) return null;
   const point = piece.reverse ? piece.end - offset * piece.speed : piece.start + offset * piece.speed;

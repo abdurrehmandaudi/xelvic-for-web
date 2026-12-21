@@ -1,6 +1,7 @@
 import { useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import { Film, Loader2 } from "lucide-react";
 import { cn } from "@/utils/cn";
+import { tr } from "@/i18n/live";
 
 const PILL =
   "mt-1.5 inline-flex h-9 cursor-pointer items-center justify-center rounded-full bg-accent px-4 text-[12.5px] font-semibold text-on-accent transition-[filter,transform] duration-150 hover:brightness-105 active:scale-[.98] focus-within:ring-2 focus-within:ring-accent/40";
@@ -56,7 +57,7 @@ export function ClipDropZone({
       role="button"
       tabIndex={busy ? -1 : 0}
       aria-disabled={busy || undefined}
-      aria-label="Add a clip"
+      aria-label={tr("Add a clip")}
       onClick={openPicker}
       onKeyDown={onKeyDown}
       onDragOver={onDragOver}
@@ -78,15 +79,15 @@ export function ClipDropZone({
           <Film className="size-[26px]" aria-hidden />
         )}
       </span>
-      <span className="mt-0.5 text-[15px] font-semibold tracking-[-0.01em] text-ink">Drop a clip here</span>
+      <span className="mt-0.5 text-[15px] font-semibold tracking-[-0.01em] text-ink">{tr("Drop a clip here")}</span>
       <span className="max-w-[300px] text-[12px] leading-[1.5] text-dim">
-        or choose one from this device — MP4, MOV or WebM, up to 600 MB
+        {tr("or choose one from this device — MP4, MOV or WebM, up to 600 MB")}
       </span>
       <label
         onClick={(event) => event.stopPropagation()}
         className={cn(PILL, busy && "pointer-events-none opacity-60")}
       >
-        Choose a clip
+        {tr("Choose a clip")}
         <input
           ref={input}
           type="file"

@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { alertsService } from "@/services/alerts.service";
+import { chatService } from "@/services/chat.service";
 import { socialService } from "@/services/social.service";
 import type { Alert, AlertFlags, AlertsPageData } from "@/types/api";
 import type { SocketFrame } from "@/providers/SocketProvider";
@@ -46,6 +47,8 @@ export function normaliseAlert(raw: unknown): Alert | null {
     // the list row then opens; dropping it here is how a `studio` alert would
     // arrive live with nowhere to go.
     route: typeof row.route === "string" ? row.route : "",
+    request_id: typeof row.request_id === "string" ? row.request_id : "",
+    group: row.group ?? null,
   };
 }
 
@@ -145,5 +148,137 @@ export async function answerAlertKeep(queryClient: QueryClient, alert: Alert, ke
     line: keep ? `Keeping ${who.name || who.username}.` : "Not now. They are not told.",
     bad: false,
   };
+}
+
+export async function answerAlertGroup(queryClient: QueryClient, alert: Alert, approve: boolean) {
+  const requestId = alert.request_id ?? "";
+  if (!requestId) return null;
+  await chatService.answerGroupInvite(requestId, approve);
+  alertAnswered(queryClient, alert.id);
+  const title = alert.group?.title?.trim() || "a group";
+  return {
+    line: approve ? `You joined ${title}.` : "Declined the group invite.",
+    bad: false,
+  };
+}
+
+export function alertTakenOut(queryClient: QueryClient, id: string): number | null {
+  let at: number | null = null;
+  queryClient.setQueryData<AlertsPageData>(ALERTS_KEY, (data) => {
+    if (!data) return data;
+    const index = data.results.findIndex((row) => row.id === id);
+    if (index < 0) return data;
+    at = index;
+    const row = data.results[index];
+    return {
+      ...data,
+      unread: !row.read && data.unread > 0 ? data.unread - 1 : data.unread,
+      results: data.results.filter((row) => row.id !== id),
+    };
+  });
+  return at;
+}
+
+export function alertPutBack(queryClient: QueryClient, alert: Alert, at: number) {
+  queryClient.setQueryData<AlertsPageData>(ALERTS_KEY, (data) => {
+    if (!data || data.results.some((row) => row.id === alert.id)) return data;
+    const results = [...data.results];
+    results.splice(Math.max(0, Math.min(at, results.length)), 0, alert);
+    return {
+      ...data,
+      unread: alert.read ? data.unread : data.unread + 1,
+      results,
+    };
+  });
+}
+
+export function alertTakeMany(
+  queryClient: QueryClient,
+  ids: string[],
+): { row: Alert; at: number }[] {
+  const wanted = new Set(ids);
+  let taken: { row: Alert; at: number }[] = [];
+  queryClient.setQueryData<AlertsPageData>(ALERTS_KEY, (data) => {
+    if (!data) return data;
+    taken = data.results
+      .map((row, at) => ({ row, at }))
+      .filter((entry) => wanted.has(entry.row.id));
+    if (!taken.length) return data;
+    const unread = taken.filter((entry) => !entry.row.read).length;
+    return {
+      ...data,
+      unread: Math.max(0, data.unread - unread),
+      results: data.results.filter((row) => !wanted.has(row.id)),
+    };
+  });
+  return taken;
+}
+
+export function alertPutManyBack(
+  queryClient: QueryClient,
+  taken: { row: Alert; at: number }[],
+) {
+  if (!taken.length) return;
+  queryClient.setQueryData<AlertsPageData>(ALERTS_KEY, (data) => {
+    if (!data) return data;
+    const here = new Set(data.results.map((row) => row.id));
+    const missing = [...taken]
+      .filter((entry) => !here.has(entry.row.id))
+      .sort((a, b) => a.at - b.at);
+    if (!missing.length) return data;
+    const results = [...data.results];
+    for (const entry of missing) {
+      results.splice(Math.max(0, Math.min(entry.at, results.length)), 0, entry.row);
+    }
+    return {
+      ...data,
+      unread: data.unread + missing.filter((entry) => !entry.row.read).length,
+      results,
+    };
+  });
+}
+
+export function alertTookAll(queryClient: QueryClient): Alert[] {
+  let before: Alert[] = [];
+  queryClient.setQueryData<AlertsPageData>(ALERTS_KEY, (data) => {
+    if (!data) return data;
+    before = data.results;
+    return { ...data, unread: 0, results: [] };
+  });
+  return before;
+}
+
+export function alertPutAllBack(queryClient: QueryClient, before: Alert[]) {
+  if (!before.length) return;
+  queryClient.setQueryData<AlertsPageData>(ALERTS_KEY, (data) => {
+    if (!data) return data;
+    const here = new Set(data.results.map((row) => row.id));
+    const missing = before.filter((row) => !here.has(row.id));
+    if (!missing.length) return data;
+    return {
+      ...data,
+      unread: data.unread + missing.filter((row) => !row.read).length,
+      results: [...data.results, ...missing],
+    };
+  });
+}
+
+export async function removeAlertOnServer(queryClient: QueryClient, id: string) {
+  const answer = await alertsService.remove(id);
+  const left = typeof answer.unread === "number" ? answer.unread : null;
+  queryClient.setQueryData<AlertsPageData>(ALERTS_KEY, (data) => {
+    if (!data) return data;
+    if (data.results.some((row) => row.id === id)) return data;
+    return left === null ? data : { ...data, unread: left };
+  });
+}
+
+export async function clearAlertsOnServer(queryClient: QueryClient) {
+  const answer = await alertsService.clear();
+  const left = typeof answer.unread === "number" ? answer.unread : 0;
+  queryClient.setQueryData<AlertsPageData>(ALERTS_KEY, (data) => {
+    if (!data || data.results.length) return data;
+    return { ...data, unread: left };
+  });
 }
 

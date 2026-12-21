@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cacheWaveform, cachedWaveform, cachedWaveformPeakAt, extractWaveform, waveformCacheKey, waveformPeakAt, WaveformAccumulator } from "./waveform";
+import { cacheWaveform, cachedWaveform, cachedWaveformPeakAt, extractWaveform, validateWaveformSample, waveformCacheKey, waveformPeakAt, WaveformAccumulator } from "./waveform";
 
 describe("waveform peak aggregation", () => {
   it("places real samples in time bins and merges channels by peak", () => {
@@ -14,6 +14,12 @@ describe("waveform peak aggregation", () => {
     expect(Array.from(waveform.peaks)).toEqual([0, 1]);
     expect(() => new WaveformAccumulator(0, 10)).toThrow(RangeError);
     expect(() => new WaveformAccumulator(1, 8193)).toThrow(RangeError);
+  });
+  it("rejects empty, fractional, or non-finite decoder channel metadata", () => {
+    expect(() => validateWaveformSample(0, 48_000)).toThrow("Unsupported audio sample layout");
+    expect(() => validateWaveformSample(2.5, 48_000)).toThrow("Unsupported audio sample layout");
+    expect(() => validateWaveformSample(2, Number.NaN)).toThrow("Unsupported audio sample layout");
+    expect(() => validateWaveformSample(2, 48_000)).not.toThrow();
   });
   it("rejects immediately if cancellation was already requested", async () => {
     const controller = new AbortController();
@@ -35,5 +41,21 @@ describe("waveform peak aggregation", () => {
     expect(waveformPeakAt({ peaks: Float32Array.from([0.1, 0.8]), duration: 2, startTime: 0 }, 1.2)).toBeCloseTo(0.8);
     expect(waveformPeakAt({ peaks: Float32Array.from([0.1]), duration: 1, startTime: 0 }, -1)).toBeCloseTo(0.1);
     expect(cachedWaveformPeakAt(file, 1, 2)).toBeCloseTo(0.7);
+  });
+
+  it("does not reuse a waveform for different files with identical metadata", () => {
+    const first = new File(["one"], "same.wav", { type: "audio/wav", lastModified: 1 });
+    const second = new File(["two"], "same.wav", { type: "audio/wav", lastModified: 1 });
+    cacheWaveform(first, { peaks: Float32Array.from([0.1]), duration: 1, startTime: 0 }, 1);
+    expect(cachedWaveform(second, 1)).toBeNull();
+  });
+
+  it("keeps a recently-read waveform hot during LRU eviction", () => {
+    const files = Array.from({ length: 26 }, (_, index) => new File([String(index)], `cache-${index}.wav`, { type: "audio/wav", lastModified: index }));
+    for (const file of files.slice(0, 24)) cacheWaveform(file, { peaks: Float32Array.from([0.5]), duration: 1, startTime: 0 }, 1);
+    expect(cachedWaveform(files[0], 1)).not.toBeNull();
+    cacheWaveform(files[24], { peaks: Float32Array.from([0.6]), duration: 1, startTime: 0 }, 1);
+    expect(cachedWaveform(files[0], 1)).not.toBeNull();
+    expect(cachedWaveform(files[1], 1)).toBeNull();
   });
 });

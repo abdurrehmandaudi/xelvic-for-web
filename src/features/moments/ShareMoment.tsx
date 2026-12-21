@@ -16,6 +16,7 @@ import {
   EVERYONE,
   type Audience,
 } from "./AudienceSheet";
+import { tr } from "@/i18n/live";
 
 /**
  * The small sheet between an edited file and somebody's day.
@@ -103,11 +104,11 @@ export function ShareMoment({
         audience: audience.mode,
         ...(audience.mode === "everyone" ? {} : { audience_users: audienceIds(audience) }),
       });
-      toast({ title: "Your moment is up", tone: "success" });
+      toast({ title: tr("Your moment is up"), tone: "success" });
       onPosted();
       onClose();
     } catch (error) {
-      toast({ title: "That moment did not post", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That moment did not post"), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(false);
       setStage("");
@@ -121,13 +122,13 @@ export function ShareMoment({
       <Modal
         open={open}
         onClose={busy ? () => undefined : onClose}
-        title="Share moment"
+        title={tr("Share moment")}
         description={`${what} goes up for a day, then it goes.`}
         footer={
           <div className="flex items-center justify-between gap-3">
             <span className="min-w-0 flex-1 truncate text-[11.5px] text-dim">{stage || what}</span>
             <Button onClick={() => void share()} loading={busy} disabled={!held.length}>
-              Share
+              {tr("Share")}
             </Button>
           </div>
         }
@@ -156,10 +157,10 @@ export function ShareMoment({
           >
             <ReachIcon className="size-5 shrink-0 text-accent" />
             <span className="min-w-0 flex-1">
-              <span className="block text-[11.5px] text-dim">Who this is for</span>
+              <span className="block text-[11.5px] text-dim">{tr("Who this is for")}</span>
               <span className="block text-[14.5px] font-semibold">{audienceLabel(audience)}</span>
             </span>
-            <span className="text-[11.5px] font-bold text-dim">Change</span>
+            <span className="text-[11.5px] font-bold text-dim">{tr("Change")}</span>
           </button>
 
           <button
@@ -170,7 +171,7 @@ export function ShareMoment({
           >
             <MapPin className="size-5 shrink-0 text-accent" />
             <span className="min-w-0 flex-1">
-              <span className="block text-[11.5px] text-dim">Place</span>
+              <span className="block text-[11.5px] text-dim">{tr("Place")}</span>
               <span className={cn("block truncate text-[14.5px] font-semibold", !place && "text-dim")}>
                 {place || "Add a place"}
               </span>
@@ -179,7 +180,7 @@ export function ShareMoment({
               <span
                 role="button"
                 tabIndex={0}
-                aria-label="Remove the place"
+                aria-label={tr("Remove the place")}
                 onClick={(event) => {
                   event.stopPropagation();
                   setPlace("");
@@ -194,7 +195,7 @@ export function ShareMoment({
                 <X className="size-4" />
               </span>
             ) : (
-              <span className="text-[11.5px] font-bold text-dim">Change</span>
+              <span className="text-[11.5px] font-bold text-dim">{tr("Change")}</span>
             )}
           </button>
 
@@ -204,8 +205,7 @@ export function ShareMoment({
             </p>
           ) : (
             <p className="text-[10px] leading-4 text-dim">
-              Pictures and clips are checked before uploading. A moment is shown to the people your
-              account already lets in, narrowed by the reach above when you pick one.
+              {tr("Pictures and clips are checked before uploading. A moment is shown to the people your account already lets in, narrowed by the reach above when you pick one.")}
             </p>
           )}
         </div>

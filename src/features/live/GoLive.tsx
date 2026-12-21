@@ -14,6 +14,7 @@ import { errorMessage } from "@/utils/errors";
 import { lockScroll } from "@/utils/scrollLock";
 import { liveService } from "@/services/live.service";
 import { publishSupported, type LivePublisher } from "./publish";
+import { tr } from "@/i18n/live";
 
 export interface GoLiveInfo {
   id: string;
@@ -102,11 +103,11 @@ export function GoLive({
           type="button"
           onClick={onClose}
           className="inline-flex size-10 flex-none items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_25%,transparent)] text-on-accent backdrop-blur"
-          aria-label="Back" title="Back"
+          aria-label={tr("Back")} title={tr("Back")}
         >
           <ArrowLeft className="size-5" />
         </button>
-        <h1 className="text-[17px] font-extrabold tracking-tight">Go live</h1>
+        <h1 className="text-[17px] font-extrabold tracking-tight">{tr("Go live")}</h1>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto pb-6">
@@ -125,13 +126,13 @@ export function GoLive({
                   className="size-6 animate-spin text-accent"
                   aria-hidden
                 />
-                <span className="sr-only">Turning the camera on</span>
+                <span className="sr-only">{tr("Turning the camera on")}</span>
               </div>
             ) : null}
             {state.phase === "failed" ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[color-mix(in_srgb,var(--solid)_78%,transparent)] px-6 text-center">
                 <p className="text-[13px] font-bold text-on-accent">
-                  The camera could not start.
+                  {tr("The camera could not start.")}
                 </p>
                 {state.error ? (
                   <p className="text-[11.5px] leading-[1.4] text-on-accent/70">
@@ -144,7 +145,7 @@ export function GoLive({
                     onClick={() => void publisher.open(state.front)}
                     className="rounded-full px-3 py-1.5 text-[13px] font-extrabold text-on-accent underline"
                   >
-                    Try again
+                    {tr("Try again")}
                   </button>
                 ) : null}
               </div>
@@ -193,38 +194,38 @@ export function GoLive({
 
           {!supported ? (
             <p className="mt-3 rounded-control border border-line bg-card px-4 py-3 text-[12.5px] leading-5 text-ink">
-              This browser cannot send a live broadcast. A browser with WebRTC is needed to go live from the web.
+              {tr("This browser cannot send a live broadcast. A browser with WebRTC is needed to go live from the web.")}
             </p>
           ) : null}
 
           <div className="mt-3 rounded-[18px] border border-line bg-card p-4 text-ink">
             <label className="block">
-              <span className="mb-1.5 block text-[11px] font-extrabold tracking-[0.4px] text-dim">Title</span>
+              <span className="mb-1.5 block text-[11px] font-extrabold tracking-[0.4px] text-dim">{tr("Title")}</span>
               <input
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
                 maxLength={80}
-                placeholder="What is this live about?"
+                placeholder={tr("What is this live about?")}
                 className="w-full rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
               />
             </label>
 
             <label className="mt-4 block">
               <span className="mb-1.5 block text-[11px] font-extrabold tracking-[0.4px] text-dim">
-                Description
+                {tr("Description")}
               </span>
               <textarea
                 value={description}
                 onChange={(event) => setDescription(event.target.value)}
                 maxLength={200}
                 rows={2}
-                placeholder="Say more about it (optional)"
+                placeholder={tr("Say more about it (optional)")}
                 className="w-full resize-y rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
               />
             </label>
 
             <div className="mt-4">
-              <span className="mb-1.5 block text-[11px] font-extrabold tracking-[0.4px] text-dim">Who can watch</span>
+              <span className="mb-1.5 block text-[11px] font-extrabold tracking-[0.4px] text-dim">{tr("Who can watch")}</span>
               <div className="flex gap-2">
                 {VISIBILITY.map((option) => {
                   const on = visibility === option.key;

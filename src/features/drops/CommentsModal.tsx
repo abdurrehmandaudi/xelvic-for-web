@@ -38,6 +38,7 @@ import type { Asset, Comment, Drop, Note, Sticker, UserCard } from "@/types/api"
 import { dropBase, dropIsVibe } from "./model";
 import { RespondBody, RespondMedia, RespondSticker } from "./RespondParts";
 import { RespondVoice } from "./RespondVoice";
+import { tr } from "@/i18n/live";
 
 /** The app's own ceiling on names in one respond — `kMentionMax`. */
 const MAX_MENTION = 5;
@@ -206,12 +207,12 @@ function CommentRow({
           <button
             type="button"
             onClick={onReply}
-            aria-label="Reply"
-            title="Reply"
+            aria-label={tr("Reply")}
+            title={tr("Reply")}
             className="inline-flex h-7 items-center gap-1 rounded-full px-2 text-[12px] font-medium text-dim transition-colors hover:bg-ink-6 hover:text-ink"
           >
             <Reply className="size-4" strokeWidth={2} aria-hidden />
-            Reply
+            {tr("Reply")}
           </button>
         </div>
       </div>
@@ -277,8 +278,8 @@ function NoteRow({
         <button
           type="button"
           onClick={onTake}
-          title="Take this note back"
-          aria-label="Take this note back"
+          title={tr("Take this note back")}
+          aria-label={tr("Take this note back")}
           className="shrink-0 self-start rounded-full p-1.5 text-dim transition hover:text-ink"
         >
           <Trash className="size-3.5" />
@@ -315,7 +316,7 @@ function NoteThread({
     >
       <div className="flex items-center gap-1.5">
         <Lock className="size-3.5 shrink-0 text-dim" aria-hidden />
-        <p className="min-w-0 flex-1 truncate text-[12px] font-bold text-dim">With @{subject.username}</p>
+        <p className="min-w-0 flex-1 truncate text-[12px] font-bold text-dim">{tr("With @")}{subject.username}</p>
         <button
           type="button"
           onClick={onReply}
@@ -584,7 +585,7 @@ export function CommentsModal({
       const asset = await uploadAsset(file, { kind: "image" });
       setAttach(asset);
     } catch (error) {
-      toast({ title: "That picture did not go up", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That picture did not go up"), description: errorMessage(error), tone: "error" });
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -598,7 +599,7 @@ export function CommentsModal({
       const asset = await uploadAsset(file, { voice: true });
       setAttach(asset);
     } catch (error) {
-      toast({ title: "That voice note did not go up", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That voice note did not go up"), description: errorMessage(error), tone: "error" });
     } finally {
       setUploading(false);
     }
@@ -612,7 +613,7 @@ export function CommentsModal({
     if (sending || uploading) return;
     if (!text && !chosen && !worn) return;
     if (onNotes && ownerSide && !replySubject) {
-      toast({ title: "Tap a note to reply to that reader.", tone: "error" });
+      toast({ title: tr("Tap a note to reply to that reader."), tone: "error" });
       return;
     }
 
@@ -692,7 +693,7 @@ export function CommentsModal({
       patchLike(comment.id, await dropsService.likeComment(base, comment.id, on));
     } catch (error) {
       patchLike(comment.id, was);
-      toast({ title: "That felt did not take", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That felt did not take"), description: errorMessage(error), tone: "error" });
     }
   }
 
@@ -740,7 +741,7 @@ export function CommentsModal({
       );
       setEditing(null);
     } catch (error) {
-      toast({ title: "That reword did not go through", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That reword did not go through"), description: errorMessage(error), tone: "error" });
     } finally {
       setSavingEdit(false);
     }
@@ -759,7 +760,7 @@ export function CommentsModal({
       void queryClient.invalidateQueries({ queryKey: ["drops"] });
       setRemoving(null);
     } catch (error) {
-      toast({ title: "That respond stayed", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That respond stayed"), description: errorMessage(error), tone: "error" });
     } finally {
       setRemovingBusy(false);
     }
@@ -775,7 +776,7 @@ export function CommentsModal({
       );
       setTakingNote(null);
     } catch (error) {
-      toast({ title: "That note stayed", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That note stayed"), description: errorMessage(error), tone: "error" });
     } finally {
       setTakingBusy(false);
     }
@@ -810,8 +811,8 @@ export function CommentsModal({
       onClick={() => fileRef.current?.click()}
       disabled={Boolean(attach) || uploading}
       className="inline-flex items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] size-9 shrink-0 disabled:opacity-40"
-      title="Picture"
-      aria-label="Attach a picture"
+      title={tr("Picture")}
+      aria-label={tr("Attach a picture")}
     >
       <ImageIcon className="size-[18px]" />
     </button>
@@ -823,8 +824,8 @@ export function CommentsModal({
       onClick={() => setStickerOpen(true)}
       disabled={Boolean(sticker)}
       className="inline-flex items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] size-9 shrink-0 disabled:opacity-40"
-      title="Sticker"
-      aria-label="Attach a sticker"
+      title={tr("Sticker")}
+      aria-label={tr("Attach a sticker")}
     >
       <Smile className="size-[18px]" />
     </button>
@@ -836,8 +837,8 @@ export function CommentsModal({
       onClick={() => setVoiceOpen(true)}
       disabled={Boolean(attach) || uploading}
       className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-ink-6 text-dim transition-[background-color,color,transform] duration-[160ms] hover:text-ink active:scale-[0.94] disabled:opacity-40"
-      title="Voice note"
-      aria-label="Record a voice note"
+      title={tr("Voice note")}
+      aria-label={tr("Record a voice note")}
     >
       <Mic className="size-5" />
     </button>
@@ -892,7 +893,7 @@ export function CommentsModal({
               <button
                 type="button"
                 onClick={() => setAttach(null)}
-                aria-label="Take the upload off" title="Take the upload off"
+                aria-label={tr("Take the upload off")} title={tr("Take the upload off")}
                 className="text-dim hover:text-ink"
               >
                 ×
@@ -905,7 +906,7 @@ export function CommentsModal({
               <button
                 type="button"
                 onClick={() => setSticker(null)}
-                aria-label="Take the sticker off" title="Take the sticker off"
+                aria-label={tr("Take the sticker off")} title={tr("Take the sticker off")}
                 className="text-dim hover:text-ink"
               >
                 ×
@@ -936,7 +937,7 @@ export function CommentsModal({
               </button>
             ))
           ) : (
-            <p className="px-3 py-2.5 text-[12px] text-dim">Nobody by that name.</p>
+            <p className="px-3 py-2.5 text-[12px] text-dim">{tr("Nobody by that name.")}</p>
           )}
         </div>
       ) : null}
@@ -964,7 +965,7 @@ export function CommentsModal({
   const tail = shut ? (
     <p className="flex items-center justify-center gap-2 py-2 text-[13px] font-semibold text-dim">
       <FaRegCommentDots className="size-4" aria-hidden />
-      Comments are turned off
+      {tr("Comments are turned off")}
     </p>
   ) : (
     composer
@@ -1014,7 +1015,7 @@ export function CommentsModal({
           ) : threaded.length === 0 ? (
             <EmptyState
               icon={<FaRegCommentDots className="size-6" />}
-              title="No comments yet"
+              title={tr("No comments yet")}
               body="Be the first to say something."
               className="py-12"
             />
@@ -1030,7 +1031,7 @@ export function CommentsModal({
         ) : noteRows.length === 0 ? (
           <EmptyState
             icon={<Lock className="size-6" />}
-            title="No notes yet"
+            title={tr("No notes yet")}
             body={
               ownerSide
                 ? "A note here is private — only you and the reader who left it."
@@ -1134,12 +1135,12 @@ export function CommentsModal({
       <Modal
         open={Boolean(editing)}
         onClose={() => setEditing(null)}
-        title="Edit"
+        title={tr("Edit")}
         size="sm"
         footer={
           <div className="flex justify-end gap-2">
             <button type="button" className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-line bg-card text-ink hover:[&:not(:disabled)]:border-accent-30 hover:[&:not(:disabled)]:bg-accent-5" onClick={() => setEditing(null)}>
-              Cancel
+              {tr("Cancel")}
             </button>
             <button
               type="button"
@@ -1159,8 +1160,8 @@ export function CommentsModal({
             maxLength={1000}
             rows={3}
             className="w-full rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-[96px] resize-y text-[14px]"
-            aria-label="Reword your respond" title="Reword your respond"
-            placeholder="Say something"
+            aria-label={tr("Reword your respond")} title={tr("Reword your respond")}
+            placeholder={tr("Say something")}
           />
         </div>
       </Modal>
@@ -1169,7 +1170,7 @@ export function CommentsModal({
         open={Boolean(removing)}
         onClose={() => setRemoving(null)}
         onConfirm={() => void removeComment()}
-        title="Remove this comment?"
+        title={tr("Remove this comment?")}
         body="It goes away for everybody."
         confirmLabel="Remove"
         destructive
@@ -1180,14 +1181,14 @@ export function CommentsModal({
         open={Boolean(takingNote)}
         onClose={() => setTakingNote(null)}
         onConfirm={() => takingNote && void takeNote(takingNote)}
-        title="Remove this note?"
+        title={tr("Remove this note?")}
         body="It goes away for both sides of the thread."
         confirmLabel="Remove"
         destructive
         loading={takingBusy}
       />
 
-      <Modal open={stickerOpen} onClose={() => setStickerOpen(false)} title="Stickers" size="md">
+      <Modal open={stickerOpen} onClose={() => setStickerOpen(false)} title={tr("Stickers")} size="md">
         {stickerShelf.isLoading ? (
           <div className="grid grid-cols-4 gap-2 p-3" aria-hidden>
             {Array.from({ length: 8 }, (_, index) => (
@@ -1197,7 +1198,7 @@ export function CommentsModal({
         ) : stickerShelf.isError ? (
           <ErrorState error={stickerShelf.error} onRetry={() => void stickerShelf.refetch()} compact />
         ) : (stickerShelf.data?.stickers ?? []).filter((row) => row.url).length === 0 ? (
-          <p className="px-4 py-10 text-center text-[13px] text-dim">No stickers on offer right now.</p>
+          <p className="px-4 py-10 text-center text-[13px] text-dim">{tr("No stickers on offer right now.")}</p>
         ) : (
           <div className="grid grid-cols-4 gap-2 p-3">
             {(stickerShelf.data?.stickers ?? [])
@@ -1239,20 +1240,20 @@ export function CommentsModal({
         {open ? (
         <div
           role="dialog"
-          aria-label="Respond"
+          aria-label={tr("Respond")}
           className="pointer-events-auto flex flex-col overflow-hidden rounded-[18px] border border-line bg-card text-ink shadow-xl"
           style={{ height: inline.height }}
         >
           <header className="flex items-start gap-2 border-b border-line px-3.5 py-2">
             <div className="min-w-0 flex-1">
-              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Respond</h2>
+              <h2 className="text-[15px] font-semibold tracking-[-0.01em]">{tr("Respond")}</h2>
               <p className="truncate text-[11.5px] leading-4 text-dim">{sub}</p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close"
-              title="Close"
+              aria-label={tr("Close")}
+              title={tr("Close")}
               className="-me-1 inline-flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-ink-6 hover:text-ink"
             >
               <X className="size-[18px]" />
@@ -1274,7 +1275,7 @@ export function CommentsModal({
       <Modal
         open={open}
         onClose={onClose}
-        title="Respond"
+        title={tr("Respond")}
         description={sub}
         size="md"
         footer={tail}

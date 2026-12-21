@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
 import { cn } from "@/utils/cn";
+import { tr } from "@/i18n/live";
 
 const TILE = 256;
 
@@ -146,7 +147,7 @@ export function MapPreview({
         strokeWidth={1.6}
       />
       <span className="absolute bottom-0 right-0 bg-white/70 px-1 text-[8px] leading-[12px] text-black/70">
-        © OpenStreetMap
+        {tr("© OpenStreetMap")}
       </span>
     </div>
   );

@@ -217,6 +217,14 @@ export const chatService = {
     return response.data;
   },
 
+  answerGroupInvite: async (requestId: string, approve: boolean): Promise<unknown> => {
+    const response = await api.post(
+      `/chat/group-invites/${encodeURIComponent(requestId)}/${approve ? "approve" : "reject"}/`,
+      {},
+    );
+    return response.data;
+  },
+
   // ---- a group's own furniture --------------------------------------------
 
   /** What a group is called. Admins only; the server refuses anybody else. */

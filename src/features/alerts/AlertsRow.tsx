@@ -3,6 +3,7 @@ import { cn } from "@/utils/cn";
 import { stamp } from "@/features/convo/model";
 import { alertSummary } from "./model";
 import type { AlertsPageData } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 const HOT_FILL = "color-mix(in srgb, var(--accent) 15%, var(--page))";
 const HOT_EDGE = "color-mix(in srgb, var(--accent) 15%, transparent)";
@@ -64,7 +65,7 @@ export function AlertsRow({
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-1.5">
           <span className="min-w-0 flex-1 truncate text-[15.5px] font-bold tracking-[-0.15px]">
-            Notifications
+            {tr("Notifications")}
           </span>
         </div>
         <div className="mt-0.5 flex items-center gap-1.5">
@@ -80,7 +81,7 @@ export function AlertsRow({
         {muted ? (
           <span className="mt-1 flex flex-wrap items-center gap-1.5">
             <span className="inline-flex h-[21px] items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] px-2 text-[10.5px] font-semibold text-dim">
-              <BellOff className="size-3" aria-hidden /> Muted
+              <BellOff className="size-3" aria-hidden /> {tr("Muted")}
             </span>
           </span>
         ) : null}
@@ -109,7 +110,7 @@ function PinMark({ hot }: { hot: boolean }) {
           ? "color-mix(in srgb, var(--accent) 22%, transparent)"
           : "color-mix(in srgb, var(--ink) 6.5%, transparent)",
       }}
-      title="Pinned"
+      title={tr("Pinned")}
     >
       <Pin
         className="size-[9px]"

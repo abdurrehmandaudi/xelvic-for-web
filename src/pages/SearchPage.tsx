@@ -4,6 +4,7 @@ import {
   keepPreviousData,
   useInfiniteQuery,
   useQuery,
+  useQueryClient,
 } from "@tanstack/react-query";
 import {
   ArrowLeft,
@@ -14,9 +15,11 @@ import {
   Lock,
   MapPin,
   Search,
+  TrendingUp,
   UserRound,
   X,
 } from "lucide-react";
+import { VerifiedTick } from "@/components/icons/Tick";
 import { Avatar } from "@/components/ui/Avatar";
 import { Blank } from "@/components/ui/Blank";
 import { ErrorState } from "@/components/ui/States";
@@ -29,9 +32,16 @@ import { authService } from "@/services/auth.service";
 import { searchService } from "@/services/search.service";
 import { cn } from "@/utils/cn";
 import { count } from "@/utils/format";
-import type { AudioBoard, Track, UserCard } from "@/types/api";
+import type { AudioBoard, Drop, Page, Track, UserCard } from "@/types/api";
+import { tr } from "@/i18n/live";
 
-type TabKey = "for-you" | "hashtag" | "profile" | "drops" | "location" | "audio";
+type TabKey =
+  | "for-you"
+  | "hashtag"
+  | "profile"
+  | "drops"
+  | "location"
+  | "audio";
 
 const TABS: { key: TabKey; label: string }[] = [
   { key: "for-you", label: "For you" },
@@ -39,13 +49,16 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: "profile", label: "Profile" },
   { key: "drops", label: "Drops" },
   { key: "location", label: "Location" },
-  { key: "audio", label: "Audio" },
+  { key: "audio", label: "Wave" },
 ];
 
-const PAUSE = 300;
+const PAUSE = 320;
 const FLOOR = 2;
 const MIXED = 24;
 const RAIL = 3;
+
+const GRID =
+  "grid grid-cols-3 gap-1.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8";
 
 function cursorOf(next?: string | null): string | null {
   if (!next) return null;
@@ -74,29 +87,107 @@ function boardTracks(board?: AudioBoard): Track[] {
   return out;
 }
 
-function SectionHead({ children }: { children: React.ReactNode }) {
+function SectionHead({ title, meta }: { title: string; meta?: string }) {
   return (
-    <h2 className="px-3 pb-2 pt-4 text-[12px] font-bold tracking-[0.01em] text-dim">
-      {children}
-    </h2>
+    <div className="flex items-baseline justify-between gap-3 pb-2 pt-6">
+      <h2 className="text-[13px] font-semibold text-ink">{title}</h2>
+      {meta ? (
+        <span className="text-[12px] tabular-nums text-dim">{meta}</span>
+      ) : null}
+    </div>
   );
 }
 
-
-function Bars({ rows = 5, tall = false }: { rows?: number; tall?: boolean }) {
+function MosaicSkeleton({ tiles = 10 }: { tiles?: number }) {
   return (
-    <div className="space-y-2 px-3 pt-3">
-      {Array.from({ length: rows }, (_, at) => (
-        <div
-          key={at}
-          className={cn(
-            "relative overflow-hidden rounded-[13px] bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']",
-            tall ? "h-16" : "h-14",
-          )}
-        />
+    <div className={GRID} aria-hidden>
+      {Array.from({ length: tiles }, (_, at) => (
+        <div key={at} className="aspect-square rounded-[12px] bg-line-58" />
       ))}
     </div>
   );
+}
+
+function RowSkeleton({ rows = 6 }: { rows?: number }) {
+  return (
+    <div
+      className="grid gap-x-3 pt-1 sm:grid-cols-2 lg:grid-cols-3"
+      aria-hidden
+    >
+      {Array.from({ length: rows }, (_, at) => (
+        <div key={at} className="flex items-center gap-3 px-2 py-3">
+          <div className="size-11 shrink-0 rounded-full bg-line-58" />
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="h-3 w-1/2 rounded-full bg-line-58" />
+            <div className="h-2.5 w-1/3 rounded-full bg-line-58" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const KINDS = [
+  { key: "all", label: "All" },
+  { key: "hashtag", label: "Hashtags" },
+  { key: "word", label: "Words" },
+] as const;
+
+function regionName(code?: string): string {
+  const key = String(code ?? "")
+    .trim()
+    .toUpperCase();
+  if (!key) return "";
+  try {
+    return new Intl.DisplayNames(["en"], { type: "region" }).of(key) ?? key;
+  } catch {
+    return key;
+  }
+}
+
+function LoadMore({
+  hasNext,
+  busy,
+  onMore,
+}: {
+  hasNext: boolean;
+  busy: boolean;
+  onMore: () => void;
+}) {
+  const foot = useRef<HTMLDivElement>(null);
+  const more = useRef(onMore);
+
+  useEffect(() => {
+    more.current = onMore;
+  }, [onMore]);
+
+  useEffect(() => {
+    const node = foot.current;
+    if (!node || !hasNext || busy) return;
+    const watcher = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) more.current();
+      },
+      { rootMargin: "600px 0px" },
+    );
+    watcher.observe(node);
+    return () => watcher.disconnect();
+  }, [hasNext, busy]);
+
+  return <div ref={foot} className="h-px" />;
+}
+
+function deck<T>(rows: T[], seed: number): T[] {
+  const out = [...rows];
+  let state = seed >>> 0;
+  for (let at = out.length - 1; at > 0; at -= 1) {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    const pick = state % (at + 1);
+    const held = out[at];
+    out[at] = out[pick];
+    out[pick] = held;
+  }
+  return out;
 }
 
 function PersonRow({ person }: { person: UserCard }) {
@@ -105,25 +196,28 @@ function PersonRow({ person }: { person: UserCard }) {
   return (
     <Link
       to={`/profile/${person.username}`}
-      className="flex items-center gap-3 rounded-[13px] px-3 py-2.5 transition hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]"
+      className="flex items-center gap-3 rounded-[12px] px-2 py-2 transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]"
     >
-      <Avatar user={person} size={42} ring={live.has(String(person.id))} />
+      <Avatar user={person} size={44} ring={live.has(String(person.id))} />
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
-          <span className="truncate text-[13px] font-bold">
+          <span className="truncate text-[14.5px] font-semibold">
             {person.name || `@${person.username}`}
           </span>
+          {person.verified ? <VerifiedTick size={14} /> : null}
+        </span>
+        <span className="flex items-center gap-1.5">
+          {named ? (
+            <span className="truncate text-[12.5px] text-dim">
+              @{person.username}
+            </span>
+          ) : null}
           {person.is_private ? (
-            <Lock className="size-3 shrink-0 text-dim" aria-label="Private" />
+            <Lock className="size-3 shrink-0 text-dim" aria-label={tr("Private")} />
           ) : null}
         </span>
-        {named ? (
-          <span className="block truncate text-[11.5px] text-dim">
-            @{person.username}
-          </span>
-        ) : null}
       </span>
-      <ChevronRight className="size-4 shrink-0 text-dim" />
+      <ChevronRight className="size-4 shrink-0 text-dim" aria-hidden />
     </Link>
   );
 }
@@ -132,11 +226,12 @@ function TagChip({ text, total }: { text: string; total?: number }) {
   return (
     <Link
       to={`/tags/${encodeURIComponent(text)}`}
-      className="inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--accent)_22%,transparent)] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] px-3 py-1.5 text-[13px] font-bold text-accent transition hover:bg-[color-mix(in_srgb,var(--accent)_16%,transparent)]"
+      className="inline-flex items-center gap-1.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_10%,transparent)]"
     >
-      #{text}
+      <span className="text-dim">#</span>
+      {text}
       {total ? (
-        <span className="text-[11.5px] font-semibold text-dim">
+        <span className="text-[11.5px] tabular-nums text-dim">
           {count(total)}
         </span>
       ) : null}
@@ -157,12 +252,12 @@ function PlaceChip({
     <button
       type="button"
       onClick={onPick}
-      className="inline-flex items-center gap-1.5 rounded-full border border-[color-mix(in_srgb,var(--accent)_22%,transparent)] bg-[color-mix(in_srgb,var(--accent)_10%,transparent)] px-3 py-1.5 text-[13px] font-bold text-accent transition hover:bg-[color-mix(in_srgb,var(--accent)_16%,transparent)]"
+      className="inline-flex items-center gap-1.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] px-3 py-1.5 text-[13px] font-medium text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_10%,transparent)]"
     >
-      <MapPin className="size-3.5" aria-hidden />
+      <MapPin className="size-3.5 text-dim" aria-hidden />
       {place}
       {total ? (
-        <span className="text-[11.5px] font-semibold text-dim">
+        <span className="text-[11.5px] tabular-nums text-dim">
           {count(total)}
         </span>
       ) : null}
@@ -185,18 +280,21 @@ function CountRow({
 }) {
   const inside = (
     <>
-      <span className="grid size-[42px] shrink-0 place-items-center rounded-[12px] bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] text-accent">
+      <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-dim">
         {icon}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-bold">{title}</span>
-        <span className="block truncate text-[12.5px] text-dim">{line}</span>
+        <span className="block truncate text-[13.5px] font-semibold">
+          {title}
+        </span>
+        <span className="block truncate text-[12px] tabular-nums text-dim">
+          {line}
+        </span>
       </span>
-      <ChevronRight className="size-4 shrink-0 text-dim" />
     </>
   );
   const skin =
-    "flex w-full items-center gap-3 rounded-[13px] px-3 py-2.5 text-left transition hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]";
+    "flex w-full items-center gap-3 rounded-[12px] px-2 py-2.5 text-left transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]";
   if (to) {
     return (
       <Link to={to} className={skin}>
@@ -211,11 +309,15 @@ function CountRow({
   );
 }
 
-function PostsGrid({ drops }: { drops: Parameters<typeof Square>[0]["drop"][] }) {
+function PostsGrid({ drops }: { drops: Drop[] }) {
   return (
-    <div className="grid grid-cols-3 gap-1 p-1">
+    <div className={GRID}>
       {drops.map((drop) => (
-        <Square key={String(drop.id)} drop={drop} className="aspect-square" />
+        <Square
+          key={String(drop.id)}
+          drop={drop}
+          className="aspect-square rounded-[12px]"
+        />
       ))}
     </div>
   );
@@ -254,22 +356,22 @@ function PlaceDrops({ place, onBack }: { place: string; onBack: () => void }) {
   return (
     <div className="min-h-dvh pb-[calc(100px+env(safe-area-inset-bottom,0px))] md:pb-16">
       <header className="sticky top-0 z-20 border-b border-line bg-[color-mix(in_srgb,var(--page)_92%,transparent)] backdrop-blur-xl">
-        <div className="mx-auto flex w-full max-w-[860px] items-center gap-1.5 px-3 py-2">
+        <div className="flex w-full items-center gap-2 px-3 py-2 md:px-6 lg:px-8">
           <button
             type="button"
             onClick={onBack}
-            aria-label="Back"
-            className="grid size-10 shrink-0 place-items-center rounded-full text-ink transition hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]"
+            aria-label={tr("Back")}
+            className="grid size-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]"
           >
             <ArrowLeft className="size-5" />
           </button>
-          <h1 className="truncate text-[17px] font-extrabold">{place}</h1>
+          <h1 className="truncate text-[16px] font-semibold">{place}</h1>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[860px]">
+      <main className="w-full px-3 pt-3 md:px-6 lg:px-8">
         {feed.isLoading ? (
-          <Bars rows={6} />
+          <MosaicSkeleton tiles={12} />
         ) : feed.isError ? (
           <ErrorState error={feed.error} onRetry={() => void feed.refetch()} />
         ) : !drops.length ? (
@@ -294,33 +396,114 @@ function PlaceDrops({ place, onBack }: { place: string; onBack: () => void }) {
   );
 }
 
+function SearchField({
+  word,
+  busy,
+  onAsk,
+}: {
+  word: string;
+  busy: boolean;
+  onAsk: (word: string) => void;
+}) {
+  const [draft, setDraft] = useState(word);
+  const settled = useRef(word);
+  const ask = useRef(onAsk);
+
+  useEffect(() => {
+    ask.current = onAsk;
+  }, [onAsk]);
+
+  useEffect(() => {
+    if (word === settled.current) return;
+    settled.current = word;
+    setDraft(word);
+  }, [word]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const next = draft.trim();
+      const value = next.length >= FLOOR ? next : "";
+      if (value === settled.current) return;
+      settled.current = value;
+      ask.current(value);
+    }, PAUSE);
+    return () => window.clearTimeout(timer);
+  }, [draft]);
+
+  function put(value: string) {
+    setDraft(value);
+    const next = value.trim();
+    const settledWord = next.length >= FLOOR ? next : "";
+    if (settledWord === settled.current) return;
+    settled.current = settledWord;
+    ask.current(settledWord);
+  }
+
+  return (
+    <form
+      className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-line bg-card px-3.5 focus-within:border-accent/50"
+      onSubmit={(event) => {
+        event.preventDefault();
+        put(draft);
+      }}
+    >
+      <Search className="size-4 shrink-0 text-dim" />
+      <input
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        placeholder={tr("Search")}
+        aria-label={tr("Search")}
+        className="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-dim"
+        autoFocus={window.matchMedia("(pointer: fine)").matches}
+        autoComplete="off"
+        spellCheck={false}
+      />
+      {busy ? (
+        <span className="size-4 shrink-0 animate-spin rounded-full border-2 border-[color-mix(in_srgb,var(--ink)_20%,transparent)] border-t-[var(--dim)]" />
+      ) : draft ? (
+        <button
+          type="button"
+          onClick={() => put("")}
+          className="text-dim transition-colors hover:text-ink"
+          aria-label={tr("Clear search")}
+          title={tr("Clear search")}
+        >
+          <X className="size-4" />
+        </button>
+      ) : null}
+    </form>
+  );
+}
+
 export function SearchPage() {
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams();
+  const client = useQueryClient();
+  const [params] = useSearchParams();
   const urlWord = (params.get("q") || "").trim();
-  const [draft, setDraft] = useState(params.get("q") || "");
   const [asked, setAsked] = useState(urlWord.length >= FLOOR ? urlWord : "");
   const [tab, setTab] = useState<TabKey>("for-you");
   const [strip, setStrip] = useState<TabKey[]>(["for-you"]);
   const [place, setPlace] = useState<string | null>(null);
+  const [tagKind, setTagKind] = useState<(typeof KINDS)[number]["key"]>("all");
+  const [tagWindow, setTagWindow] = useState<"24h" | "7d">("24h");
+  const [pickedWindow, setPickedWindow] = useState(false);
+  const [warmTry, setWarmTry] = useState(0);
 
   useEffect(() => {
-    if (urlWord === asked) return;
-    setDraft(urlWord);
-    setAsked(urlWord.length >= FLOOR ? urlWord : "");
-  }, [urlWord, asked]);
+    const url = urlWord.length >= FLOOR ? urlWord : "";
+    setAsked((held) => (url === held ? held : url));
+  }, [urlWord]);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const word = draft.trim();
-      const next = word.length >= FLOOR ? word : "";
-      setAsked(next);
-      setParams(next ? { q: next } : {}, { replace: true });
-    }, PAUSE);
-    return () => window.clearTimeout(timer);
-  }, [draft, setParams]);
+  function ask(next: string) {
+    setAsked(next);
+    const here = new URL(window.location.href);
+    if (next) here.searchParams.set("q", next);
+    else here.searchParams.delete("q");
+    window.history.replaceState(window.history.state, "", here);
+  }
 
   const typed = Boolean(asked);
+  const current: TabKey = strip.includes(tab) ? tab : "for-you";
 
   const everything = useQuery({
     queryKey: ["search-everything", asked],
@@ -329,41 +512,87 @@ export function SearchPage() {
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   });
+  const tracks = useQuery({
+    queryKey: ["search-tracks", asked],
+    queryFn: () =>
+      audioService.tracks<{ tracks: Track[]; query: string }>({ q: asked }),
+    enabled: typed,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData,
+  });
   const drops = useQuery({
     queryKey: ["search-drops", asked],
     queryFn: () => searchService.drops(asked),
-    enabled: typed,
+    enabled: typed && current === "drops",
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   });
   const tagRows = useQuery({
     queryKey: ["search-tags", asked],
     queryFn: () => searchService.tags(asked),
-    enabled: typed,
+    enabled: typed && current === "hashtag",
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   });
-  const people = useQuery({
+  const people = useInfiniteQuery({
     queryKey: ["search-people", asked],
-    queryFn: () => authService.searchUsers(asked),
-    enabled: typed,
+    queryFn: ({ pageParam }: { pageParam: string | null }) =>
+      authService.searchUsers(asked, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => cursorOf(last.next),
+    enabled: typed && current === "profile",
     staleTime: 60_000,
     placeholderData: keepPreviousData,
+  });
+  const suggestedFeed = useInfiniteQuery({
+    queryKey: ["search-people-feed"],
+    queryFn: ({ pageParam }: { pageParam: string | null }) =>
+      authService.suggestedUsers(pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => cursorOf(last.next),
+    enabled: !typed && current === "profile",
+    staleTime: 120_000,
   });
   const places = useQuery({
     queryKey: ["search-places", asked],
     queryFn: () => searchService.placeRows(asked),
-    enabled: typed,
+    enabled: typed && current === "location",
     staleTime: 60_000,
     placeholderData: keepPreviousData,
   });
-  const tracks = useQuery({
-    queryKey: ["search-tracks", asked],
-    queryFn: () => audioService.tracks<{ tracks: Track[]; query: string }>({ q: asked }),
-    enabled: typed,
-    staleTime: 60_000,
-    placeholderData: keepPreviousData,
-  });
+
+  useEffect(() => {
+    if (!typed || !everything.isSuccess || everything.isPlaceholderData) return;
+    void client.prefetchQuery({
+      queryKey: ["search-drops", asked],
+      queryFn: () => searchService.drops(asked),
+      staleTime: 60_000,
+    });
+    void client.prefetchQuery({
+      queryKey: ["search-tags", asked],
+      queryFn: () => searchService.tags(asked),
+      staleTime: 60_000,
+    });
+    void client.prefetchInfiniteQuery({
+      queryKey: ["search-people", asked],
+      queryFn: ({ pageParam }: { pageParam: string | null }) =>
+        authService.searchUsers(asked, pageParam),
+      initialPageParam: null as string | null,
+      getNextPageParam: (last: Page<UserCard>) => cursorOf(last.next),
+      staleTime: 60_000,
+    });
+    void client.prefetchQuery({
+      queryKey: ["search-places", asked],
+      queryFn: () => searchService.placeRows(asked),
+      staleTime: 60_000,
+    });
+  }, [
+    asked,
+    typed,
+    everything.isSuccess,
+    everything.isPlaceholderData,
+    client,
+  ]);
 
   const trends = useQuery({
     queryKey: ["tags-trending"],
@@ -377,9 +606,30 @@ export function SearchPage() {
     enabled: !typed,
     staleTime: 120_000,
   });
+  const boardTrends = useQuery({
+    queryKey: ["tags-trends", pickedWindow ? tagWindow : ""],
+    queryFn: () =>
+      searchService.trends(pickedWindow ? { window: tagWindow } : {}),
+    enabled: !typed && current === "hashtag",
+    staleTime: 120_000,
+  });
+
+  useEffect(() => {
+    if (boardTrends.data?.words_pending !== true) {
+      setWarmTry(0);
+      return;
+    }
+    if (warmTry >= 3) return;
+    const delay = [6000, 18000, 45000][warmTry] ?? 45000;
+    const timer = window.setTimeout(() => {
+      setWarmTry((at) => at + 1);
+      void boardTrends.refetch();
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [boardTrends, warmTry]);
 
   const mixed = everything.data;
-  const trackList = typed ? tracks.data?.tracks ?? [] : [];
+  const trackList = typed ? (tracks.data?.tracks ?? []) : [];
   const silent =
     typed &&
     everything.isSuccess &&
@@ -403,45 +653,68 @@ export function SearchPage() {
     staleTime: 120_000,
   });
 
-  const tagList = typed ? tagRows.data ?? [] : trends.data ?? [];
-  const personList = typed ? people.data?.results ?? [] : suggested.data ?? [];
-  const dropList = typed ? drops.data ?? [] : popular.data ?? [];
+  const mixedWords = typed ? (mixed?.words ?? []) : [];
+  const mixedPeople = typed ? (mixed?.people ?? []) : [];
+  const mixedPlaces = typed
+    ? (mixed?.places ?? []).filter((one) => String(one.place ?? "").trim())
+    : [];
+  const mixedCards = typed
+    ? silent
+      ? (popular.data ?? [])
+      : (mixed?.results ?? [])
+    : (popular.data ?? []);
+
+  const tagList = typed
+    ? tagRows.data?.length
+      ? tagRows.data
+      : mixedWords
+    : (trends.data ?? []);
+  const peopleRows = (people.data?.pages ?? []).flatMap(
+    (page) => page.results ?? [],
+  );
+  const feedRows = useMemo(
+    () =>
+      (suggestedFeed.data?.pages ?? []).flatMap((page, at) =>
+        deck(page.results ?? [], at + 7),
+      ),
+    [suggestedFeed.data],
+  );
+  const personList = typed
+    ? peopleRows.length
+      ? peopleRows
+      : mixedPeople
+    : feedRows;
+  const dropList = typed
+    ? drops.data?.length
+      ? drops.data
+      : silent
+        ? []
+        : mixedCards
+    : (popular.data ?? []);
   const placeList = typed
-    ? (places.data?.places ?? []).filter((one) => String(one.place ?? "").trim())
+    ? (places.data?.places ?? []).filter((one) =>
+        String(one.place ?? "").trim(),
+      ).length
+      ? (places.data?.places ?? []).filter((one) =>
+          String(one.place ?? "").trim(),
+        )
+      : mixedPlaces
     : [];
   const boardList = boardTracks(board.data);
   const audioList = typed ? trackList : boardList;
 
-  const mixedCards = typed
-    ? silent
-      ? popular.data ?? []
-      : mixed?.results ?? []
-    : popular.data ?? [];
-  const mixedPeople = typed ? mixed?.people ?? [] : [];
-  const mixedWords = typed ? mixed?.words ?? [] : [];
-  const mixedPlaces = typed ? (mixed?.places ?? []).filter((one) => String(one.place ?? "").trim()) : [];
-  const mixedRail = typed
-    ? (silent ? boardList : trackList).slice(0, RAIL)
-    : boardList.slice(0, RAIL);
   const grid = mixedCards.slice(0, MIXED);
+  const rail = (typed ? trackList : boardList).slice(0, RAIL);
 
   const answered = typed
-    ? everything.isFetched &&
-      drops.isFetched &&
-      tagRows.isFetched &&
-      people.isFetched &&
-      places.isFetched &&
-      tracks.isFetched
-    : trends.isFetched &&
-      suggested.isFetched &&
-      popular.isFetched &&
-      board.isFetched;
+    ? everything.isFetched
+    : popular.isFetched && board.isFetched;
 
   const visible = useMemo(() => {
     const found: Record<TabKey, boolean> = {
       "for-you": true,
-      hashtag: tagList.length > 0,
-      profile: personList.length > 0,
+      hashtag: typed ? tagList.length > 0 : true,
+      profile: typed ? personList.length > 0 : true,
       drops: dropList.length > 0,
       location: typed && placeList.length > 0,
       audio: audioList.length > 0,
@@ -459,27 +732,22 @@ export function SearchPage() {
   useEffect(() => {
     if (!answered) return;
     setStrip(visible);
-    setTab((current) => (visible.includes(current) ? current : "for-you"));
+    setTab((held) => (visible.includes(held) ? held : "for-you"));
   }, [answered, visible]);
 
   const busy = typed
     ? everything.isFetching ||
+      tracks.isFetching ||
       drops.isFetching ||
       tagRows.isFetching ||
       people.isFetching ||
-      places.isFetching ||
-      tracks.isFetching
+      places.isFetching
     : trends.isFetching ||
       suggested.isFetching ||
+      suggestedFeed.isFetching ||
+      boardTrends.isFetching ||
       popular.isFetching ||
       board.isFetching;
-
-  function settle(text: string) {
-    const word = text.trim();
-    const next = word.length >= FLOOR ? word : "";
-    setAsked(next);
-    setParams(next ? { q: next } : {}, { replace: true });
-  }
 
   function goBack() {
     if (window.history.length > 1) navigate(-1);
@@ -489,10 +757,10 @@ export function SearchPage() {
   if (place) return <PlaceDrops place={place} onBack={() => setPlace(null)} />;
 
   function forYou() {
-    if (typed && everything.isLoading) return <Bars rows={6} tall />;
-    if ((silent || !typed) && (popular.isLoading || board.isLoading)) {
-      return <Bars rows={6} tall />;
-    }
+    const coreLoading = typed
+      ? everything.isLoading || tracks.isLoading
+      : popular.isLoading && !popular.data;
+    if (coreLoading) return <MosaicSkeleton tiles={10} />;
     if (typed && everything.isError) {
       return (
         <ErrorState
@@ -501,36 +769,38 @@ export function SearchPage() {
         />
       );
     }
+    const peopleRail = typed ? mixedPeople : (suggested.data ?? []).slice(0, 6);
+    const wordRail = typed ? mixedWords : (trends.data ?? []).slice(0, 14);
     const empty =
       !grid.length &&
-      !mixedPeople.length &&
-      !mixedWords.length &&
+      !peopleRail.length &&
+      !wordRail.length &&
       !mixedPlaces.length &&
-      !mixedRail.length;
+      !rail.length;
     return (
-      <div className="pb-6">
+      <div className="pb-10">
         {silent && asked ? (
-          <p className="mx-3 mt-4 rounded-[12px] border border-line bg-card px-3 py-2 text-[12.5px] leading-5 text-dim">
-            Nothing says “{asked}”. Here is what is going round.
+          <p className="mt-4 rounded-[12px] border border-line bg-card px-3.5 py-2.5 text-[12.5px] leading-5 text-dim">
+            {tr("Nothing says “")}{asked}{tr("”. Here is what is going round.")}
           </p>
         ) : null}
 
-        {mixedPeople.length ? (
+        {peopleRail.length ? (
           <>
-            <SectionHead>People</SectionHead>
-            <div className="divide-y divide-line/70">
-              {mixedPeople.map((person) => (
+            <SectionHead title={tr("People")} />
+            <div className="grid gap-x-3 sm:grid-cols-2 lg:grid-cols-3">
+              {peopleRail.map((person) => (
                 <PersonRow key={person.id} person={person} />
               ))}
             </div>
           </>
         ) : null}
 
-        {mixedWords.length ? (
+        {wordRail.length ? (
           <>
-            <SectionHead>Tags</SectionHead>
-            <div className="flex flex-wrap gap-2 px-3">
-              {mixedWords.map((row) => {
+            <SectionHead title={tr("Tags")} />
+            <div className="flex flex-wrap gap-2">
+              {wordRail.map((row) => {
                 const text = String(row.text ?? "").trim();
                 return text ? (
                   <TagChip key={text} text={text} total={row.count} />
@@ -542,8 +812,8 @@ export function SearchPage() {
 
         {mixedPlaces.length ? (
           <>
-            <SectionHead>Places</SectionHead>
-            <div className="flex flex-wrap gap-2 px-3">
+            <SectionHead title={tr("Places")} />
+            <div className="flex flex-wrap gap-2">
               {mixedPlaces.map((row) => {
                 const name = String(row.place ?? "").trim();
                 return name ? (
@@ -559,18 +829,23 @@ export function SearchPage() {
           </>
         ) : null}
 
-        {mixedRail.length ? (
+        {rail.length ? (
           <>
-            <SectionHead>Sounds</SectionHead>
-            <div className="divide-y divide-line/70">
-              {mixedRail.map((track) => (
-                <TrackRow key={track.id} track={track} queue={mixedRail} />
+            <SectionHead title={tr("Sounds")} />
+            <div className="grid gap-x-3 md:grid-cols-2 xl:grid-cols-3">
+              {rail.map((track) => (
+                <TrackRow key={track.id} track={track} queue={rail} />
               ))}
             </div>
           </>
         ) : null}
 
-        {grid.length ? <PostsGrid drops={grid} /> : null}
+        {grid.length ? (
+          <>
+            <SectionHead title={tr("Posts")} />
+            <PostsGrid drops={grid} />
+          </>
+        ) : null}
 
         {empty ? (
           <Blank
@@ -584,53 +859,208 @@ export function SearchPage() {
   }
 
   function hashtag() {
-    if (tagRows.isLoading && typed) return <Bars rows={6} />;
-    if (tagRows.isError && typed) {
+    if (!typed) return trendBoard();
+    if (tagRows.isLoading && !mixedWords.length) return <RowSkeleton />;
+    if (tagRows.isError && !mixedWords.length) {
       return (
-        <ErrorState error={tagRows.error} onRetry={() => void tagRows.refetch()} />
+        <ErrorState
+          error={tagRows.error}
+          onRetry={() => void tagRows.refetch()}
+        />
       );
-    }
-    if (trends.isLoading && !typed) return <Bars rows={6} />;
-    if (trends.isError && !typed) {
-      return <ErrorState error={trends.error} onRetry={() => void trends.refetch()} />;
     }
     if (!tagList.length) {
       return (
         <Blank
           icon={<Hash className="size-[46px]" />}
-          title={asked ? `No word starts “${asked}”` : "No words yet"}
+          title={`No word starts “${asked}”`}
           line="A tag begins where somebody writes # on a caption."
         />
       );
     }
     return (
-      <div className="divide-y divide-line/70 pb-6">
-        {tagList.map((row) => (
-          <CountRow
-            key={row.text}
-            icon={<Hash className="size-5" />}
-            title={`#${row.text}`}
-            line={row.count === 1 ? "1 post" : `${count(row.count)} posts`}
-            to={`/tags/${encodeURIComponent(row.text)}`}
+      <div className="grid gap-x-3 pb-10 md:grid-cols-2 xl:grid-cols-3">
+        {tagList.map((row) => {
+          const text = String(row.text ?? "").trim();
+          if (!text) return null;
+          return (
+            <CountRow
+              key={text}
+              icon={<Hash className="size-4" />}
+              title={`#${text}`}
+              line={
+                row.count === 1 ? "1 post" : `${count(row.count ?? 0)} posts`
+              }
+              to={`/tags/${encodeURIComponent(text)}`}
+            />
+          );
+        })}
+      </div>
+    );
+  }
+
+  function trendBoard() {
+    if (boardTrends.isLoading) return <RowSkeleton rows={8} />;
+    if (boardTrends.isError) {
+      return (
+        <ErrorState
+          error={boardTrends.error}
+          onRetry={() => void boardTrends.refetch()}
+        />
+      );
+    }
+    const board = boardTrends.data;
+    const place = regionName(board?.country);
+    const shownWindow = board?.window ?? (pickedWindow ? tagWindow : "24h");
+    const all = board?.trends ?? [];
+    const rows = all.filter((row) => tagKind === "all" || row.kind === tagKind);
+    const head = (
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-2 pt-1">
+        <h2 className="text-[14.5px] font-semibold text-ink">
+          {tr("Trending")}{place ? ` · ${place}` : ""}
+        </h2>
+        <div className="flex items-center gap-1">
+          {(
+            [
+              ["24h", "Today"],
+              ["7d", "Week"],
+            ] as const
+          ).map(([key, label]) => {
+            const on = shownWindow === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setPickedWindow(true);
+                  setTagWindow(key);
+                }}
+                className={cn(
+                  "rounded-full px-2.5 py-1 text-[12px] font-medium transition-colors",
+                  on
+                    ? "bg-[var(--accent-soft)] text-accent"
+                    : "text-dim hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink",
+                )}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+    const chips = (
+      <div className="flex flex-wrap gap-2 pb-2">
+        {KINDS.map((one) => {
+          const on = tagKind === one.key;
+          return (
+            <button
+              key={one.key}
+              type="button"
+              onClick={() => setTagKind(one.key)}
+              className={cn(
+                "rounded-full px-3 py-1.5 text-[12.5px] font-medium transition-colors",
+                on
+                  ? "bg-[var(--accent-soft)] text-accent"
+                  : "bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-dim hover:text-ink",
+              )}
+            >
+              {one.label}
+            </button>
+          );
+        })}
+      </div>
+    );
+
+    if (!board?.enough || !all.length) {
+      return (
+        <div className="pb-10">
+          {head}
+          {chips}
+          <Blank
+            icon={<Hash className="size-[46px]" />}
+            title={
+              place
+                ? `Nothing is trending in ${place} yet`
+                : "Nothing is trending yet"
+            }
+            line={`A word needs ${board?.min_posts ?? 0} posts from ${board?.min_authors ?? 0} people to reach the board.`}
           />
-        ))}
+        </div>
+      );
+    }
+
+    return (
+      <div className="pb-10">
+        {head}
+        {chips}
+        {rows.length ? (
+          <div className="grid gap-x-3 sm:grid-cols-2 lg:grid-cols-3">
+            {rows.map((row, at) => {
+              const text = String(row.text ?? "").trim();
+              if (!text) return null;
+              const tag = row.kind === "hashtag";
+              const posts =
+                (tag ? (row.total_posts ?? row.posts) : row.posts) ?? 0;
+              return (
+                <Link
+                  key={`${row.kind ?? "word"}-${text}`}
+                  to={
+                    tag
+                      ? `/tags/${encodeURIComponent(text)}`
+                      : `/search?q=${encodeURIComponent(text)}`
+                  }
+                  className="flex items-center gap-3 rounded-[12px] px-2 py-3 transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]"
+                >
+                  <span className="w-5 shrink-0 text-right text-[14px] font-semibold tabular-nums text-dim">
+                    {row.rank ?? at + 1}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate text-[14px] font-semibold text-ink">
+                    {row.display || (tag ? `#${text}` : text)}
+                  </span>
+                  <span className="shrink-0 text-[12px] tabular-nums text-dim">
+                    {count(posts)} {posts === 1 ? "post" : "posts"} ·{" "}
+                    {tag ? "hashtag" : "word"}
+                  </span>
+                  {row.is_new ? (
+                    <TrendingUp
+                      className="size-4 shrink-0 text-accent"
+                      aria-label={tr("New")}
+                    />
+                  ) : null}
+                </Link>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="px-2 py-6 text-[13px] text-dim">
+            {board.words_pending
+              ? "Counting the words people wrote in the last day."
+              : "No words are above the floor yet."}
+          </p>
+        )}
       </div>
     );
   }
 
   function profile() {
-    if (typed && people.isLoading) return <Bars rows={6} />;
-    if (typed && people.isError) {
-      return (
-        <ErrorState error={people.error} onRetry={() => void people.refetch()} />
-      );
-    }
-    if (!typed && suggested.isLoading) return <Bars rows={6} />;
-    if (!typed && suggested.isError) {
+    const pager = typed ? people : suggestedFeed;
+    if (typed && people.isLoading && !mixedPeople.length)
+      return <RowSkeleton />;
+    if (typed && people.isError && !personList.length) {
       return (
         <ErrorState
-          error={suggested.error}
-          onRetry={() => void suggested.refetch()}
+          error={people.error}
+          onRetry={() => void people.refetch()}
+        />
+      );
+    }
+    if (!typed && suggestedFeed.isLoading) return <RowSkeleton />;
+    if (!typed && suggestedFeed.isError && !personList.length) {
+      return (
+        <ErrorState
+          error={suggestedFeed.error}
+          onRetry={() => void suggestedFeed.refetch()}
         />
       );
     }
@@ -648,47 +1078,69 @@ export function SearchPage() {
       );
     }
     return (
-      <div className="divide-y divide-line/70 pb-6">
-        {personList.map((person) => (
-          <PersonRow key={person.id} person={person} />
-        ))}
+      <div className="pb-10 pt-1">
+        <div className="grid gap-x-3 sm:grid-cols-2 lg:grid-cols-3">
+          {personList.map((person) => (
+            <PersonRow key={person.id} person={person} />
+          ))}
+        </div>
+        {pager.isFetchingNextPage ? (
+          <div className="flex justify-center py-4">
+            <span className="size-4 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+          </div>
+        ) : null}
+        <LoadMore
+          hasNext={Boolean(pager.hasNextPage)}
+          busy={pager.isFetchingNextPage}
+          onMore={() => void pager.fetchNextPage()}
+        />
       </div>
     );
   }
 
   function dropsTab() {
-    if (typed && drops.isLoading) return <Bars rows={6} tall />;
-    if (typed && drops.isError) {
-      return <ErrorState error={drops.error} onRetry={() => void drops.refetch()} />;
+    if (typed && drops.isLoading && !mixedCards.length) {
+      return <MosaicSkeleton tiles={12} />;
     }
-    if (!typed && popular.isLoading) return <Bars rows={6} tall />;
+    if (typed && drops.isError && !mixedCards.length) {
+      return (
+        <ErrorState error={drops.error} onRetry={() => void drops.refetch()} />
+      );
+    }
+    if (!typed && popular.isLoading) return <MosaicSkeleton tiles={12} />;
     if (!typed && popular.isError) {
       return (
-        <ErrorState error={popular.error} onRetry={() => void popular.refetch()} />
+        <ErrorState
+          error={popular.error}
+          onRetry={() => void popular.refetch()}
+        />
       );
     }
     if (!dropList.length) {
       return (
         <Blank
           icon={<LayoutGrid className="size-[46px]" />}
-          title={
-            typed ? `Nothing says “${asked}”` : "Nothing going round yet"
-          }
+          title={typed ? `Nothing says “${asked}”` : "Nothing going round yet"}
           line="Drops are found by the words in them."
         />
       );
     }
     return (
-      <div className="pb-6">
+      <div className="pb-10">
         <PostsGrid drops={dropList} />
       </div>
     );
   }
 
   function location() {
-    if (places.isLoading) return <Bars rows={6} />;
-    if (places.isError) {
-      return <ErrorState error={places.error} onRetry={() => void places.refetch()} />;
+    if (places.isLoading && !mixedPlaces.length) return <RowSkeleton />;
+    if (places.isError && !mixedPlaces.length) {
+      return (
+        <ErrorState
+          error={places.error}
+          onRetry={() => void places.refetch()}
+        />
+      );
     }
     if (!placeList.length) {
       return (
@@ -700,17 +1152,15 @@ export function SearchPage() {
       );
     }
     return (
-      <div className="divide-y divide-line/70 pb-6">
+      <div className="grid gap-x-3 pb-10 md:grid-cols-2 xl:grid-cols-3">
         {placeList.map((row) => {
           const name = String(row.place ?? "");
           return (
             <CountRow
               key={name}
-              icon={<MapPin className="size-5" />}
+              icon={<MapPin className="size-4" />}
               title={name}
-              line={
-                row.count === 1 ? "1 drop" : `${count(row.count)} drops`
-              }
+              line={row.count === 1 ? "1 drop" : `${count(row.count)} drops`}
               onClick={() => setPlace(name)}
             />
           );
@@ -720,13 +1170,20 @@ export function SearchPage() {
   }
 
   function audio() {
-    if (typed && tracks.isLoading) return <Bars rows={6} tall />;
+    if (typed && tracks.isLoading) return <RowSkeleton />;
     if (typed && tracks.isError) {
-      return <ErrorState error={tracks.error} onRetry={() => void tracks.refetch()} />;
+      return (
+        <ErrorState
+          error={tracks.error}
+          onRetry={() => void tracks.refetch()}
+        />
+      );
     }
-    if (!typed && board.isLoading) return <Bars rows={6} tall />;
+    if (!typed && board.isLoading) return <RowSkeleton />;
     if (!typed && board.isError) {
-      return <ErrorState error={board.error} onRetry={() => void board.refetch()} />;
+      return (
+        <ErrorState error={board.error} onRetry={() => void board.refetch()} />
+      );
     }
     if (!audioList.length) {
       return (
@@ -735,12 +1192,16 @@ export function SearchPage() {
           title={
             typed ? `Nothing in the catalogue for “${asked}”` : "No board yet"
           }
-          line={typed ? "Try a title, an artist or a show." : "The board fills as people listen."}
+          line={
+            typed
+              ? "Try a title, an artist or a show."
+              : "The board fills as people listen."
+          }
         />
       );
     }
     return (
-      <div className="divide-y divide-line/70 pb-6">
+      <div className="grid gap-x-3 pb-10 md:grid-cols-2 xl:grid-cols-3">
         {audioList.map((track) => (
           <TrackRow key={track.id} track={track} queue={audioList} />
         ))}
@@ -756,61 +1217,26 @@ export function SearchPage() {
     location,
     audio,
   };
-  const current = strip.includes(tab) ? tab : "for-you";
 
   return (
     <div className="min-h-dvh pb-[calc(100px+env(safe-area-inset-bottom,0px))] md:pb-16">
-      <header className="sticky top-0 z-20 bg-[color-mix(in_srgb,var(--page)_92%,transparent)] backdrop-blur-xl">
-        <div className="mx-auto w-full max-w-[860px] px-3 pt-2 md:pt-4">
-          <div className="flex items-center gap-1.5">
+      <header className="sticky top-0 z-20 border-b border-line bg-[color-mix(in_srgb,var(--page)_92%,transparent)] backdrop-blur-xl">
+        <div className="w-full px-3 pt-2 md:px-6 md:pt-3 lg:px-8">
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={goBack}
-              aria-label="Back"
-              className="grid size-10 shrink-0 place-items-center rounded-full text-ink transition hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]"
+              aria-label={tr("Back")}
+              className="grid size-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]"
             >
               <ArrowLeft className="size-5" />
             </button>
-            <form
-              className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-line bg-card px-3.5 focus-within:border-accent/50"
-              onSubmit={(event) => {
-                event.preventDefault();
-                settle(draft);
-              }}
-            >
-              <Search className="size-4 shrink-0 text-dim" />
-              <input
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                placeholder="Search"
-                aria-label="Search"
-                className="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-dim"
-                autoFocus
-                autoComplete="off"
-                spellCheck={false}
-              />
-              {busy ? (
-                <span className="size-4 shrink-0 animate-spin rounded-full border-2 border-[color-mix(in_srgb,var(--ink)_20%,transparent)] border-t-[var(--dim)]" />
-              ) : draft ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDraft("");
-                    settle("");
-                  }}
-                  className="text-dim hover:text-ink"
-                  aria-label="Clear search"
-                  title="Clear search"
-                >
-                  <X className="size-4" />
-                </button>
-              ) : null}
-            </form>
+            <SearchField word={asked} busy={busy} onAsk={ask} />
           </div>
           <div
             role="tablist"
-            aria-label="Search areas"
-            className="mt-1 flex gap-0.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            aria-label={tr("Search areas")}
+            className="mt-1 flex gap-4 overflow-x-auto pb-0 [scrollbar-width:none] md:gap-5 [&::-webkit-scrollbar]:hidden"
           >
             {strip.map((key) => {
               const one = TABS.find((row) => row.key === key);
@@ -824,13 +1250,13 @@ export function SearchPage() {
                   aria-selected={on}
                   onClick={() => setTab(key)}
                   className={cn(
-                    "relative shrink-0 px-3 py-2 text-[13.5px] font-bold transition",
+                    "relative shrink-0 py-2.5 text-[13.5px] font-semibold transition-colors",
                     on ? "text-ink" : "text-dim hover:text-ink",
                   )}
                 >
                   {one.label}
                   {on ? (
-                    <span className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-accent" />
+                    <span className="absolute inset-x-0 bottom-0 h-[2px] rounded-full bg-accent" />
                   ) : null}
                 </button>
               );
@@ -839,9 +1265,11 @@ export function SearchPage() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[860px]">
+      <main className="w-full px-3 pt-1 md:px-6 lg:px-8">
         {bodies[current]()}
       </main>
     </div>
   );
 }
+
+export default SearchPage;

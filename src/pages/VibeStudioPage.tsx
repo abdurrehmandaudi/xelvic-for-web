@@ -17,6 +17,7 @@ import {
   type VibeStudioItem,
   type VibeStudioNumbers,
 } from "@/features/drops/VibeStudio";
+import { tr } from "@/i18n/live";
 
 export function VibeStudioPage() {
   const { vibeId } = useParams();
@@ -48,7 +49,7 @@ function StudioList() {
 
   if (studio.isLoading) {
     return (
-      <StudioFrame title="Vibe studio">
+      <StudioFrame title={tr("Vibe studio")}>
         <div className="flex justify-center py-20">
           <span className="size-5 animate-spin rounded-full border-2 border-accent border-t-transparent" />
         </div>
@@ -58,15 +59,15 @@ function StudioList() {
 
   if (studio.isError) {
     return (
-      <StudioFrame title="Vibe studio">
+      <StudioFrame title={tr("Vibe studio")}>
         <Blank
           top=""
           icon={<CloudOff className="size-[46px]" />}
-          title="No answer from the server"
+          title={tr("No answer from the server")}
           line={errorMessage(studio.error)}
           action={
             <button type="button" className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-line bg-card text-ink hover:[&:not(:disabled)]:border-accent-30 hover:[&:not(:disabled)]:bg-accent-5 mt-4" onClick={() => void studio.refetch()}>
-              Try again
+              {tr("Try again")}
             </button>
           }
         />
@@ -77,11 +78,11 @@ function StudioList() {
   const data = studio.data;
   if (!data || data.vibes.length === 0) {
     return (
-      <StudioFrame title="Vibe studio">
+      <StudioFrame title={tr("Vibe studio")}>
         <Blank
           top=""
           icon={<ChartColumn className="size-[46px]" />}
-          title="Nothing of yours yet"
+          title={tr("Nothing of yours yet")}
           line="Put a Vibe up and its numbers are read here — who watched, who kept you, who skipped, and how long they stayed."
         />
       </StudioFrame>
@@ -92,7 +93,7 @@ function StudioList() {
   const mostSeen = data.vibes.reduce((top, item) => Math.max(top, item.looks), 0);
 
   return (
-    <StudioFrame title="Vibe studio" subtitle={`The last ${days} days`}>
+    <StudioFrame title={tr("Vibe studio")} subtitle={`The last ${days} days`}>
       <div className="lg:grid lg:grid-cols-12 lg:gap-x-10">
         <section className="lg:col-span-7">
           <StudioSplit watchers={totals.watchers} kept={totals.kept} unkept={totals.unkept} />
@@ -103,7 +104,7 @@ function StudioList() {
 
         <section className="lg:col-span-5">
           <div className="mb-3 mt-7 flex items-baseline justify-between gap-4 lg:mt-0">
-            <h2 className="text-[13px] font-semibold text-ink">Your clips</h2>
+            <h2 className="text-[13px] font-semibold text-ink">{tr("Your clips")}</h2>
             <p className="num text-[12px] tabular-nums text-dim">{count(data.vibes.length)}</p>
           </div>
           <div className="border-y border-line">
@@ -120,7 +121,7 @@ function StudioList() {
 function Totals({ totals }: { totals: VibeStudioNumbers }) {
   const nothing = totals.looks === 0 && totals.impressions === 0 && totals.watchers === 0;
   if (nothing) {
-    return <p className="mt-4 text-[13px] text-dim">Nothing has reached your clips in this window.</p>;
+    return <p className="mt-4 text-[13px] text-dim">{tr("Nothing has reached your clips in this window.")}</p>;
   }
   return (
     <StudioFigures
@@ -191,7 +192,7 @@ function ItemRow({ item, most }: { item: VibeStudioItem; most: number }) {
           <p className="num mt-1.5 text-end text-[11.5px] tabular-nums text-dim">{count(item.looks)}</p>
         </div>
       ) : (
-        <p className="shrink-0 text-[11.5px] text-dim">No data</p>
+        <p className="shrink-0 text-[11.5px] text-dim">{tr("No data")}</p>
       )}
     </Link>
   );
@@ -233,7 +234,7 @@ function StudioItem({ id }: { id: string }) {
           line={gone ? "It may have been taken down." : errorMessage(studio.error)}
           action={
             <button type="button" className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-line bg-card text-ink hover:[&:not(:disabled)]:border-accent-30 hover:[&:not(:disabled)]:bg-accent-5 mt-4" onClick={() => void studio.refetch()}>
-              Try again
+              {tr("Try again")}
             </button>
           }
         />

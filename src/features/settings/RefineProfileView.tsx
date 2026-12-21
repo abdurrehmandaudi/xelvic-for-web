@@ -3,7 +3,7 @@ import { Camera, Hourglass, Image as ImageIcon, ImagePlus, Lock, Trash2 } from "
 import { Avatar } from "@/components/ui/Avatar";
 import { AuthedImage } from "@/components/media/Media";
 import { Modal } from "@/components/overlays/Modal";
-import { FieldLabel, SettingsShell, SettingsSwitch } from "@/features/settings/parts";
+import { SettingsShell } from "@/features/settings/parts";
 import { errorMessage } from "@/utils/errors";
 import { cn } from "@/utils/cn";
 import { useAuth } from "@/hooks/useAuth";
@@ -110,39 +110,6 @@ export function RefineProfileView({ onBack }: { onBack: () => void }) {
 
   /** The picture on its way up, so the new one is on screen the moment it is picked. */
   const [preview, setPreview] = useState<{ kind: PictureKind; url: string } | null>(null);
-
-  /** The web's own password form — see the note beside it in the body. */
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [logoutEverywhere, setLogoutEverywhere] = useState(true);
-  const [passwordBusy, setPasswordBusy] = useState(false);
-
-  async function changePassword() {
-    if (newPassword !== confirmPassword) {
-      toast({ title: t("The new passwords do not match"), tone: "error" });
-      return;
-    }
-    setPasswordBusy(true);
-    try {
-      const answer = await authService.changePassword(currentPassword, newPassword, logoutEverywhere);
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-      const ended = Number(answer?.signed_out ?? 0);
-      toast({
-        title:
-          logoutEverywhere && ended > 0
-            ? t("Password changed. Other phones have been signed out.")
-            : t("Password changed"),
-        tone: "success",
-      });
-    } catch (error) {
-      toast({ title: errorMessage(error), tone: "error" });
-    } finally {
-      setPasswordBusy(false);
-    }
-  }
 
   // The fields start from whatever the account held when this screen opened, and
   // follow it if a save lands somewhere else — but a refetch of "me" while
@@ -293,207 +260,151 @@ export function RefineProfileView({ onBack }: { onBack: () => void }) {
           type="button"
           onClick={() => void save()}
           disabled={saving}
-          className="min-h-9 rounded-full px-3 text-[13px] font-extrabold text-accent disabled:opacity-40"
+          className="inline-flex min-h-9 items-center justify-center rounded-full bg-accent px-4 text-[13px] font-semibold text-[var(--on-accent)] transition-opacity duration-150 disabled:opacity-50"
         >
           {saving ? (
-            <span className="mx-auto block size-4 animate-spin rounded-full border-2 border-accent border-t-transparent" />
+            <span className="size-4 animate-spin rounded-full border-2 border-[var(--on-accent)] border-t-transparent" />
           ) : (
             t("Save")
           )}
         </button>
       }
     >
-      <div className="mx-auto w-full max-w-[560px] px-[18px] pb-10 pt-3">
-        {/* The face, and the one tap that changes it. 104 is the largest place
-            the app draws a photo, and the badge sits over its bottom edge the
-            way the camera is pinned in the app. */}
-        <div className="flex flex-col items-center">
-          <button
-            type="button"
-            onClick={() => setSheet("avatar")}
-            disabled={saving}
-            className="relative"
-            aria-label={t("Change photo")} title={t("Change photo")}
-          >
-            <Avatar name={name} src={photo} size={104} />
-            <span className="absolute bottom-0 right-0 flex size-8 items-center justify-center rounded-full border-[3px] border-[var(--page)] bg-card text-accent">
-              {uploading === "avatar" ? <Hourglass className="size-[15px]" /> : <Camera className="size-[15px]" />}
-            </span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setSheet("avatar")}
-            disabled={saving}
-            className="mt-2.5 text-[14px] font-semibold text-accent disabled:opacity-45"
-          >
-            {t("Change photo")}
-          </button>
-        </div>
-
-        <div className="mt-4">
-          {/* The band, in the accent's own whisper when there is nothing there
-              yet rather than a grey hole — the same tint `ProfileCover` gives
-              the band on the profile. */}
+      <div className="mx-auto w-full max-w-[560px] px-5 pb-12 pt-4">
+        <section className="overflow-hidden rounded-[20px] border border-line bg-card">
           <button
             type="button"
             onClick={() => setSheet("cover")}
             disabled={saving}
-            className="relative block h-24 w-full overflow-hidden rounded-[16px] bg-[color-mix(in_srgb,var(--accent)_12%,transparent)]"
-            aria-label={t("Change cover")} title={t("Change cover")}
+            className="relative block h-32 w-full bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] md:h-36"
+            aria-label={t("Change cover")}
+            title={t("Change cover")}
           >
             {cover ? (
               <AuthedImage src={cover} alt="" className="h-full w-full" />
             ) : (
               <span className="flex h-full w-full items-center justify-center">
-                <ImageIcon className="size-[26px] text-dim" />
+                <ImageIcon className="size-6 text-dim" aria-hidden />
               </span>
             )}
-            <span className="absolute bottom-2 right-2 flex size-[30px] items-center justify-center rounded-full border-[3px] border-[var(--page)] bg-card text-accent">
+            <span className="absolute bottom-2.5 right-2.5 flex size-8 items-center justify-center rounded-full border border-line bg-card text-dim">
               {uploading === "cover" ? <Hourglass className="size-3.5" /> : <Camera className="size-3.5" />}
             </span>
           </button>
-          <div className="mt-1 text-center">
-            <button
-              type="button"
-              onClick={() => setSheet("cover")}
-              disabled={saving}
-              className="text-[14px] font-semibold text-accent disabled:opacity-45"
-            >
-              {t("Change cover")}
-            </button>
-          </div>
-        </div>
 
-        <label className="mt-2 block">
-          <FieldLabel>{t("Name")}</FieldLabel>
-          <input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            maxLength={80}
-            autoCapitalize="words"
-            className="w-full min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
-          />
-        </label>
-
-        <label className="mt-3.5 block">
-          <FieldLabel>{t("Handle")}</FieldLabel>
-          <div
-            className={cn(
-              "flex items-center rounded-[14px] border border-line px-3",
-              locked ? "bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]" : "bg-card",
-            )}
-          >
-            <span className="text-[15px] font-semibold text-dim">@</span>
-            <input
-              value={username}
-              onChange={(event) => setUsername(event.target.value)}
-              // Greyed while the once-a-month window is still open. Disabled
-              // rather than merely warned, so the field cannot be edited into a
-              // save the server would only refuse — and because it is disabled
-              // it still holds the current handle, which the save sends
-              // unchanged as the no-op the server always allows.
-              disabled={Boolean(locked)}
-              maxLength={30}
-              autoCapitalize="none"
-              autoCorrect="off"
-              spellCheck={false}
-              className="min-w-0 flex-1 bg-transparent py-3 text-[15px] font-semibold outline-none disabled:text-dim"
-            />
-            {locked ? <Lock className="size-[18px] shrink-0 text-dim" /> : null}
-          </div>
-          <p className="mt-1.5 text-[11px] leading-[1.4] text-dim">
-            {lockedLine ?? t("Letters, numbers and underscores. Lowercase.")}
-          </p>
-        </label>
-
-        <label className="mt-3.5 block">
-          <FieldLabel>{t("Era")}</FieldLabel>
-          <textarea
-            value={era}
-            onChange={(event) => setEra(event.target.value)}
-            rows={3}
-            maxLength={ERA_MAX}
-            className="w-full min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none resize-none"
-          />
-          <span className="mt-1 block text-right text-[10px] text-dim">
-            {era.length}/{ERA_MAX}
-          </span>
-        </label>
-
-        {/* Said plainly, because the opposite is what people assume: nothing is
-            written until Save, and the photo and the cover are the exceptions. */}
-        <p className="mt-1.5 text-[12px] leading-[1.4] text-dim">
-          {t("The photo and the cover go up as soon as you choose them. Everything else waits for Save.")}
-        </p>
-
-        {/* The one block the app does not have.
-            The app changes a password only by resetting it from the sign-in
-            flow, and the web has no such flow — so a section here is what keeps
-            "change my password" possible at all rather than an addition for its
-            own sake. It sits under the fields and behind a heading of its own,
-            so the page above it is the app's page exactly. */}
-        <section className="mt-7 rounded-[18px] border border-line bg-card p-4">
-          <h2 className="text-[13px] font-extrabold">{t("Password")}</h2>
-          <form
-            className="mt-3 space-y-2.5"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void changePassword();
-            }}
-          >
-            <input
-              type="password"
-              value={currentPassword}
-              onChange={(event) => setCurrentPassword(event.target.value)}
-              placeholder={t("Current password")}
-              className="w-full min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
-              autoComplete="current-password"
-            />
-            <input
-              type="password"
-              value={newPassword}
-              onChange={(event) => setNewPassword(event.target.value)}
-              placeholder={t("New password (8+ characters)")}
-              className="w-full min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
-              autoComplete="new-password"
-              minLength={8}
-            />
-            <input
-              type="password"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              placeholder={t("Repeat the new password")}
-              className="w-full min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
-              autoComplete="new-password"
-              minLength={8}
-            />
-            <div className="flex items-center justify-between gap-3 pt-0.5">
-              <span className="min-w-0">
-                <span className="block text-[14px] font-semibold">{t("Log out from all places")}</span>
-                <span className="mt-0.5 block text-[12px] text-dim">{t("This phone stays signed in.")}</span>
-              </span>
-              <SettingsSwitch
-                on={logoutEverywhere}
-                onChange={() => setLogoutEverywhere((current) => !current)}
-                label={t("Log out from all places")}
-              />
-            </div>
-            <div className="flex justify-end">
+          <div className="px-5 pb-5">
+            <div className="-mt-9 flex items-end justify-between gap-3">
               <button
-                type="submit"
-                disabled={
-                  passwordBusy ||
-                  !currentPassword ||
-                  newPassword.length < 8 ||
-                  newPassword !== confirmPassword
-                }
-                className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed border border-transparent bg-accent text-on-accent hover:[&:not(:disabled)]:brightness-105 disabled:opacity-45"
+                type="button"
+                onClick={() => setSheet("avatar")}
+                disabled={saving}
+                className="relative rounded-full ring-4 ring-[var(--card)]"
+                aria-label={t("Change photo")}
+                title={t("Change photo")}
               >
-                {passwordBusy ? t("Working...") : t("Change password")}
+                <Avatar name={name} src={photo} size={84} />
+                <span className="absolute -bottom-0.5 -right-0.5 flex size-7 items-center justify-center rounded-full border border-line bg-card text-dim">
+                  {uploading === "avatar" ? <Hourglass className="size-3.5" /> : <Camera className="size-3.5" />}
+                </span>
+              </button>
+              <span className="pb-1 text-[11.5px] font-medium text-dim">{t("Preview")}</span>
+            </div>
+
+            <div className="mt-3 min-w-0">
+              <p className="truncate text-[21px] font-semibold leading-[1.2] text-ink">
+                {name.trim() || t("Your name")}
+              </p>
+              <p className="mt-0.5 truncate text-[13px] text-dim">
+                @{username.trim().toLowerCase() || "handle"}
+              </p>
+              {era.trim() ? (
+                <p className="mt-2 line-clamp-2 text-[13px] leading-[1.45] text-dim">{era.trim()}</p>
+              ) : null}
+            </div>
+
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={() => setSheet("avatar")}
+                disabled={saving}
+                className="min-h-9 flex-1 rounded-[10px] border border-line px-3 text-[12.5px] font-semibold text-ink transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] disabled:opacity-45"
+              >
+                {t("Change photo")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSheet("cover")}
+                disabled={saving}
+                className="min-h-9 flex-1 rounded-[10px] border border-line px-3 text-[12.5px] font-semibold text-ink transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)] disabled:opacity-45"
+              >
+                {t("Change cover")}
               </button>
             </div>
-          </form>
+          </div>
         </section>
+
+        <form
+          className="mt-6 space-y-4"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
+          <label className="block">
+            <span className="mb-1.5 block text-[12px] font-medium text-dim">{t("Name")}</span>
+            <input
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={80}
+              autoCapitalize="words"
+              className="min-h-11 w-full rounded-[12px] border border-line bg-card px-3.5 py-2.5 text-[15px] text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
+            />
+          </label>
+
+          <label className="block">
+            <span className="mb-1.5 block text-[12px] font-medium text-dim">{t("Handle")}</span>
+            <div
+              className={cn(
+                "flex min-h-11 items-center rounded-[12px] border border-line px-3.5 transition-colors duration-150",
+                locked ? "bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]" : "bg-card focus-within:border-accent focus-within:shadow-field-focus",
+              )}
+            >
+              <span className="text-[15px] text-dim">@</span>
+              <input
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                disabled={Boolean(locked)}
+                maxLength={30}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                className="min-w-0 flex-1 bg-transparent px-0.5 py-2.5 text-[15px] font-medium outline-none disabled:text-dim"
+              />
+              {locked ? <Lock className="size-4 shrink-0 text-dim" aria-hidden /> : null}
+            </div>
+            <p className="mt-1.5 text-[11.5px] leading-[1.4] text-dim">
+              {lockedLine ?? t("Letters, numbers and underscores. Lowercase.")}
+            </p>
+          </label>
+
+          <label className="block">
+            <span className="mb-1.5 block text-[12px] font-medium text-dim">{t("Era")}</span>
+            <textarea
+              value={era}
+              onChange={(event) => setEra(event.target.value)}
+              rows={3}
+              maxLength={ERA_MAX}
+              className="min-h-11 w-full resize-none rounded-[12px] border border-line bg-card px-3.5 py-2.5 text-[15px] text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
+            />
+            <span className="mt-1 block text-right text-[10.5px] tabular-nums text-dim">
+              {era.length}/{ERA_MAX}
+            </span>
+          </label>
+
+          <p className="pt-1 text-[11.5px] leading-[1.45] text-dim">
+            {t("The photo and the cover go up as soon as you choose them. Everything else waits for Save.")}
+          </p>
+        </form>
       </div>
 
       <input

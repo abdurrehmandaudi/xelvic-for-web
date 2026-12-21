@@ -10,6 +10,10 @@ export async function removeExportEntry(directory: FileSystemDirectoryHandle, na
       await directory.removeEntry(name);
       return;
     } catch (error) {
+      // A concurrent orphan sweep or an earlier failed cleanup may already
+      // have removed the file. Treat that terminal state as success so
+      // disposal remains idempotent and does not surface a false failure.
+      if (error && typeof error === "object" && "name" in error && (error as { name?: unknown }).name === "NotFoundError") return;
       lastError = error;
       if (attempt + 1 < REMOVE_ATTEMPTS) await Promise.resolve();
     }
@@ -19,7 +23,8 @@ export async function removeExportEntry(directory: FileSystemDirectoryHandle, na
 
 /** A live tab keeps its file locked through export, preview and upload retry. */
 export async function acquireExportLease(name: string): Promise<() => void> {
-  if (!navigator.locks) throw new Error('This browser cannot safely manage temporary export files.');
+  if (!FILE.test(name)) throw new Error('Temporary export name is invalid.');
+  if (typeof navigator === 'undefined' || !navigator.locks) throw new Error('This browser cannot safely manage temporary export files.');
   let release!: () => void;
   let acquired!: () => void;
   const ready = new Promise<void>(resolve => { acquired = resolve; });
@@ -31,7 +36,7 @@ export async function acquireExportLease(name: string): Promise<() => void> {
 
 /** Reclaim only app-owned files whose owning tab no longer holds its lock. */
 export async function cleanupOrphanExports(directory: FileSystemDirectoryHandle): Promise<void> {
-  if (!navigator.locks) return;
+  if (typeof navigator === 'undefined' || !navigator.locks) return;
   const iterable = directory as FileSystemDirectoryHandle & { entries(): AsyncIterableIterator<[string, FileSystemHandle]> };
   for await (const [name, handle] of iterable.entries()) {
     if (handle.kind !== 'file' || !FILE.test(name)) continue;

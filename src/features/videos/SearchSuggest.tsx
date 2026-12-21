@@ -1,23 +1,32 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Clock3, Search, Trash2, X } from "lucide-react";
 import { AuthedImage } from "@/components/media/Media";
 import { STORAGE_KEYS } from "@/constants/storage";
 import { cn } from "@/utils/cn";
 import { clipAuthor, clipStill, clipTitle } from "./model";
 import type { Drop } from "@/types/api";
+import { tr } from "@/i18n/live";
 
-const RECENT_KEY = STORAGE_KEYS.recentSearches;
 const MOST = 6;
 const CLIPS = 5;
+
+export interface SuggestPalette {
+  card: string;
+  line: string;
+  ink: string;
+  dim: string;
+  solid?: string;
+  accent?: string;
+}
 
 type Item =
   | { kind: "recent"; text: string }
   | { kind: "clip"; drop: Drop }
   | { kind: "ask"; text: string };
 
-function readRecent(): string[] {
+function readRecent(key: string): string[] {
   try {
-    const value = JSON.parse(window.localStorage.getItem(RECENT_KEY) || "[]") as unknown;
+    const value = JSON.parse(window.localStorage.getItem(key) || "[]") as unknown;
     return Array.isArray(value)
       ? value.filter((one): one is string => typeof one === "string").slice(0, MOST)
       : [];
@@ -26,25 +35,63 @@ function readRecent(): string[] {
   }
 }
 
-function keepRecent(text: string) {
+function keepRecent(key: string, text: string) {
   const next = [
     text,
-    ...readRecent().filter((one) => one.toLowerCase() !== text.toLowerCase()),
+    ...readRecent(key).filter((one) => one.toLowerCase() !== text.toLowerCase()),
   ].slice(0, MOST);
   try {
-    window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+    window.localStorage.setItem(key, JSON.stringify(next));
   } catch {
     return next;
   }
   return next;
 }
 
-function clearRecent() {
+function clearRecent(key: string) {
   try {
-    window.localStorage.removeItem(RECENT_KEY);
+    window.localStorage.removeItem(key);
   } catch {
     return;
   }
+}
+
+function triplet(hex: string): string | null {
+  const match = /^#([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!match) return null;
+  const n = Number.parseInt(match[1], 16);
+  return `${(n >> 16) & 255} ${(n >> 8) & 255} ${n & 255}`;
+}
+
+function paletteStyle(palette?: SuggestPalette): CSSProperties | undefined {
+  if (!palette) return undefined;
+  const vars: Record<string, string> = {
+    "--card": palette.card,
+    "--line": palette.line,
+    "--ink": palette.ink,
+    "--dim": palette.dim,
+  };
+  const tones: [string, string][] = [
+    ["card", palette.card],
+    ["line", palette.line],
+    ["ink", palette.ink],
+    ["dim", palette.dim],
+  ];
+  for (const [name, value] of tones) {
+    const rgb = triplet(value);
+    if (rgb) vars[`--${name}-rgb`] = rgb;
+  }
+  if (palette.solid) {
+    vars["--solid"] = palette.solid;
+    const rgb = triplet(palette.solid);
+    if (rgb) vars["--solid-rgb"] = rgb;
+  }
+  if (palette.accent) {
+    vars["--accent"] = palette.accent;
+    const rgb = triplet(palette.accent);
+    if (rgb) vars["--accent-rgb"] = rgb;
+  }
+  return vars as unknown as CSSProperties;
 }
 
 export function SearchSuggest({
@@ -54,6 +101,13 @@ export function SearchSuggest({
   onSearch,
   onOpenClip,
   className,
+  recentKey = STORAGE_KEYS.recentSearches,
+  placeholder = "Search",
+  label = "Search clips and vibes",
+  titleOf = clipTitle,
+  authorOf = clipAuthor,
+  palette,
+  autoFocus = false,
 }: {
   clips: Drop[];
   initial?: string;
@@ -61,11 +115,20 @@ export function SearchSuggest({
   onSearch: (word: string) => void;
   onOpenClip: (drop: Drop) => void;
   className?: string;
+  recentKey?: string;
+  placeholder?: string;
+  label?: string;
+  titleOf?: (drop: Drop) => string;
+  authorOf?: (drop: Drop) => string;
+  palette?: SuggestPalette;
+  autoFocus?: boolean;
 }) {
   const [value, setValue] = useState(initial);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const [recent, setRecent] = useState<string[]>([]);
+  const [shown, setShown] = useState(false);
+  const [live, setLive] = useState(false);
   const box = useRef<HTMLFormElement | null>(null);
   const field = useRef<HTMLInputElement | null>(null);
 
@@ -79,14 +142,14 @@ export function SearchSuggest({
     for (const drop of clips) {
       const id = String(drop.id);
       if (seen.has(id)) continue;
-      const hay = `${clipTitle(drop)} ${clipAuthor(drop)}`.toLowerCase();
+      const hay = `${titleOf(drop)} ${authorOf(drop)}`.toLowerCase();
       if (!hay.includes(asked)) continue;
       seen.add(id);
       out.push(drop);
       if (out.length >= CLIPS) break;
     }
     return out;
-  }, [clips, word]);
+  }, [clips, word, titleOf, authorOf]);
 
   const items = useMemo<Item[]>(() => {
     if (!word) return recent.map((text) => ({ kind: "recent" as const, text }));
@@ -97,6 +160,7 @@ export function SearchSuggest({
   }, [word, recent, matched]);
 
   const showing = Boolean(word) || recent.length > 0;
+  const wants = open && showing;
 
   useEffect(() => {
     setActive(-1);
@@ -115,10 +179,31 @@ export function SearchSuggest({
     return () => document.removeEventListener("pointerdown", away);
   }, [open]);
 
+  useEffect(() => {
+    if (wants) setShown(true);
+  }, [wants]);
+
+  useEffect(() => {
+    if (!shown) return;
+    if (wants) {
+      let inner = 0;
+      const outer = window.requestAnimationFrame(() => {
+        inner = window.requestAnimationFrame(() => setLive(true));
+      });
+      return () => {
+        window.cancelAnimationFrame(outer);
+        window.cancelAnimationFrame(inner);
+      };
+    }
+    setLive(false);
+    const timer = window.setTimeout(() => setShown(false), 160);
+    return () => window.clearTimeout(timer);
+  }, [shown, wants]);
+
   function ask(text = value) {
     const clean = text.trim().replace(/^@/, "");
     if (!clean) return;
-    setRecent(keepRecent(clean));
+    setRecent(keepRecent(recentKey, clean));
     setValue(clean);
     setOpen(false);
     onSearch(clean);
@@ -127,8 +212,8 @@ export function SearchSuggest({
   function pick(item: Item) {
     if (item.kind === "clip") {
       setOpen(false);
-      setValue(clipTitle(item.drop));
-      setRecent(keepRecent(clipTitle(item.drop)));
+      setValue(titleOf(item.drop));
+      setRecent(keepRecent(recentKey, titleOf(item.drop)));
       onOpenClip(item.drop);
       return;
     }
@@ -172,6 +257,7 @@ export function SearchSuggest({
         ask();
       }}
       className={cn("relative", className)}
+      style={paletteStyle(palette)}
     >
       <div className="flex h-10 w-full items-center gap-2.5 rounded-full border border-line bg-card px-3 transition-colors focus-within:border-accent/50">
         <Search className="size-5 flex-none text-dim" aria-hidden />
@@ -184,12 +270,13 @@ export function SearchSuggest({
             setOpen(true);
           }}
           onFocus={() => {
-            setRecent(readRecent());
+            setRecent(readRecent(recentKey));
             setOpen(true);
           }}
           onKeyDown={onKey}
-          placeholder="Search"
-          aria-label="Search clips and vibes" title="Search clips and vibes"
+          placeholder={placeholder}
+          aria-label={label} title={label}
+          autoFocus={autoFocus}
           role="combobox"
           aria-expanded={open && showing}
           aria-controls="videos-search-suggestions"
@@ -206,10 +293,11 @@ export function SearchSuggest({
             type="button"
             onClick={() => {
               setValue("");
+              onDraft?.("");
               setActive(-1);
               field.current?.focus();
             }}
-            aria-label="Clear search" title="Clear search"
+            aria-label={tr("Clear search")} title={tr("Clear search")}
             className="flex size-6 flex-none items-center justify-center rounded-full text-dim transition-colors hover:text-ink"
           >
             <X className="size-4" aria-hidden />
@@ -217,12 +305,18 @@ export function SearchSuggest({
         ) : null}
       </div>
 
-      {open && showing ? (
+      {shown ? (
         <div
           id="videos-search-suggestions"
           role="listbox"
-          aria-label="Search suggestions"
-          className="absolute inset-x-0 top-[calc(100%+6px)] z-40 overflow-hidden rounded-[14px] border border-line bg-card p-1.5"
+          aria-label={tr("Search suggestions")}
+          aria-hidden={!live}
+          className={cn(
+            "absolute inset-x-0 top-[calc(100%+6px)] z-40 origin-top overflow-hidden rounded-[14px] border border-line bg-card p-1.5 motion-safe:transition motion-safe:duration-150 motion-safe:ease-out",
+            live
+              ? "translate-y-0 scale-100 opacity-100"
+              : "pointer-events-none -translate-y-1 scale-[0.98] opacity-0",
+          )}
         >
           {items.map((item, at) =>
             item.kind === "clip" ? (
@@ -252,10 +346,10 @@ export function SearchSuggest({
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[13px] font-medium text-ink">
-                    {clipTitle(item.drop)}
+                    {titleOf(item.drop)}
                   </span>
                   <span className="block truncate text-[12px] text-dim">
-                    {clipAuthor(item.drop)}
+                    {authorOf(item.drop)}
                   </span>
                 </span>
               </button>
@@ -282,7 +376,7 @@ export function SearchSuggest({
                 <span className="min-w-0 flex-1 truncate">
                   {item.kind === "ask" ? (
                     <>
-                      Search for <span className="text-ink">“{item.text}”</span>
+                      {tr("Search for")} <span className="text-ink">“{item.text}”</span>
                     </>
                   ) : (
                     item.text
@@ -296,14 +390,14 @@ export function SearchSuggest({
               type="button"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
-                clearRecent();
+                clearRecent(recentKey);
                 setRecent([]);
                 setActive(-1);
               }}
               className="mt-0.5 flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2 text-left text-[13.5px] text-dim transition-colors hover:bg-ink-6 hover:text-ink"
             >
               <Trash2 className="size-[18px] flex-none" aria-hidden />
-              Clear search history
+              {tr("Clear search history")}
             </button>
           ) : null}
         </div>

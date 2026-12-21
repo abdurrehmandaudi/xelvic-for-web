@@ -29,6 +29,7 @@ import { liveService } from "@/services/live.service";
 import { fromFrame, optimistic, settle, type Felt } from "./felt";
 import type { LivePublisher } from "./publish";
 import type { GoLiveInfo } from "./GoLive";
+import { tr } from "@/i18n/live";
 
 function elapsed(fromISO: string | null, at: number) {
   if (!fromISO) return "00:00";
@@ -213,7 +214,7 @@ export function ControlRoom({
         return;
       }
       await navigator.clipboard.writeText(text);
-      toast({ title: "Link copied", tone: "success" });
+      toast({ title: tr("Link copied"), tone: "success" });
     } catch {
       return;
     }
@@ -249,7 +250,7 @@ export function ControlRoom({
       <div className="absolute inset-x-0 top-0 flex items-center gap-2 p-3">
         <span className="flex items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-[11px] font-black tracking-[0.6px] text-on-accent">
           <span className="size-1.5 rounded-full bg-[var(--on-accent)] motion-safe:animate-pulse-live" />
-          LIVE
+          {tr("LIVE")}
         </span>
         <Glass>
           <span className="num">{elapsed(live.startedAt, now)}</span>
@@ -271,7 +272,7 @@ export function ControlRoom({
           type="button"
           onClick={() => void toggleFelt()}
           aria-pressed={felt.liked}
-          aria-label="Felt" title="Felt"
+          aria-label={tr("Felt")} title={tr("Felt")}
           className={cn(
             "flex size-10 items-center justify-center rounded-full backdrop-blur transition",
             felt.liked
@@ -286,7 +287,7 @@ export function ControlRoom({
             type="button"
             onClick={() => setReactOpen((open) => !open)}
             aria-expanded={reactOpen}
-            aria-label="React" title="React"
+            aria-label={tr("React")} title={tr("React")}
             className="flex size-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_35%,transparent)] text-on-accent backdrop-blur"
           >
             <Smile className="size-[18px]" />
@@ -323,7 +324,7 @@ export function ControlRoom({
       {state.phase === "failed" ? (
         <div className="absolute inset-x-0 top-16 flex justify-center px-4">
           <span className="rounded-full bg-[color-mix(in_srgb,var(--solid)_70%,transparent)] px-3 py-1.5 text-[11.5px] font-bold text-on-accent backdrop-blur">
-            Reconnecting...
+            {tr("Reconnecting...")}
           </span>
         </div>
       ) : null}
@@ -333,7 +334,7 @@ export function ControlRoom({
           {pinnedLine ? (
             <p className="rounded-[12px] bg-[color-mix(in_srgb,var(--solid)_55%,transparent)] px-2.5 py-1.5 text-[11.5px] leading-[1.4] text-on-accent backdrop-blur">
               <span className="mr-1 rounded-full bg-accent px-1.5 py-0.5 text-[9px] font-black text-on-accent">
-                Pinned
+                {tr("Pinned")}
               </span>
               <span className="font-bold">{pinnedLine.name}</span>{" "}
               {pinnedLine.text}
@@ -348,7 +349,7 @@ export function ControlRoom({
             </p>
           ))}
           {!pinnedLine && !lines.length ? (
-            <p className="text-[11.5px] text-on-accent/65">No responds yet.</p>
+            <p className="text-[11.5px] text-on-accent/65">{tr("No responds yet.")}</p>
           ) : null}
         </div>
 
@@ -356,7 +357,7 @@ export function ControlRoom({
           <button
             type="button"
             onClick={() => void publisher.flip()}
-            aria-label="Flip camera" title="Flip camera"
+            aria-label={tr("Flip camera")} title={tr("Flip camera")}
             className="flex size-11 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_45%,transparent)] text-on-accent backdrop-blur"
           >
             <SwitchCamera className="size-5" />
@@ -392,7 +393,7 @@ export function ControlRoom({
           <button
             type="button"
             onClick={() => void share()}
-            aria-label="Share" title="Share"
+            aria-label={tr("Share")} title={tr("Share")}
             className="flex size-11 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--solid)_45%,transparent)] text-on-accent backdrop-blur"
           >
             <Share2 className="size-5" />
@@ -403,7 +404,7 @@ export function ControlRoom({
             disabled={ending}
             className="ml-1 inline-flex h-11 items-center rounded-full bg-[var(--bad)] px-4 text-[12px] font-black tracking-[0.06em] text-on-accent transition active:scale-[0.98] disabled:opacity-60"
           >
-            End
+            {tr("End")}
           </button>
         </div>
       </div>
@@ -412,7 +413,7 @@ export function ControlRoom({
         open={askFinish}
         onClose={() => setAskFinish(false)}
         onConfirm={() => void finish()}
-        title="End the live?"
+        title={tr("End the live?")}
         body="The broadcast stops right away and the picture comes down for everybody watching."
         note="A live is not recorded, so it cannot be brought back."
         confirmLabel="End live"

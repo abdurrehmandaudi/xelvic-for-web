@@ -33,6 +33,7 @@ import { dropBase, isRepostEntry } from "@/features/drops/model";
 import { useToast } from "@/hooks/useToast";
 import { errorMessage } from "@/utils/errors";
 import type { Drop } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 export function VibesPanel({ onClose }: { onClose: () => void }) {
   const {
@@ -69,7 +70,7 @@ export function VibesPanel({ onClose }: { onClose: () => void }) {
     void queryClient.invalidateQueries({ queryKey: ["drops", "vibes"] });
   const trouble = (error: unknown) =>
     toast({
-      title: "That did not work",
+      title: tr("That did not work"),
       description: errorMessage(error),
       tone: "error",
     });
@@ -78,7 +79,7 @@ export function VibesPanel({ onClose }: { onClose: () => void }) {
     onSuccess: () => {
       setMenuOpen(false);
       refreshVibes();
-      toast({ title: "You will not be shown that again.", tone: "success" });
+      toast({ title: tr("You will not be shown that again."), tone: "success" });
     },
     onError: trouble,
   });
@@ -87,7 +88,7 @@ export function VibesPanel({ onClose }: { onClose: () => void }) {
     onSuccess: () => {
       setMenuOpen(false);
       refreshVibes();
-      toast({ title: "Fewer of these from now on.", tone: "success" });
+      toast({ title: tr("Fewer of these from now on."), tone: "success" });
     },
     onError: trouble,
   });
@@ -96,7 +97,7 @@ export function VibesPanel({ onClose }: { onClose: () => void }) {
     onSuccess: () => {
       setMenuOpen(false);
       refreshVibes();
-      toast({ title: "Nothing more from them.", tone: "success" });
+      toast({ title: tr("Nothing more from them."), tone: "success" });
     },
     onError: trouble,
   });
@@ -194,7 +195,7 @@ export function VibesPanel({ onClose }: { onClose: () => void }) {
           ref={scroller}
           tabIndex={0}
           role="region"
-          aria-label="Vibes"
+          aria-label={tr("Vibes")}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
               event.preventDefault();
@@ -245,7 +246,7 @@ export function VibesPanel({ onClose }: { onClose: () => void }) {
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close Vibes" title="Close Vibes"
+          aria-label={tr("Close Vibes")} title={tr("Close Vibes")}
           className={cn(
             "pointer-events-auto flex size-9 items-center justify-center rounded-full text-white transition hover:bg-white/10 active:scale-95",
             FLOAT,
@@ -255,15 +256,15 @@ export function VibesPanel({ onClose }: { onClose: () => void }) {
         </button>
         <div className="pointer-events-none min-w-0 flex-1 ps-1">
           <p className={cn("truncate text-[16px] font-extrabold tracking-[-0.15px]", FLOAT)}>
-            Vibes
+            {tr("Vibes")}
           </p>
         </div>
         {current ? (
           <button
             type="button"
             onClick={() => setMenuOpen((value) => !value)}
-            aria-label="More"
-            title="More"
+            aria-label={tr("More")}
+            title={tr("More")}
             aria-expanded={menuOpen}
             className={cn(
               "pointer-events-auto flex size-9 items-center justify-center rounded-full text-white transition hover:bg-white/10 active:scale-95",
@@ -278,7 +279,7 @@ export function VibesPanel({ onClose }: { onClose: () => void }) {
           <>
             <button
               type="button"
-              aria-label="Close the menu" title="Close the menu"
+              aria-label={tr("Close the menu")} title={tr("Close the menu")}
               onClick={() => setMenuOpen(false)}
               className="pointer-events-auto fixed inset-0 z-40 cursor-default"
             />
@@ -319,18 +320,18 @@ export function VibesPanel({ onClose }: { onClose: () => void }) {
         </div>
       ) : isError ? (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 px-8 text-center">
-          <p className="text-[12.5px] font-bold text-white">Could not load Vibes.</p>
+          <p className="text-[12.5px] font-bold text-white">{tr("Could not load Vibes.")}</p>
           <button
             type="button"
             onClick={() => void refetch()}
             className="rounded-full bg-white px-4 py-1.5 text-[11px] font-bold text-black"
           >
-            Try again
+            {tr("Try again")}
           </button>
         </div>
       ) : !vibes.length ? (
         <div className="absolute inset-0 flex items-center justify-center px-8 text-center text-[12px] text-white/70">
-          No Vibes yet.
+          {tr("No Vibes yet.")}
         </div>
       ) : null}
 

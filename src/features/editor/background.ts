@@ -14,6 +14,17 @@ export function paintBackground(context: CanvasRenderingContext2D, value: string
       image.decoding = "async";
       image.src = background;
       cache.set(background, image);
+      while (cache.size > BACKGROUND_CACHE_LIMIT) {
+        const oldest = cache.keys().next().value;
+        if (oldest === undefined) break;
+        cache.delete(oldest);
+      }
+    } else {
+      // Refresh hits so the active background is least-recently-used last;
+      // otherwise a frequently previewed image can be evicted while the user
+      // cycles through other persisted backgrounds.
+      cache.delete(background);
+      cache.set(background, image);
     }
     if (image.complete && image.naturalWidth > 0 && image.naturalHeight > 0) {
       const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
@@ -38,4 +49,12 @@ export function paintBackground(context: CanvasRenderingContext2D, value: string
   context.fillRect(0, 0, width, height);
 }
 
+// Background images are persisted as data URLs. Keep only a small insertion-
+// ordered window so repeatedly trying covers/backgrounds cannot retain every
+// decoded image for the lifetime of the editor.
+const BACKGROUND_CACHE_LIMIT = 8;
 const backgroundImageCache = new Map<string, HTMLImageElement>();
+
+export function clearBackgroundImageCache(): void {
+  backgroundImageCache.clear();
+}

@@ -25,6 +25,7 @@ import {
   wornOf,
 } from "@/features/sparks/model";
 import type { Spark, UserCard } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 /**
  * The card's own page, fetched when somebody asks for it.
@@ -277,13 +278,13 @@ export function SparkSheet({
           }}
         >
           <Sparkles className="size-[15px] shrink-0" aria-hidden />
-          <span className="truncate">Add to Moments</span>
+          <span className="truncate">{tr("Add to Moments")}</span>
         </button>
       </div>
 
       <div className="mt-4 border-t border-line/70 pt-4">
         <p className="text-[10.5px] font-extrabold uppercase tracking-[0.08em] text-dim">
-          The ladder
+          {tr("The ladder")}
         </p>
         <div className="mt-3 flex items-start">
           {AWARDS.map((award) => {
@@ -340,7 +341,7 @@ export function SparkSheet({
             />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-[13.5px] font-extrabold">Hide this Spark</p>
+            <p className="text-[13.5px] font-extrabold">{tr("Hide this Spark")}</p>
             <p className="mt-0.5 text-[11.5px] leading-[1.4] text-dim transition-colors duration-300">
               {current.off
                 ? "Hidden for you alone — it keeps counting for both, and nothing breaks"
@@ -432,7 +433,7 @@ export function SparkSheet({
             type="button"
             onClick={onClose}
             className="flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink active:scale-95"
-            aria-label="Close Spark" title="Close Spark"
+            aria-label={tr("Close Spark")} title={tr("Close Spark")}
           >
             <X className="size-5" />
           </button>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addTimelineMarker, createMultiTrackTimeline, moveTimelineSelection, removeTimelineMarker, rippleDeleteTimelineSelection, rippleTimelineSelection, selectTimelineClips, setTimelineRange, snapTimelineTime, timelineGaps, timelineRows } from "./multiTrackTimeline";
+import { addTimelineMarker, createMultiTrackTimeline, deleteTimelineTrack, moveTimelineSelection, removeTimelineMarker, rippleDeleteTimelineSelection, rippleTimelineSelection, selectTimelineClips, setTimelineRange, snapTimelineTime, timelineGaps, timelineRows } from "./multiTrackTimeline";
 import type { StudioProject } from "./projectState";
 
 const project = (): StudioProject => {
@@ -34,6 +34,14 @@ describe("active multi-track timeline state", () => {
     expect(selectTimelineClips(state, ["one", "missing"]).selectedClipIds).toEqual(["one"]);
     expect(selectTimelineClips(state, ["one"], true).selectedClipIds).toEqual(["one"]);
   });
+  it("deletes only empty tracks and compacts remaining order", () => {
+    const base = project();
+    const custom = { id: "custom-empty", kind: "visual" as const, order: 2, hidden: false, muted: false, solo: false, locked: false };
+    const next = deleteTimelineTrack({ ...base, composition: { ...base.composition, tracks: [...base.composition.tracks, custom] } }, custom.id);
+    expect(next.composition.tracks.map(track => [track.id, track.order])).toEqual([["v", 0], ["a", 1]]);
+    expect(() => deleteTimelineTrack(base, "v")).toThrow("Built-in tracks");
+    expect(() => deleteTimelineTrack({ ...base, composition: { ...base.composition, tracks: [...base.composition.tracks, { ...custom, locked: true }] } }, custom.id)).toThrow("Unlock");
+  });
   it("normalizes restored selection, track and playhead state", () => {
     const state = createMultiTrackTimeline(project(), { selectedClipIds: ["one", "one", "missing"], selectedTrackId: "missing", playhead: 99, zoom: Number.NaN });
     expect(state.selectedClipIds).toEqual(["one"]);
@@ -60,11 +68,19 @@ describe("active multi-track timeline state", () => {
     expect(timelineGaps(shifted, "v")).toEqual([{ trackId: "v", start: 0, end: 1.25, duration: 1.25 }]);
   });
   it("snaps selected clips to nearby edges while preserving immutable state", () => {
-    const initial = createMultiTrackTimeline(project(), { selectedClipIds: ["one"] });
+    const base = project();
+    const target = { ...base.composition.clips[0], id: "target", start: 2 };
+    const initial = createMultiTrackTimeline({ ...base, composition: { ...base.composition, clips: [base.composition.clips[0], target] } }, { selectedClipIds: ["one"] });
     const moved = moveTimelineSelection(initial, "v", 1.96);
     expect(moved.project.composition.clips[0].start).toBe(2);
     expect(initial.project.composition.clips[0].start).toBe(0);
     expect(snapTimelineTime(initial.project, 1.96, .1)).toBe(2);
+  });
+  it("does not snap a moving clip to its own edges", () => {
+    const initial = createMultiTrackTimeline(project(), { selectedClipIds: ["one"] });
+    const moved = moveTimelineSelection(initial, "v", 2.04, .08);
+    expect(moved.project.composition.clips[0].start).toBeCloseTo(2.04);
+    expect(snapTimelineTime(initial.project, 2.04, .08, new Set(["one"]))).toBeCloseTo(2.04);
   });
   it("supports intentional unsnapped cross-track movement", () => {
     const initial = createMultiTrackTimeline(project(), { selectedClipIds: ["one"], snapping: false });
@@ -146,6 +162,25 @@ describe("active multi-track timeline state", () => {
     const next = rippleDeleteTimelineSelection({ ...initial, selectedClipIds: ["remove"] });
     expect(next.project.composition.clips.find(item => item.id === "after")?.start).toBe(2.5);
     expect(next.project.composition.transitions).toEqual([]);
+  });
+
+  it("shifts a surviving transition with both ripple-shifted endpoints", () => {
+    const base = project();
+    const template = base.composition.clips[0];
+    const initial = createMultiTrackTimeline({
+      ...base,
+      composition: {
+        ...base.composition,
+        clips: [
+          { ...template, id: "remove", duration: 1 },
+          { ...template, id: "out", start: 2, duration: 2 },
+          { ...template, id: "in", start: 3, duration: 2 },
+        ],
+        transitions: [{ id: "t", outgoingId: "out", incomingId: "in", start: 3, duration: .5, kind: "dissolve" }],
+      },
+    });
+    const next = rippleDeleteTimelineSelection({ ...initial, selectedClipIds: ["remove"] });
+    expect(next.project.composition.transitions).toEqual([{ id: "t", outgoingId: "out", incomingId: "in", start: 2, duration: .5, kind: "dissolve" }]);
   });
 
   it("applies linked-group policy only to explicit group members", () => {

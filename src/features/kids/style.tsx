@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ChevronLeft, Clock3, Star, Trophy } from "lucide-react";
 import { KID_LAST_LEVEL, clampLevel } from "@/features/kids/tuning";
+import { tr } from "@/i18n/live";
 
 export const LOOK = {
   sky: "#DDF1FF",
@@ -54,7 +55,7 @@ export const KID_PALETTE = [
 ];
 
 export function kidHeading(
-  size: number,
+  size: number | string,
   color: string = KID.ink,
   extra?: CSSProperties,
 ): CSSProperties {
@@ -70,7 +71,7 @@ export function kidHeading(
 }
 
 export function lookHeading(
-  size: number,
+  size: number | string,
   color: string = LOOK.ink,
   extra?: CSSProperties,
 ): CSSProperties {
@@ -149,8 +150,8 @@ export function KidsBar({
       <button
         type="button"
         onClick={onBack}
-        aria-label="Back"
-        title="Back"
+        aria-label={tr("Back")}
+        title={tr("Back")}
         className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 focus-visible:outline-none focus-visible:ring-2"
         style={{ borderColor: KID.line, background: KID.card, color: KID.ink }}
       >
@@ -160,6 +161,30 @@ export function KidsBar({
         {title}
       </h1>
       <span className="flex shrink-0 items-center">{actions}</span>
+    </div>
+  );
+}
+
+export function KidsShell({
+  children,
+  className = "",
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div className="min-h-dvh" style={{ background: KID.sky }}>
+      <div className={`mx-auto w-full max-w-[1560px] px-3 pb-10 sm:px-5 lg:px-7 ${className}`}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export function KidsMat({ children }: { children: ReactNode }) {
+  return (
+    <div className="mt-1 flex min-h-[calc(100dvh-8.5rem)] flex-col rounded-[28px] bg-white p-3 sm:p-5 lg:p-6">
+      {children}
     </div>
   );
 }
@@ -278,12 +303,12 @@ export function KidWinPanel({
           <KidsStars stars={stars} size={34} />
         </div>
         <p className="mt-1" style={kidHeading(15, KID.quiet)}>
-          {stars} of 3 stars
+          {stars} {tr("of 3 stars")}
         </p>
         {detail ? <div className="mt-2">{detail}</div> : null}
         <div className="mt-4 flex w-full max-w-[260px] flex-col items-stretch gap-2">
           {last ? (
-            <p style={kidHeading(22, KID.right)}>Every level done!</p>
+            <p style={kidHeading(22, KID.right)}>{tr("Every level done!")}</p>
           ) : nextOpen ? (
             <button
               type="button"
@@ -291,7 +316,7 @@ export function KidWinPanel({
               className="flex min-h-[52px] items-center justify-center rounded-full px-6 focus-visible:outline-none focus-visible:ring-2"
               style={{ ...kidHeading(18, "#FFFFFF"), background: KID.blue }}
             >
-              Next level
+              {tr("Next level")}
             </button>
           ) : null}
           <button
@@ -300,7 +325,7 @@ export function KidWinPanel({
             className="flex min-h-[48px] items-center justify-center rounded-full border-2 px-6 focus-visible:outline-none focus-visible:ring-2"
             style={{ ...kidHeading(17), borderColor: KID.line, background: KID.card }}
           >
-            Play again
+            {tr("Play again")}
           </button>
           <button
             type="button"
@@ -308,7 +333,7 @@ export function KidWinPanel({
             className="min-h-[44px] rounded-full px-6 focus-visible:outline-none focus-visible:ring-2"
             style={kidHeading(16, KID.blue)}
           >
-            All levels
+            {tr("All levels")}
           </button>
         </div>
       </div>
@@ -333,7 +358,7 @@ export function KidOutOfTime({
           Time&apos;s up
         </p>
         <p className="mt-1.5" style={kidHeading(16, KID.quiet)}>
-          Try again — nothing is lost.
+          {tr("Try again — nothing is lost.")}
         </p>
         <div className="mt-4 flex flex-col items-stretch gap-2">
           <button
@@ -342,7 +367,7 @@ export function KidOutOfTime({
             className="flex min-h-[52px] items-center justify-center rounded-full px-8 text-white focus-visible:outline-none focus-visible:ring-2"
             style={{ ...kidHeading(18, "#FFFFFF"), background: KID.blue }}
           >
-            Play again
+            {tr("Play again")}
           </button>
           <button
             type="button"
@@ -350,7 +375,7 @@ export function KidOutOfTime({
             className="min-h-[44px] rounded-full px-6 focus-visible:outline-none focus-visible:ring-2"
             style={kidHeading(16, KID.blue)}
           >
-            All levels
+            {tr("All levels")}
           </button>
         </div>
       </div>
@@ -399,7 +424,7 @@ export function KidPill({
 export function KidProgressLine({ done, total }: { done: number; total: number }) {
   return (
     <span style={kidHeading(15, KID.quiet)}>
-      {done} of {total}
+      {done} {tr("of")} {total}
     </span>
   );
 }

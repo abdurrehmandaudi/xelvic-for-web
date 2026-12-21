@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/useToast";
 import { dropsService } from "@/services/drops.service";
 import type { Drop } from "@/types/api";
 import { dropIsPicture, dropIsSound, dropIsVibe, dropStill } from "./model";
+import { tr } from "@/i18n/live";
 
 /**
  * A second thought about one's own post — the words and what it says about
@@ -35,7 +36,7 @@ import { dropIsPicture, dropIsSound, dropIsVibe, dropStill } from "./model";
 
 /** The shelves a sound may be filed under — `kSoundKinds` in `drop_post.dart`. */
 const SOUND_KINDS: { key: string; label: string }[] = [
-  { key: "general", label: "Audio" },
+  { key: "general", label: "Wave" },
   { key: "music", label: "Music" },
   { key: "podcast", label: "Podcast" },
   { key: "news", label: "News" },
@@ -53,7 +54,7 @@ const SOUND_KINDS: { key: string; label: string }[] = [
 function editTitle(drop: Drop | null): string {
   if (!drop) return "Edit";
   if (dropIsVibe(drop)) return "Edit Vibe";
-  if (dropIsSound(drop)) return "Edit audio";
+  if (dropIsSound(drop)) return "Edit Wave";
   if (drop.kind === "text") return "Edit note";
   return "Edit drop";
 }
@@ -190,7 +191,7 @@ export function EditDrop({
     try {
       const answer = await dropsService.edit(base, drop.id, payload);
       const fresh = ("vibe" in answer ? answer.vibe : answer.drop)!;
-      toast({ title: "Saved.", tone: "success" });
+      toast({ title: tr("Saved."), tone: "success" });
       onSaved?.(fresh);
       onClose();
     } catch (error) {
@@ -251,11 +252,11 @@ export function EditDrop({
             </div>
           ) : dropIsPicture(drop) ? (
             <p className="flex items-center gap-2 text-[12px] text-dim">
-              <ImageIcon className="size-4" aria-hidden /> The picture stays as it is.
+              <ImageIcon className="size-4" aria-hidden /> {tr("The picture stays as it is.")}
             </p>
           ) : drop.kind === "text" ? null : (
             <p className="flex items-center gap-2 text-[12px] text-dim">
-              <Clapperboard className="size-4" aria-hidden /> What this is stays as it is.
+              <Clapperboard className="size-4" aria-hidden /> {tr("What this is stays as it is.")}
             </p>
           )}
 
@@ -264,17 +265,17 @@ export function EditDrop({
           {dropIsSound(drop) ? (
             <>
               <label className="block">
-                <span className="mb-[0.45rem] block text-[0.78rem] font-bold tracking-[0.01em] text-dim">Name</span>
+                <span className="mb-[0.45rem] block text-[0.78rem] font-bold tracking-[0.01em] text-dim">{tr("Name")}</span>
                 <input
                   value={title}
                   onChange={(event) => setTitle(event.target.value)}
                   maxLength={140}
-                  placeholder="What is it called?"
+                  placeholder={tr("What is it called?")}
                   className="w-full rounded-control border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-10 py-2 text-[13px]"
                 />
               </label>
               <div>
-                <p className="mb-[0.45rem] block text-[0.78rem] font-bold tracking-[0.01em] text-dim">Category</p>
+                <p className="mb-[0.45rem] block text-[0.78rem] font-bold tracking-[0.01em] text-dim">{tr("Category")}</p>
                 <div className="mt-1.5 flex flex-wrap gap-2">
                   {SOUND_KINDS.map((kind) => {
                     const on = soundKind === kind.key;
@@ -301,13 +302,13 @@ export function EditDrop({
           ) : null}
 
           <label className="block">
-            <span className="mb-[0.45rem] block text-[0.78rem] font-bold tracking-[0.01em] text-dim">Words</span>
+            <span className="mb-[0.45rem] block text-[0.78rem] font-bold tracking-[0.01em] text-dim">{tr("Words")}</span>
             <textarea
               value={body}
               onChange={(event) => setBody(event.target.value)}
               rows={4}
               maxLength={4000}
-              placeholder="Say something"
+              placeholder={tr("Say something")}
               className="w-full rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-[96px] resize-y text-[14px] leading-6"
             />
             <span className="mt-1 block text-end text-[10px] text-dim">{body.length}/4000</span>
@@ -316,13 +317,13 @@ export function EditDrop({
           {editsPlace(drop) ? (
             <label className="block">
               <span className="mb-[0.45rem] block text-[0.78rem] font-bold tracking-[0.01em] text-dim">
-                Place <span className="font-normal opacity-60">optional</span>
+                {tr("Place")} <span className="font-normal opacity-60">{tr("optional")}</span>
               </span>
               <input
                 value={place}
                 onChange={(event) => setPlace(event.target.value)}
                 maxLength={60}
-                placeholder="Where was this?"
+                placeholder={tr("Where was this?")}
                 className="w-full rounded-control border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-10 py-2 text-[13px]"
               />
             </label>
@@ -359,10 +360,10 @@ export function EditDrop({
 
           <div className="flex justify-end gap-2 pt-1">
             <Button variant="ghost" size="sm" onClick={onClose} disabled={busy}>
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button size="sm" loading={busy} onClick={() => void save()}>
-              Save
+              {tr("Save")}
             </Button>
           </div>
         </div>

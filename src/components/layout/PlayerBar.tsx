@@ -20,6 +20,7 @@ import { seedOf, waveShape } from "@/features/audio/parts";
 import { cn } from "@/utils/cn";
 import { duration } from "@/utils/format";
 import { usePlayer } from "@/hooks/usePlayer";
+import { tr } from "@/i18n/live";
 
 const QUIET =
   "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40";
@@ -108,7 +109,7 @@ export function PlayerBar({
       value={Math.min(player.time, total)}
       onChange={(event) => player.seek(Number(event.target.value))}
       disabled={!total}
-      aria-label="Seek" title="Seek"
+      aria-label={tr("Seek")} title={tr("Seek")}
       aria-valuetext={`${duration(player.time)} of ${duration(total)}`}
       className="range-line h-4 min-w-0 flex-1 disabled:cursor-not-allowed"
       style={seekStyle}
@@ -124,7 +125,7 @@ export function PlayerBar({
       value={Math.min(player.time, total)}
       onChange={(event) => player.seek(Number(event.target.value))}
       disabled={!total}
-      aria-label="Seek" title="Seek"
+      aria-label={tr("Seek")} title={tr("Seek")}
       aria-valuetext={`${duration(player.time)} of ${duration(total)}`}
       className="range-theme h-1 min-w-0 flex-1 rounded-full disabled:cursor-not-allowed"
       style={{
@@ -210,7 +211,7 @@ export function PlayerBar({
         onPointerCancel={() => {
           grab.current = null;
         }}
-        aria-label="Floating player"
+        aria-label={tr("Floating player")}
       >
         <div className="flex items-center gap-3">
           {cover("size-10", "rounded-[8px]")}
@@ -231,7 +232,7 @@ export function PlayerBar({
               type="button"
               className={cn(QUIET, "size-7")}
               onClick={() => setMode("bar")}
-              aria-label="Put the player back" title="Put the player back"
+              aria-label={tr("Put the player back")} title={tr("Put the player back")}
             >
               <Minimize2 className="size-3.5" />
             </button>
@@ -239,7 +240,7 @@ export function PlayerBar({
               type="button"
               className={cn(QUIET, "size-7")}
               onClick={player.close}
-              aria-label="Close player" title="Close player"
+              aria-label={tr("Close player")} title={tr("Close player")}
             >
               <X className="size-4" />
             </button>
@@ -260,7 +261,7 @@ export function PlayerBar({
           <button
             type="button"
             onClick={player.toggleShuffle}
-            aria-label="Shuffle" title="Shuffle"
+            aria-label={tr("Shuffle")} title={tr("Shuffle")}
             aria-pressed={player.shuffle}
             className={cn(
               QUIET,
@@ -276,7 +277,7 @@ export function PlayerBar({
               type="button"
               className={cn(QUIET, "size-8")}
               onClick={player.previous}
-              aria-label="Previous track" title="Previous track"
+              aria-label={tr("Previous track")} title={tr("Previous track")}
             >
               <SkipBack className="size-[15px] fill-current" />
             </button>
@@ -285,7 +286,7 @@ export function PlayerBar({
               type="button"
               className={cn(QUIET, "size-8")}
               onClick={player.next}
-              aria-label="Next track" title="Next track"
+              aria-label={tr("Next track")} title={tr("Next track")}
             >
               <SkipForward className="size-[15px] fill-current" />
             </button>
@@ -293,7 +294,7 @@ export function PlayerBar({
           <button
             type="button"
             onClick={player.toggleRepeat}
-            aria-label="Repeat" title="Repeat"
+            aria-label={tr("Repeat")} title={tr("Repeat")}
             aria-pressed={player.repeat}
             className={cn(
               QUIET,
@@ -337,7 +338,7 @@ export function PlayerBar({
             type="button"
             className={cn(QUIET, "size-8")}
             onClick={player.close}
-            aria-label="Close player" title="Close player"
+            aria-label={tr("Close player")} title={tr("Close player")}
           >
             <X className="size-3.5" />
           </button>
@@ -426,7 +427,7 @@ export function PlayerBar({
           <button
             type="button"
             onClick={player.toggleShuffle}
-            aria-label="Shuffle" title="Shuffle"
+            aria-label={tr("Shuffle")} title={tr("Shuffle")}
             aria-pressed={player.shuffle}
             className={cn(
               QUIET,
@@ -440,7 +441,7 @@ export function PlayerBar({
           <button
             type="button"
             onClick={player.previous}
-            aria-label="Previous track" title="Previous track"
+            aria-label={tr("Previous track")} title={tr("Previous track")}
             className={cn(QUIET, "size-9")}
           >
             <SkipBack className="size-4 fill-current" />
@@ -449,7 +450,7 @@ export function PlayerBar({
           <button
             type="button"
             onClick={player.next}
-            aria-label="Next track" title="Next track"
+            aria-label={tr("Next track")} title={tr("Next track")}
             className={cn(QUIET, "size-9")}
           >
             <SkipForward className="size-4 fill-current" />
@@ -457,7 +458,7 @@ export function PlayerBar({
           <button
             type="button"
             onClick={player.toggleRepeat}
-            aria-label="Repeat" title="Repeat"
+            aria-label={tr("Repeat")} title={tr("Repeat")}
             aria-pressed={player.repeat}
             className={cn(
               QUIET,
@@ -492,7 +493,7 @@ export function PlayerBar({
                 if (next > 0) lastVolume.current = next;
                 player.setVolume(next);
               }}
-              aria-label="Volume" title="Volume"
+              aria-label={tr("Volume")} title={tr("Volume")}
               className="range-theme ml-1.5 h-1 w-0 min-w-0 rounded-full opacity-0 transition-[width,opacity] duration-200 ease-out group-hover/volume:w-20 group-hover/volume:opacity-100 group-focus-within/volume:w-20 group-focus-within/volume:opacity-100"
               style={volumeStyle}
             />
@@ -503,7 +504,7 @@ export function PlayerBar({
             type="button"
             className={cn(QUIET, "size-8")}
             onClick={player.close}
-            aria-label="Close player" title="Close player"
+            aria-label={tr("Close player")} title={tr("Close player")}
           >
             <X className="size-4" />
           </button>

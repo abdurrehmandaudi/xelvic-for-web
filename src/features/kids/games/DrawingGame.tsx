@@ -20,6 +20,7 @@ import { KID, KID_PALETTE, KidSticker, kidHeading } from "@/features/kids/style"
 import { drawingPlan, drawingStars, worldOf } from "@/features/kids/tuning";
 import { KID_DRAW_STAMPS } from "@/features/kids/art";
 import type { KidGameProps } from "@/features/kids/games/types";
+import { tr } from "@/i18n/live";
 
 interface Point {
   x: number;
@@ -383,7 +384,7 @@ function DrawingBoard({ level, onFinish, onTimeout }: KidGameProps) {
           className="inline-flex rounded-full px-3.5 py-[7px]"
           style={{ background: KID.card, ...kidHeading(16) }}
         >
-          On the line: {percent}%
+          {tr("On the line:")} {percent}%
         </span>
       ),
       seed: WIN_SEED,
@@ -437,7 +438,7 @@ function DrawingBoard({ level, onFinish, onTimeout }: KidGameProps) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-[560px] px-3 pb-6">
+    <div className="mx-auto flex w-full max-w-[880px] flex-1 flex-col justify-center px-2 pb-2">
       {mode === "trace" ? (
         <p className="text-center" style={kidHeading(22)}>
           {TRACE_ASK}
@@ -447,8 +448,8 @@ function DrawingBoard({ level, onFinish, onTimeout }: KidGameProps) {
           <button
             type="button"
             onClick={() => setMode("trace")}
-            aria-label="Back"
-            title="Back"
+            aria-label={tr("Back")}
+            title={tr("Back")}
             className="grid size-11 shrink-0 place-items-center rounded-full border-2 focus-visible:outline-none focus-visible:ring-2"
             style={{
               borderColor: KID.line,
@@ -544,7 +545,7 @@ function DrawingBoard({ level, onFinish, onTimeout }: KidGameProps) {
                 style={{ width: `${coverage * 100}%`, background: KID.blue }}
               />
             </div>
-            <span style={kidHeading(15, KID.quiet)}>On the line: {percent}%</span>
+            <span style={kidHeading(15, KID.quiet)}>{tr("On the line:")} {percent}%</span>
           </div>
 
           <div className="mt-2 flex gap-2.5">

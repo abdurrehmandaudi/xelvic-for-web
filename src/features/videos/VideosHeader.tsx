@@ -16,6 +16,7 @@ import { DropComposer } from "@/features/drops/DropComposer";
 import { cn } from "@/utils/cn";
 import { SearchSuggest } from "./SearchSuggest";
 import type { Drop } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 export const VIDEOS_SHELL = "mx-auto w-full max-w-[1600px] px-4 md:px-6";
 
@@ -78,7 +79,7 @@ export function VideosHeader({
           to="/videos"
           className="flex-none text-[22px] font-semibold tracking-[-0.02em] transition-opacity hover:opacity-80"
         >
-          Videos
+          {tr("Flicks")}
         </Link>
 
         <SearchSuggest
@@ -120,8 +121,8 @@ export function VideosHeader({
           ) : null}
           <Link
             to="/videos/watch-later"
-            aria-label="Watch later"
-            title="Watch later"
+            aria-label={tr("Watch later")}
+            title={tr("Watch later")}
             className={ICON_BUTTON}
           >
             <Clock className="size-[19px]" aria-hidden />
@@ -129,12 +130,12 @@ export function VideosHeader({
           <button
             type="button"
             onClick={() => setCreateOpen(true)}
-            aria-label="Create" title="Create"
+            aria-label={tr("Create")} title={tr("Create")}
             aria-haspopup="dialog"
             className={CREATE_BUTTON}
           >
             <Plus className="size-[18px]" aria-hidden />
-            <span className="relative -top-[1px] hidden sm:inline">Create</span>
+            <span className="relative -top-[1px] hidden sm:inline">{tr("Create")}</span>
           </button>
         </div>
       </div>
@@ -144,7 +145,7 @@ export function VideosHeader({
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Create"
+        title={tr("Create")}
         size="sm"
       >
         <div className="p-1.5 pb-2.5">
@@ -159,8 +160,8 @@ export function VideosHeader({
           />
           <CreateDoor
             icon={<Video className="size-[18px]" />}
-            label="Video"
-            line="A clip for the Videos tab."
+            label="Flick"
+            line="A clip for the Flicks tab."
             onClick={() => {
               setCreateOpen(false);
               setComposer("video");

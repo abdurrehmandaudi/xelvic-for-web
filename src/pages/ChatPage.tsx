@@ -174,6 +174,7 @@ import {
   type LinkPreview,
 } from "@/services/links.service";
 import { cachedThread } from "@/store/seed";
+import { patchDropLikes } from "@/store/likes";
 import { dropsService } from "@/services/drops.service";
 import { momentsService } from "@/services/moments.service";
 import {
@@ -224,6 +225,7 @@ import type {
   ThreadDetail,
   UserCard,
 } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 const REACTIONS = ["❤️", "😂", "🔥", "👍", "😮", "😢"];
 
@@ -602,7 +604,7 @@ function ChatDocument({
     } catch (error) {
       tab?.close();
       toast({
-        title: "Could not open that file.",
+        title: tr("Could not open that file."),
         description: errorMessage(error),
         tone: "error",
       });
@@ -656,12 +658,11 @@ function ChatDocument({
       // itself, so that is tried before anybody is told the save failed.
       if (!openDirect()) {
         toast({
-          title: "Could not save that file.",
+          title: tr("Could not save that file."),
           description: errorMessage(error),
           tone: "error",
         });
-      }
-    } finally {
+      }    } finally {
       setBusy(null);
     }
   }
@@ -678,8 +679,8 @@ function ChatDocument({
     wantSave.current = false;
     setBusy(null);
     toast({
-      title: "Could not save that file.",
-      description: "The download stopped before it reached the end.",
+      title: tr("Could not save that file."),
+      description: tr("The download stopped before it reached the end."),
       tone: "error",
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1105,10 +1106,10 @@ function SparkCard({
         </span>
         <span className="min-w-0">
           <span className="block text-[15px] font-bold text-ink">
-            A Spark for you
+            {tr("A Spark for you")}
           </span>
           <span className="block text-[12.5px] text-dim">
-            Tap to open · once only
+            {tr("Tap to open · once only")}
           </span>
         </span>
         {tail}
@@ -1230,7 +1231,7 @@ function ChatSoundCard({ drop, onOpen }: { drop: Drop; onOpen: () => void }) {
           <button
             type="button"
             onClick={onOpen}
-            aria-label="Open this sound" title="Open this sound"
+            aria-label={tr("Open this sound")} title={tr("Open this sound")}
             className="absolute inset-0 z-[1]"
           />
           <span className="pointer-events-none absolute inset-0 z-[2] bg-gradient-to-t from-black/85 via-black/20 to-black/10" />
@@ -1296,7 +1297,7 @@ function ChatSoundCard({ drop, onOpen }: { drop: Drop; onOpen: () => void }) {
             <button
               type="button"
               onClick={seek}
-              aria-label="Seek audio" title="Seek audio"
+              aria-label={tr("Seek audio")} title={tr("Seek audio")}
               className="flex h-9 min-w-0 flex-1 items-center gap-[2px]"
             >
               {bars.map((tall, index) => {
@@ -1428,7 +1429,7 @@ function ChatPhotoCard({
           onClick={onOpen}
           className="group relative block w-full overflow-hidden bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]"
           style={{ aspectRatio: `1 / ${shape}` }}
-          aria-label="Open this drop" title="Open this drop"
+          aria-label={tr("Open this drop")} title={tr("Open this drop")}
         >
           <AuthedImage
             src={source}
@@ -1505,7 +1506,7 @@ function ChatClipCard({
           onClick={onOpen}
           className="group relative block w-full overflow-hidden bg-[#08080c]"
           style={{ aspectRatio: `1 / ${shape}` }}
-          aria-label="Open this clip" title="Open this clip"
+          aria-label={tr("Open this clip")} title={tr("Open this clip")}
         >
           {poster ? (
             <AuthedImage
@@ -1669,7 +1670,7 @@ function ChatNoteCard({ drop, onOpen }: { drop: Drop; onOpen: () => void }) {
                 }
               }}
               className="relative block w-full cursor-pointer text-left"
-              aria-label="Open this note"
+              aria-label={tr("Open this note")}
             >
               {drop.title?.trim() ? (
                 <span className="relative line-clamp-2 pe-5 text-[15.5px] font-extrabold leading-[1.3] tracking-[-0.15px] text-ink">
@@ -1697,9 +1698,9 @@ function ChatNoteCard({ drop, onOpen }: { drop: Drop; onOpen: () => void }) {
                           onOpen();
                         }}
                         className="inline-flex items-center px-1.5 text-[11.5px] font-extrabold leading-[1.45] text-accent transition"
-                        aria-label="Open the full note" title="Open the full note"
+                        aria-label={tr("Open the full note")} title={tr("Open the full note")}
                       >
-                        More
+                        {tr("More")}
                       </button>
                     </>
                   ) : null}
@@ -1900,11 +1901,12 @@ function ChatDropCard({
       const response = await dropsService.like(base, dropId, next);
       setLiked(response.liked);
       setLikes(response.likes);
+      patchDropLikes(queryClient, dropId, response.likes, response.liked);
     } catch (error) {
       setLiked(!next);
       setLikes((value) => Math.max(0, value + (next ? -1 : 1)));
       toast({
-        title: "That like did not stick",
+        title: tr("That like did not stick"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -1997,7 +1999,7 @@ function ChatDropCard({
               type="button"
               onClick={() => setCommentsOpen(true)}
               className={act}
-              aria-label="Comments" title="Comments"
+              aria-label={tr("Comments")} title={tr("Comments")}
             >
               <FaRegCommentDots className="size-4" />
               {comments > 0 ? (
@@ -2008,7 +2010,7 @@ function ChatDropCard({
               type="button"
               onClick={openShare}
               className={act}
-              aria-label="Share" title="Share"
+              aria-label={tr("Share")} title={tr("Share")}
             >
               <FiShare2 className="size-4" />
               {drop.shares > 0 ? (
@@ -2019,7 +2021,7 @@ function ChatDropCard({
               type="button"
               onClick={onReply}
               className={cn(act, "ml-auto")}
-              aria-label="Ping" title="Ping"
+              aria-label={tr("Ping")} title={tr("Ping")}
             >
               <Reply className="size-4" />
             </button>
@@ -2083,9 +2085,9 @@ function SparkLookFrame({
     return (
       <div className="flex flex-col items-center gap-3 px-6 text-center">
         <Sparkles className="size-[34px] text-white/40" aria-hidden />
-        <p className="text-[15px] text-white/70">This Spark is gone.</p>
+        <p className="text-[15px] text-white/70">{tr("This Spark is gone.")}</p>
         <p className="text-[12.5px] text-white/40">
-          It was made to be seen once, and there is nothing left of it.
+          {tr("It was made to be seen once, and there is nothing left of it.")}
         </p>
       </div>
     );
@@ -2094,7 +2096,7 @@ function SparkLookFrame({
     return (
       <div
         className="flex flex-col items-center gap-[18px]"
-        aria-label="Loading Spark"
+        aria-label={tr("Loading Spark")}
       >
         <Sparkles className="size-[30px] text-white/25" aria-hidden />
         <Spinner className="size-[22px] text-white/55" />
@@ -2327,7 +2329,7 @@ function SparkViewer({
       className="fixed inset-0 z-[100] flex h-[100dvh] flex-col overflow-hidden bg-black text-white"
       role="dialog"
       aria-modal="true"
-      aria-label="A Spark"
+      aria-label={tr("A Spark")}
     >
       <div className="relative min-h-0 flex-1" onClick={advance}>
         <div className="absolute inset-0 flex items-center justify-center px-3">
@@ -2342,11 +2344,11 @@ function SparkViewer({
         <div className="pointer-events-none absolute left-[14px] top-[max(10px,env(safe-area-inset-top))] flex items-center gap-[7px]">
           <Sparkles className="size-[15px] text-white/70" aria-hidden />
           <span className="text-[13px] font-semibold tracking-[0.4px] text-white/70">
-            Spark
+            {tr("Spark")}
           </span>
           {looks.length > 1 ? (
             <span className="ml-1 text-[12.5px] font-semibold text-white/40">
-              {at + 1} of {looks.length}
+              {at + 1} {tr("of")} {looks.length}
             </span>
           ) : null}
         </div>
@@ -2357,7 +2359,7 @@ function SparkViewer({
             onClose();
           }}
           className="absolute right-2 top-[max(4px,env(safe-area-inset-top))] flex size-11 items-center justify-center rounded-full text-white transition hover:bg-white/10"
-          aria-label="Close Spark" title="Close Spark"
+          aria-label={tr("Close Spark")} title={tr("Close Spark")}
         >
           <X className="size-[22px]" />
         </button>
@@ -2399,7 +2401,7 @@ function SparkViewer({
             type="submit"
             disabled={!reply.trim() || sending}
             className="flex size-[44px] shrink-0 items-center justify-center rounded-full bg-accent text-white transition active:scale-95 disabled:bg-[color-mix(in_srgb,var(--accent)_35%,transparent)]"
-            aria-label="Send reply" title="Send reply"
+            aria-label={tr("Send reply")} title={tr("Send reply")}
           >
             {sending ? (
               <Spinner className="size-[18px] text-white/70" />
@@ -2453,7 +2455,7 @@ function SharedCard({
             {playlist.name || playlist.title || "A playlist"}
           </span>
           <span className="block text-[10px] text-dim">
-            {playlist.count ?? playlist.track_count ?? 0} tracks
+            {playlist.count ?? playlist.track_count ?? 0} {tr("tracks")}
             {playlist.owner ? ` · ${playlist.owner}` : ""}
           </span>
         </span>
@@ -2474,7 +2476,7 @@ function SharedCard({
             {room.title || "A live room"}
           </span>
           <span className="block text-[10px] text-dim">
-            {room.listeners ?? 0} listening
+            {room.listeners ?? 0} {tr("listening")}
           </span>
         </span>
       </Link>
@@ -2664,7 +2666,7 @@ function ChatTrackCard({
       </div>
       {on && player.failed ? (
         <p className="mt-1.5 text-[11.5px] text-[var(--bad)]">
-          Could not play that.
+          {tr("Could not play that.")}
         </p>
       ) : null}
     </div>
@@ -2705,7 +2707,7 @@ function ChatPersonCard({
         ) : null}
         {!person.deleted && person.isPrivate ? (
           <span className="mt-[3px] flex items-center gap-1 text-[10.5px] font-semibold text-dim">
-            <Lock className="size-3" aria-hidden /> Private
+            <Lock className="size-3" aria-hidden /> {tr("Private")}
           </span>
         ) : null}
       </span>
@@ -2797,7 +2799,7 @@ function ChatStoryCard({
       const { moments } = await momentsService.byUser(story.author);
       if (!moments?.length) {
         toast({
-          title: "Nothing up right now",
+          title: tr("Nothing up right now"),
           description: `@${story.author} has no day up.`,
           tone: "info",
         });
@@ -2807,7 +2809,7 @@ function ChatStoryCard({
       setViewing(true);
     } catch (error) {
       toast({
-        title: "Could not open that",
+        title: tr("Could not open that"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -2968,12 +2970,12 @@ function MomentQuote({
     try {
       const { moment } = await momentsService.detail(reference.id);
       if (!moment) {
-        toast({ title: "That moment is no longer up.", tone: "info" });
+        toast({ title: tr("That moment is no longer up."), tone: "info" });
         return;
       }
       setWalk([moment]);
     } catch {
-      toast({ title: "That moment is no longer up.", tone: "info" });
+      toast({ title: tr("That moment is no longer up."), tone: "info" });
     } finally {
       setBusy(false);
     }
@@ -3729,7 +3731,7 @@ function MessageBubble({
                   written here — one word above it, as the phone draws it. */}
                 {!deleted && message.payload?.forwarded ? (
                   <p className="mb-1 text-[11px] font-medium italic text-dim">
-                    Forwarded
+                    {tr("Forwarded")}
                   </p>
                 ) : null}
                 {reply ? (
@@ -3762,7 +3764,7 @@ function MessageBubble({
                 ) : null}
 
                 {deleted ? (
-                  <p className="italic">This was removed</p>
+                  <p className="italic">{tr("This was removed")}</p>
                 ) : (
                   <>
                     {framed ? (
@@ -3795,7 +3797,7 @@ function MessageBubble({
                           mediaCaption && "rounded-b-none",
                           !bare && "min-w-[210px]",
                         )}
-                        aria-label="Play clip" title="Play clip"
+                        aria-label={tr("Play clip")} title={tr("Play clip")}
                       >
                         <AuthedVideo
                           src={videoSrc}
@@ -3877,7 +3879,7 @@ function MessageBubble({
                                 {location.label}
                               </span>
                               <span className="block text-[10px] font-medium text-dim">
-                                Open in Maps
+                                {tr("Open in Maps")}
                               </span>
                             </span>
                           </a>
@@ -3910,11 +3912,11 @@ function MessageBubble({
                         </p>
                         {typeof message.payload?.answer === "string" ? (
                           <p className="mt-1 text-[10px] font-bold text-dim">
-                            Answered: {String(message.payload.answer)}
+                            {tr("Answered:")} {String(message.payload.answer)}
                           </p>
                         ) : (
                           <p className="mt-1 text-[10px] font-semibold text-dim">
-                            Waiting for an answer
+                            {tr("Waiting for an answer")}
                           </p>
                         )}
                       </div>
@@ -3984,10 +3986,10 @@ function MessageBubble({
                     message.kind !== "vanish_ask" ? (
                       sealedHere ? (
                         <p className="italic opacity-70">
-                          This message is encrypted for another device.
+                          {tr("This message is encrypted for another device.")}
                         </p>
                       ) : (
-                        <p className="opacity-60">Empty message</p>
+                        <p className="opacity-60">{tr("Empty message")}</p>
                       )
                     ) : null}
                   </>
@@ -4125,7 +4127,7 @@ function MessageBubble({
                   {clock(message.created_at)}
                 </span>
                 {message.edited_at ? (
-                  <span className="text-dim">Edited</span>
+                  <span className="text-dim">{tr("Edited")}</span>
                 ) : null}
                 {mine ? (
                   message.failed ? (
@@ -4140,7 +4142,7 @@ function MessageBubble({
                       }
                     >
                       <AlertCircle className="size-[11px]" />
-                      <span>Not sent</span>
+                      <span>{tr("Not sent")}</span>
                       {onRetry ? <RotateCcw className="size-[11px]" /> : null}
                     </button>
                   ) : (
@@ -4209,8 +4211,8 @@ function MessageBubble({
                           void onReact(person.emoji);
                           setWhoReacted(false);
                         }}
-                        aria-label="Remove my reaction"
-                        title="Remove my reaction"
+                        aria-label={tr("Remove my reaction")}
+                        title={tr("Remove my reaction")}
                         className="flex size-[30px] shrink-0 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--bad)_10%,transparent)] text-[var(--bad)] transition hover:bg-[color-mix(in_srgb,var(--bad)_18%,transparent)]"
                       >
                         <Trash2 className="size-[16px]" />
@@ -4411,7 +4413,7 @@ function MediaViewer({
           type="button"
           onClick={onClose}
           className="inline-flex size-10 flex-none items-center justify-center rounded-full text-white/80 transition hover:bg-white/10 hover:text-white"
-          aria-label="Close" title="Close"
+          aria-label={tr("Close")} title={tr("Close")}
         >
           <X className="size-6" />
         </button>
@@ -4422,7 +4424,7 @@ function MediaViewer({
             type="button"
             onClick={() => onAt((at + items.length - 1) % items.length)}
             className="absolute left-2 z-10 inline-flex size-11 items-center justify-center rounded-full bg-black/45 text-white transition hover:bg-black/65"
-            aria-label="Previous" title="Previous"
+            aria-label={tr("Previous")} title={tr("Previous")}
           >
             <ChevronLeft className="size-6" />
           </button>
@@ -4447,7 +4449,7 @@ function MediaViewer({
             type="button"
             onClick={() => onAt((at + 1) % items.length)}
             className="absolute right-2 z-10 inline-flex size-11 items-center justify-center rounded-full bg-black/45 text-white transition hover:bg-black/65"
-            aria-label="Next" title="Next"
+            aria-label={tr("Next")} title={tr("Next")}
           >
             <ChevronRight className="size-6" />
           </button>
@@ -4511,7 +4513,7 @@ function ThreadInfoPanel({
           type="button"
           onClick={onBack}
           className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -ml-1 shrink-0"
-          aria-label="Back to convo options" title="Back to convo options"
+          aria-label={tr("Back to convo options")} title={tr("Back to convo options")}
         >
           <ArrowLeft className="size-5" />
         </button>
@@ -4532,7 +4534,7 @@ function ThreadInfoPanel({
           type="button"
           onClick={onClose}
           className="flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink active:scale-95"
-          aria-label="Close convo details" title="Close convo details"
+          aria-label={tr("Close convo details")} title={tr("Close convo details")}
         >
           <X className="size-4" />
         </button>
@@ -4569,7 +4571,7 @@ function ThreadInfoPanel({
               {thread.vaulted ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] px-2 py-1 text-[9px] font-extrabold text-dim">
                   <Lock className="size-3" />
-                  Vaulted
+                  {tr("Vaulted")}
                 </span>
               ) : null}
             </div>
@@ -4589,7 +4591,7 @@ function ThreadInfoPanel({
               </div>
               <div className="rounded-[14px] border border-line bg-[color-mix(in_srgb,var(--card)_82%,transparent)] p-2.5">
                 <p className="text-[8.5px] font-extrabold uppercase tracking-[0.12em] text-dim">
-                  Disappearing
+                  {tr("Disappearing")}
                 </p>
                 <p
                   className={cn(
@@ -4611,10 +4613,9 @@ function ThreadInfoPanel({
                 <Users className="size-4" />
               </span>
               <div className="min-w-0 flex-1">
-                <h3 className="text-[12px] font-extrabold">People</h3>
+                <h3 className="text-[12px] font-extrabold">{tr("People")}</h3>
                 <p className="mt-0.5 text-[10px] text-dim">
-                  {memberCount} {memberCount === 1 ? "member" : "members"} in
-                  this group
+                  {memberCount} {memberCount === 1 ? "member" : "members"} {tr("in this group")}
                 </p>
               </div>
             </div>
@@ -4680,11 +4681,10 @@ function ThreadInfoPanel({
             </span>
             <div className="min-w-0">
               <p className="text-[11px] font-extrabold">
-                Need to change something?
+                {tr("Need to change something?")}
               </p>
               <p className="mt-1 text-[10px] leading-4 text-dim">
-                Mute, pin, the vault, wallpaper, the theme, disappearing
-                messages, and clearing live in options.
+                {tr("Mute, pin, the vault, wallpaper, the theme, disappearing messages, and clearing live in options.")}
               </p>
             </div>
           </div>
@@ -4696,7 +4696,7 @@ function ThreadInfoPanel({
             className="mt-3"
             icon={<MoreHorizontal className="size-4" />}
           >
-            Open convo options
+            {tr("Open convo options")}
           </Button>
         </section>
       </div>
@@ -4770,10 +4770,10 @@ function MessageOptions({
       });
       onChanged();
       onClose();
-      toast({ title: "Message edited", tone: "success" });
+      toast({ title: tr("Message edited"), tone: "success" });
     } catch (error) {
       toast({
-        title: "Could not edit that",
+        title: tr("Could not edit that"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -4804,13 +4804,13 @@ function MessageOptions({
       URL.revokeObjectURL(href);
       onClose();
       toast({
-        title: "Saved.",
-        description: "It is in this computer's downloads.",
+        title: tr("Saved."),
+        description: tr("It is in this computer's downloads."),
         tone: "success",
       });
     } catch (error) {
       toast({
-        title: "Could not get that file to keep.",
+        title: tr("Could not get that file to keep."),
         description: errorMessage(error),
         tone: "error",
       });
@@ -4821,7 +4821,7 @@ function MessageOptions({
 
   return (
     <>
-      <Modal open={open} onClose={onClose} title="Message options" size="sm">
+      <Modal open={open} onClose={onClose} title={tr("Message options")} size="sm">
         <p className="px-4 pb-1.5 pt-3 text-[11px] text-dim">
           {clock(message.created_at)}
         </p>
@@ -4845,10 +4845,10 @@ function MessageOptions({
                   type="button"
                   onClick={() => setEditing(false)}
                 >
-                  Cancel
+                  {tr("Cancel")}
                 </Button>
                 <Button size="sm" type="submit" loading={busy}>
-                  Save
+                  {tr("Save")}
                 </Button>
               </div>
             </form>
@@ -4936,8 +4936,8 @@ function MessageOptions({
                   onClick={() => {
                     onClose();
                     void navigator.clipboard.writeText(message.body).then(
-                      () => toast({ title: "Copied.", tone: "success" }),
-                      () => toast({ title: "Could not copy", tone: "error" }),
+                      () => toast({ title: tr("Copied."), tone: "success" }),
+                      () => toast({ title: tr("Could not copy"), tone: "error" }),
                     );
                   }}
                 />
@@ -5073,7 +5073,7 @@ function TrashSheet({
       });
     } catch (error) {
       toast({
-        title: "That message did not go",
+        title: tr("That message did not go"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -5289,12 +5289,12 @@ function PileHead({
         type="button"
         onClick={onClose}
         className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -ml-1"
-        aria-label="Done picking" title="Done picking"
+        aria-label={tr("Done picking")} title={tr("Done picking")}
       >
         <X className="size-5" />
       </button>
       <span className="min-w-0 flex-1 truncate text-[16px] font-bold tracking-[-0.2px]">
-        {picked} picked
+        {picked} {tr("picked")}
       </span>
       <button
         type="button"
@@ -5373,7 +5373,7 @@ function ForwardSheet({
       onClose();
     } catch (error) {
       toast({
-        title: "That forward did not land",
+        title: tr("That forward did not land"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -5386,7 +5386,7 @@ function ForwardSheet({
     <Modal
       open={open}
       onClose={onClose}
-      title="Share"
+      title={tr("Share")}
       description={
         messages.length === 1
           ? "Pick where a copy of this message goes."
@@ -5426,7 +5426,7 @@ function ForwardSheet({
         ) : !rows.length ? (
           <EmptyState
             icon={<Forward className="size-6" />}
-            title="No other convos"
+            title={tr("No other convos")}
             body="Start a conversation first, then share this message into it."
           />
         ) : (
@@ -5478,7 +5478,7 @@ function ForwardSheet({
 
         <div className="mt-4 flex items-center justify-end gap-2">
           <Button variant="secondary" size="sm" type="button" onClick={onClose}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button
             size="sm"
@@ -5526,7 +5526,7 @@ function MessageInfoSheet({
     <Modal
       open={open}
       onClose={onClose}
-      title="Message info"
+      title={tr("Message info")}
       description="Who has seen this message, straight from the server."
       size="sm"
     >
@@ -5607,7 +5607,7 @@ function MediaSheet({
     <Modal
       open={open}
       onClose={onClose}
-      title="Media and files"
+      title={tr("Media and files")}
       description="Everything shared in this convo, in one place."
       size="lg"
     >
@@ -5630,14 +5630,14 @@ function MediaSheet({
         ) : !media.data?.messages?.length ? (
           <EmptyState
             icon={<ImageIcon className="size-6" />}
-            title="Nothing shared yet"
+            title={tr("Nothing shared yet")}
             body="Pictures, clips, voice notes and files will collect here."
           />
         ) : (
           <>
             <div className="mb-3 flex items-center justify-between px-1">
               <p className="text-[10px] font-extrabold uppercase tracking-[0.13em] text-dim">
-                Shared here
+                {tr("Shared here")}
               </p>
               <span className="rounded-full bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] px-2 py-0.5 text-[9.5px] font-bold text-dim">
                 {media.data.messages.length}
@@ -6320,7 +6320,7 @@ export function ChatPage() {
       if (trouble) {
         if (staged.preview) URL.revokeObjectURL(staged.preview);
         toast({
-          title: "That file cannot be sent",
+          title: tr("That file cannot be sent"),
           description: trouble,
           tone: "error",
         });
@@ -6567,7 +6567,7 @@ export function ChatPage() {
       const reason = errorMessage(error);
       cache.markFailed(localId, reason);
       toast({
-        title: "Your message did not send",
+        title: tr("Your message did not send"),
         description: reason,
         tone: "error",
       });
@@ -6654,7 +6654,7 @@ export function ChatPage() {
         tone: "success",
       });
     } catch {
-      toast({ title: "Could not copy", tone: "error" });
+      toast({ title: tr("Could not copy"), tone: "error" });
     }
   }
 
@@ -6667,11 +6667,11 @@ export function ChatPage() {
         await chatService.removeMessage(threadId, message.id, false);
       }
       cache.remove(pileShipped.map((message) => message.id));
-      toast({ title: "Removed from your copy", tone: "success" });
+      toast({ title: tr("Removed from your copy"), tone: "success" });
       endSelect();
     } catch (error) {
       toast({
-        title: "That message did not go",
+        title: tr("That message did not go"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -6800,7 +6800,7 @@ export function ChatPage() {
       return true;
     } catch (error) {
       toast({
-        title: "Your reply did not send",
+        title: tr("Your reply did not send"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -6858,7 +6858,7 @@ export function ChatPage() {
     } catch (error) {
       cache.patch(message.id, was);
       toast({
-        title: "That reaction did not land",
+        title: tr("That reaction did not land"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -6872,7 +6872,7 @@ export function ChatPage() {
       cache.patch(message.id, { poll: response.poll });
     } catch (error) {
       toast({
-        title: "Your vote did not land",
+        title: tr("Your vote did not land"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -6972,7 +6972,7 @@ export function ChatPage() {
     if (!them) return;
     void callEngine.ring(them, kind).catch((error: unknown) => {
       toast({
-        title: "That call did not go through.",
+        title: tr("That call did not go through."),
         description: errorMessage(error),
         tone: "error",
       });
@@ -7002,8 +7002,7 @@ export function ChatPage() {
           />
           <div className="flex justify-center pb-5">
             <Button variant="secondary" onClick={() => navigate("/convo")}>
-              Back to Convo
-            </Button>
+              {tr("Back to Convo")}            </Button>
           </div>
         </div>
       </div>
@@ -7105,7 +7104,7 @@ export function ChatPage() {
                 type="button"
                 onClick={() => navigate("/convo")}
                 className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -ml-1 md:hidden"
-                aria-label="Back to convos" title="Back to convos"
+                aria-label={tr("Back to convos")} title={tr("Back to convos")}
               >
                 <ArrowLeft className="size-5" />
               </button>
@@ -7142,18 +7141,18 @@ export function ChatPage() {
                       <BadgeCheck
                         className="size-5 shrink-0 fill-[#1D9BF0] text-white"
                         strokeWidth={2.5}
-                        aria-label="Verified"
+                        aria-label={tr("Verified")}
                       />
                     ) : null}
                     {thread.vaulted ? (
-                      <Lock className="size-3 text-dim" aria-label="Vaulted"  />
+                      <Lock className="size-3 text-dim" aria-label={tr("Vaulted")}  />
                     ) : null}
                   </span>
                   {thread.kind === "group" ? (
                     <span className="mt-0.5 flex items-center gap-1 text-[10.5px] font-medium leading-4 text-dim">
                       <Users className="size-3" aria-hidden />
                       {thread.member_count ?? thread.members?.length ?? 0}{" "}
-                      members
+                      {tr("members")}
                     </span>
                   ) : null}
                 </span>
@@ -7165,8 +7164,8 @@ export function ChatPage() {
                       type="button"
                       className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
                       onClick={() => startCall("audio")}
-                      aria-label="Audio call"
-                      title="Audio call"
+                      aria-label={tr("Audio call")}
+                      title={tr("Audio call")}
                     >
                       <Phone className="size-[19px]" />
                     </button>
@@ -7174,8 +7173,8 @@ export function ChatPage() {
                       type="button"
                       className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
                       onClick={() => startCall("video")}
-                      aria-label="Video call"
-                      title="Video call"
+                      aria-label={tr("Video call")}
+                      title={tr("Video call")}
                     >
                       <Video className="size-[20px]" />
                     </button>
@@ -7194,7 +7193,7 @@ export function ChatPage() {
                   }}
                   aria-label={vibesOpen ? "Close Vibes" : "Open Vibes"}
                   aria-expanded={vibesOpen}
-                  title="Vibes"
+                  title={tr("Vibes")}
                 >
                   <Clapperboard className="size-[19px]" />
                 </button>
@@ -7211,9 +7210,9 @@ export function ChatPage() {
                     setVibesOpen(false);
                     setSheetOpen((open) => !open);
                   }}
-                  aria-label="Convo options"
+                  aria-label={tr("Convo options")}
                   aria-expanded={sheetOpen && !infoOpen}
-                  title="Convo options"
+                  title={tr("Convo options")}
                 >
                   <MoreHorizontal className="size-[20px]" />
                 </button>
@@ -7238,7 +7237,7 @@ export function ChatPage() {
                 }
               }}
               className="flex size-6 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink"
-              aria-label="Dismiss the agent note" title="Dismiss the agent note"
+              aria-label={tr("Dismiss the agent note")} title={tr("Dismiss the agent note")}
             >
               <X className="size-3.5" />
             </button>
@@ -7257,7 +7256,7 @@ export function ChatPage() {
                   : "bg-[color-mix(in_srgb,var(--ink)_4.5%,transparent)] text-dim hover:text-ink",
               )}
             >
-              All rooms
+              {tr("All rooms")}
             </button>
             {thread.channels.map((room) => (
               <button
@@ -7316,7 +7315,7 @@ export function ChatPage() {
                     <MessageCircle className="size-6" />
                   </span>
                   <h3 className="mt-4 text-[15px] font-extrabold tracking-tight">
-                    No messages in this room
+                    {tr("No messages in this room")}
                   </h3>
                   <p className="mt-1.5 text-[11.5px] leading-5 text-dim">
                     {thread.other
@@ -7346,13 +7345,13 @@ export function ChatPage() {
                     {thread.vanish_mode && thread.vanish_mode !== "off" ? (
                       <>
                         <Clock3 className="size-3" aria-hidden />
-                        Disappearing convo ·{" "}
+                        {tr("Disappearing convo ·")}{" "}
                         {vanishLabel(thread.vanish_mode, thread.vanish_days)}
                       </>
                     ) : (
                       <>
                         <Lock className="size-3" aria-hidden />
-                        This convo is encrypted
+                        {tr("This convo is encrypted")}
                       </>
                     )}
                   </div>
@@ -7490,7 +7489,7 @@ export function ChatPage() {
             type="button"
             onClick={scrollToBottom}
             className="absolute bottom-28 right-4 z-20 flex size-10 items-center justify-center rounded-full border border-[color-mix(in_srgb,var(--accent)_18%,var(--line))] bg-card text-accent shadow-[0_6px_20px_rgba(17,17,26,0.12)] transition hover:-translate-y-0.5"
-            aria-label="Jump to latest" title="Jump to latest"
+            aria-label={tr("Jump to latest")} title={tr("Jump to latest")}
           >
             <ChevronDown className="size-4" />
           </button>
@@ -7547,7 +7546,7 @@ export function ChatPage() {
                     <p className="flex items-center gap-1.5 text-[10px] font-extrabold text-accent">
                       <Reply className="size-4 shrink-0" />
                       <span className="truncate">
-                        Replying to{" "}
+                        {tr("Replying to")}{" "}
                         {personLabel(replyTo.sender)}
                       </span>
                     </p>
@@ -7561,7 +7560,7 @@ export function ChatPage() {
                     type="button"
                     onClick={() => setReplyTo(null)}
                     className="inline-flex flex-none items-center justify-center border border-transparent transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 active:scale-[0.94] !size-7 !rounded-full text-dim hover:text-ink"
-                    aria-label="Cancel reply" title="Cancel reply"
+                    aria-label={tr("Cancel reply")} title={tr("Cancel reply")}
                   >
                     <X className="size-5" />
                   </button>
@@ -7606,7 +7605,7 @@ export function ChatPage() {
                             </span>
                             <span className="block text-[9px] text-dim">
                               {Math.max(1, Math.round(file.file.size / 1024))}{" "}
-                              KB
+                              {tr("KB")}
                             </span>
                           </span>
                         </span>
@@ -7710,7 +7709,7 @@ export function ChatPage() {
                         attachOpen && "bg-[var(--accent-soft)] text-accent",
                       )}
                       onClick={() => setAttachOpen((value) => !value)}
-                      aria-label="Add attachment" title="Add attachment"
+                      aria-label={tr("Add attachment")} title={tr("Add attachment")}
                       aria-expanded={attachOpen}
                     >
                       <Plus
@@ -7798,7 +7797,7 @@ export function ChatPage() {
                       onPaste={onPasteFiles}
                       rows={1}
                       maxLength={8000}
-                      placeholder="Say something ...."
+                      placeholder={tr("Say something ....")}
                       className="max-h-[120px] min-h-[36px] flex-1 resize-none border-0 bg-transparent px-2 py-2 text-[15px] leading-5 text-ink outline-none placeholder:text-dim"
                     />
                   ) : (
@@ -7826,7 +7825,7 @@ export function ChatPage() {
                     )}
                     aria-label={stickerOpen ? "Close stickers" : "Stickers"}
                     aria-pressed={stickerOpen}
-                    title="Stickers"
+                    title={tr("Stickers")}
                   >
                     <Sticker className="size-[22px]" />
                   </button>
@@ -7891,11 +7890,10 @@ export function ChatPage() {
                 <Upload className="size-5" />
               </span>
               <p className="mt-3 text-[15px] font-extrabold tracking-tight">
-                Drop files to attach
+                {tr("Drop files to attach")}
               </p>
               <p className="mt-1 text-[12px] leading-5 text-dim">
-                Photos, videos, audio, and documents will wait above the box
-                until you send.
+                {tr("Photos, videos, audio, and documents will wait above the box until you send.")}
               </p>
             </div>
           </div>
@@ -7995,7 +7993,7 @@ export function ChatPage() {
             <div className="fixed inset-0 z-[120] flex flex-col items-center justify-center gap-3 bg-black text-white">
               <Spinner className="size-7 text-white" />
               <p className="text-[13px] font-semibold text-white/70">
-                Opening the camera…
+                {tr("Opening the camera…")}
               </p>
             </div>
           ) : null

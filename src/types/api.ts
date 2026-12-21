@@ -115,6 +115,8 @@ export interface Me extends UserCard {
   show_dob?: boolean;
   show_sparks?: boolean;
   allow_sensitive?: boolean;
+  group_invites_require_approval?: boolean;
+  message_previews?: boolean;
   contacts_allowed?: boolean;
   contacts_asked?: boolean;
   posts_count?: number;
@@ -1518,6 +1520,12 @@ export interface Alert {
    * absent on every other kind, whose `target` already says where it opens.
    */
   route?: string;
+  request_id?: string;
+  group?: {
+    id: string;
+    title: string;
+    avatar?: string | null;
+  } | null;
 }
 
 export interface AlertsPageData {
@@ -1875,4 +1883,28 @@ export interface CircleFields {
   max_picks: number;
   size: number;
   country: string;
+}
+
+export interface OnboardingTask {
+  id: string;
+  group: string;
+  title: string;
+  hint: string;
+  done: boolean;
+  status: string;
+  action: string;
+}
+
+export interface OnboardingReward {
+  spark: number;
+  eligible: boolean;
+  claimed: boolean;
+  reason?: string;
+}
+
+export interface OnboardingPayload {
+  percent: number;
+  profile: { percent: number; fields: Record<string, boolean | number | string> };
+  tasks: OnboardingTask[];
+  reward: OnboardingReward;
 }

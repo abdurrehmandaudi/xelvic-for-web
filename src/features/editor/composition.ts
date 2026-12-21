@@ -1,6 +1,8 @@
 import { prepareKeyframes, type NumberKeyframe } from "./keyframes";
 import { transitionMix, type TransitionKind } from "./transitions";
 import { effectCss, resolveColorAdjustments } from "./renderOverlays";
+import type { ChromaKeyOptions } from "./chromaKey";
+import { applyChromaKey } from "./chromaKey";
 import type { ColorAdjustments, EffectLayer, EffectPreset } from "./doc";
 import { paintBackground } from "./background";
 import { audioEnvelope } from "./audioEnvelope";
@@ -86,6 +88,8 @@ export interface CompositionClip {
   effectAmount?: AnimatedNumber;
   effectStack?: readonly EffectLayer[];
   adjustments?: ColorAdjustments;
+  /** Optional chroma matte applied to image/video sources before compositing. */
+  chromaKey?: ChromaKeyOptions;
   adjustmentKeyframes?: Partial<Record<keyof ColorAdjustments, readonly NumberKeyframe[]>>;
 }
 export interface CompositionProject {
@@ -159,6 +163,29 @@ function number(value: number, name: string) {
 /** Returns source time for an active clip; end boundaries are exclusive. */
 export function sourceTimeAt(clip: CompositionClip, time: number): number | null {
   number(time, "Project time");
+  // `sourceTimeAt` is also used directly by timeline/thumbnail consumers,
+  // before a snapshot necessarily goes through `prepareComposition`. Fail
+  // closed here as well so a malformed persisted clip can never leak NaN or
+  // an out-of-range source timestamp into a media seek.
+  for (const [name, value] of Object.entries({
+    start: clip.start,
+    duration: clip.duration,
+    sourceStart: clip.sourceStart,
+    sourceEnd: clip.sourceEnd,
+    speed: clip.speed,
+  })) number(value, name);
+  if (clip.start < 0 || clip.duration <= 0 || clip.sourceStart < 0 || clip.sourceEnd <= clip.sourceStart || clip.speed <= 0) {
+    throw new RangeError("Clip timing is invalid.");
+  }
+  if (clip.kind !== "text" && clip.freezeSourceTime == null && clip.duration * clip.speed > clip.sourceEnd - clip.sourceStart + 1e-7) {
+    throw new RangeError("Clip exceeds its source range.");
+  }
+  if (clip.freezeSourceTime != null) {
+    number(clip.freezeSourceTime, "Freeze source time");
+    if (clip.freezeSourceTime < clip.sourceStart || clip.freezeSourceTime >= clip.sourceEnd) {
+      throw new RangeError("Freeze source time must stay within the clip source range.");
+    }
+  }
   if (time < clip.start || time >= clip.start + clip.duration) return null;
   if (clip.freezeSourceTime != null) return clip.freezeSourceTime;
   const elapsed = (time - clip.start) * clip.speed;
@@ -171,14 +198,17 @@ export function sourceTimeAt(clip: CompositionClip, time: number): number | null
 export function prepareComposition(project: CompositionProject): (time: number) => CompositionFrame {
   if (!Number.isInteger(project.width) || project.width < 1 || !Number.isInteger(project.height) || project.height < 1) throw new RangeError("Canvas size must be positive integers.");
   const tracks = new Map<string, CompositionTrack>();
+  const trackOrders = new Set<number>();
   for (const track of project.tracks) {
-    if (!track.id || tracks.has(track.id)) throw new Error("Track IDs must be unique and non-empty.");
+    if (typeof track.id !== "string" || !track.id.trim() || tracks.has(track.id)) throw new Error("Track IDs must be unique and non-empty.");
     number(track.order, "Track order");
+    if (!Number.isInteger(track.order) || track.order < 0 || trackOrders.has(track.order)) throw new RangeError("Track orders must be unique non-negative integers.");
+    trackOrders.add(track.order);
     tracks.set(track.id, { ...track });
   }
   const ids = new Set<string>();
   const compiled = project.clips.map((input, sequence) => {
-    if (!input.id || ids.has(input.id)) throw new Error("Clip IDs must be unique and non-empty.");
+    if (typeof input.id !== "string" || !input.id.trim() || typeof input.trackId !== "string" || !input.trackId.trim() || typeof input.assetId !== "string" || !input.assetId.trim() || ids.has(input.id)) throw new Error("Clip IDs and references must be non-empty.");
     ids.add(input.id);
     const track = tracks.get(input.trackId);
     if (!track) throw new Error(`Unknown track: ${input.trackId}`);
@@ -216,14 +246,25 @@ export function prepareComposition(project: CompositionProject): (time: number) 
   });
   // A visual track may carry the original audio of a video clip as well.
   const solo = [...tracks.values()].some(track => track.solo && !track.muted);
+  const transitionIds = new Set<string>();
   const transitions = (project.transitions ?? []).map(transition => {
+    if (!transition || typeof transition.id !== "string" || typeof transition.outgoingId !== "string" || typeof transition.incomingId !== "string" || !transition.id.trim() || !transition.outgoingId.trim() || !transition.incomingId.trim() || transitionIds.has(transition.id)) throw new Error("Transition IDs must be unique and non-empty.");
+    transitionIds.add(transition.id);
     number(transition.start, "Transition start");
     number(transition.duration, "Transition duration");
     if (transition.start < 0 || transition.duration <= 0) throw new RangeError("Transition timing is invalid.");
     const outgoing = compiled.find(item => item.clip.id === transition.outgoingId);
     const incoming = compiled.find(item => item.clip.id === transition.incomingId);
     if (!outgoing || !incoming || outgoing === incoming || outgoing.track.kind !== "visual" || outgoing.track.id !== incoming.track.id) throw new Error("Transition requires two visual clips on the same track.");
-    if (outgoing.sequence >= incoming.sequence) throw new Error("Incoming transition clip must be above the outgoing clip.");
+    // Transition direction is temporal, not an accident of the serialized
+    // clip-array order. Draft migration, track moves and cross-tab restores
+    // can reorder clips while preserving their project start times. Use the
+    // same deterministic start/ID ordering as the timeline authoring path so
+    // a valid persisted transition is not rejected during export/preview.
+    // Equal-start clips have no temporal ordering to infer; retain the
+    // persisted endpoint direction for that legitimate overlap case.
+    const outgoingFirst = outgoing.clip.start <= incoming.clip.start;
+    if (!outgoingFirst) throw new Error("Incoming transition clip must follow the outgoing clip in project time.");
     const end = transition.start + transition.duration;
     if (transition.start < Math.max(outgoing.clip.start, incoming.clip.start) || end > Math.min(outgoing.clip.start + outgoing.clip.duration, incoming.clip.start + incoming.clip.duration) + 1e-7) throw new RangeError("Transition must fit within both clips' timeline overlap.");
     if (compiled.some(item => item.track.id === outgoing.track.id && item !== outgoing && item !== incoming && item.clip.start < end && transition.start < item.clip.start + item.clip.duration)) throw new Error("Transitions cannot overlap a third clip on the same track.");
@@ -356,13 +397,16 @@ export function renderCompositionFrame(
         context.shadowBlur = style?.shadowBlur ?? 0;
         const lines = (layer.clip.text ?? "").split(/\r?\n/);
         const lineHeight = size * (style?.lineSpacing ?? 1.2);
+        const align = style?.align ?? "center";
         lines.forEach((line, index) => {
           const y = (index - (lines.length - 1) / 2) * lineHeight;
+          const spacing = style?.letterSpacing ?? 0;
+          const measured = Math.min(w * 0.9, context.measureText(line).width + Math.max(0, [...line].length - 1) * Math.max(0, spacing));
           if (style?.background) {
-            const measured = context.measureText(line).width;
             context.save();
             context.fillStyle = style.background;
-            context.fillRect(-measured / 2 - 8, y - lineHeight / 2, measured + 16, lineHeight);
+            const left = align === "left" ? 0 : align === "right" ? -measured : -measured / 2;
+            context.fillRect(left - 8, y - lineHeight / 2, measured + 16, lineHeight);
             context.restore();
           }
           if (style?.strokeColor && (style.strokeWidth ?? 0) > 0) {
@@ -371,10 +415,16 @@ export function renderCompositionFrame(
             context.strokeText(line, 0, y, w * 0.9);
           }
           context.fillStyle = layer.clip.color || "#fff";
-          context.fillText(line, 0, y, w * 0.9);
+          if (!spacing) context.fillText(line, 0, y, w * 0.9);
+          else {
+            const glyphs = [...line];
+            const total = glyphs.reduce((sum, glyph) => sum + context.measureText(glyph).width, 0) + Math.max(0, glyphs.length - 1) * spacing;
+            let cursor = align === "left" ? 0 : align === "right" ? -total : -total / 2;
+            for (const glyph of glyphs) { context.fillText(glyph, cursor, y); cursor += context.measureText(glyph).width + spacing; }
+          }
           if (style?.underline) {
-            const measured = context.measureText(line).width;
-            context.fillRect(-measured / 2, y + lineHeight * 0.32, measured, Math.max(1, lineHeight * 0.06));
+            const left = align === "left" ? 0 : align === "right" ? -measured : -measured / 2;
+            context.fillRect(left, y + lineHeight * 0.32, measured, Math.max(1, lineHeight * 0.06));
           }
         });
       } else if (layer.clip.shape) {
@@ -427,9 +477,29 @@ export function renderCompositionFrame(
             const boxAspect = w / Math.max(0.001, h);
             if (sourceAspect > boxAspect) h = w / sourceAspect; else w = h * sourceAspect;
           }
-          if (dimensions.width > 0 && dimensions.height > 0 && (crop.x || crop.y || crop.width !== 1 || crop.height !== 1)) {
-            context.drawImage(image, crop.x * dimensions.width, crop.y * dimensions.height, crop.width * dimensions.width, crop.height * dimensions.height, -w / 2, -h / 2, w, h);
-          } else context.drawImage(image, -w / 2, -h / 2, w, h);
+          const drawSource = (target: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D) => {
+            if (dimensions.width > 0 && dimensions.height > 0 && (crop.x || crop.y || crop.width !== 1 || crop.height !== 1)) target.drawImage(image, crop.x * dimensions.width, crop.y * dimensions.height, crop.width * dimensions.width, crop.height * dimensions.height, -w / 2, -h / 2, w, h);
+            else target.drawImage(image, -w / 2, -h / 2, w, h);
+          };
+          if (layer.clip.chromaKey && dimensions.width > 0 && dimensions.height > 0) {
+            const keyWidth = Math.max(1, Math.round(Math.abs(w))), keyHeight = Math.max(1, Math.round(Math.abs(h)));
+            const Offscreen = (globalThis as { OffscreenCanvas?: typeof OffscreenCanvas }).OffscreenCanvas;
+            const scratch = Offscreen ? new Offscreen(keyWidth, keyHeight) : (context.canvas.ownerDocument?.createElement("canvas") ?? null);
+            if (scratch) {
+              scratch.width = keyWidth; scratch.height = keyHeight;
+              const target = scratch.getContext("2d");
+              if (target && "getImageData" in target) {
+                target.setTransform(1, 0, 0, 1, 0, 0);
+                target.clearRect(0, 0, keyWidth, keyHeight);
+                target.translate(keyWidth / 2, keyHeight / 2);
+                drawSource(target);
+                const pixels = target.getImageData(0, 0, keyWidth, keyHeight);
+                applyChromaKey(pixels.data, layer.clip.chromaKey);
+                target.putImageData(pixels, 0, 0);
+                context.drawImage(scratch as CanvasImageSource, -w / 2, -h / 2, w, h);
+              } else drawSource(context);
+            } else drawSource(context);
+          } else drawSource(context);
         }
       }
     } finally { context.filter = "none"; context.restore(); }

@@ -39,7 +39,9 @@ import { usePreferences, type AppLanguage } from "@/hooks/usePreferences";
 const CHOICES: { key: AppLanguage; label: string }[] = [
   { key: "system", label: "System default" },
   { key: "en", label: "English" },
+  { key: "hinglish", label: "Hinglish" },
   { key: "hi", label: "हिन्दी" },
+  { key: "bn", label: "বাংলা" },
   { key: "ar", label: "العربية" },
 ];
 

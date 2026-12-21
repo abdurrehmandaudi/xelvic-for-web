@@ -10,6 +10,7 @@ import { audioService } from "@/services/audio.service";
 import { count, duration } from "@/utils/format";
 import { usePlayer } from "@/hooks/usePlayer";
 import { absoluteImage, DEFAULT_IMAGE, INDEX, usePageMeta } from "@/seo";
+import { tr } from "@/i18n/live";
 
 function PublicPlayerBar() {
   const player = usePlayer();
@@ -33,13 +34,13 @@ function PublicPlayerBar() {
           <span className="block truncate text-[12px] font-bold">{track.title}</span>
           <span className="block truncate text-[10px] text-[var(--nav-quiet)]">{track.artist}</span>
         </span>
-        <button type="button" onClick={player.previous} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] active:scale-[0.94] text-[var(--nav-quiet)] hover:bg-[color-mix(in_srgb,var(--nav-ink)_10%,transparent)] hover:text-[var(--nav-ink)]" aria-label="Previous" title="Previous">
+        <button type="button" onClick={player.previous} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] active:scale-[0.94] text-[var(--nav-quiet)] hover:bg-[color-mix(in_srgb,var(--nav-ink)_10%,transparent)] hover:text-[var(--nav-ink)]" aria-label={tr("Previous")} title={tr("Previous")}>
           <SkipBack className="size-4" />
         </button>
         <button type="button" onClick={player.toggle} className="flex size-9 items-center justify-center rounded-full bg-[var(--nav-ink)] text-[rgb(var(--nav))]" aria-label={player.playing ? "Pause" : "Play"} title={player.playing ? "Pause" : "Play"}>
           {player.playing ? <Pause className="size-4 fill-current" /> : <Play className="ml-0.5 size-4 fill-current" />}
         </button>
-        <button type="button" onClick={player.next} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] active:scale-[0.94] text-[var(--nav-quiet)] hover:bg-[color-mix(in_srgb,var(--nav-ink)_10%,transparent)] hover:text-[var(--nav-ink)]" aria-label="Next" title="Next">
+        <button type="button" onClick={player.next} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] active:scale-[0.94] text-[var(--nav-quiet)] hover:bg-[color-mix(in_srgb,var(--nav-ink)_10%,transparent)] hover:text-[var(--nav-ink)]" aria-label={tr("Next")} title={tr("Next")}>
           <SkipForward className="size-4" />
         </button>
       </div>
@@ -96,11 +97,11 @@ export function PublicPlaylistPage() {
     <div className="min-h-dvh bg-page text-ink">
       <header className="border-b border-line">
         <div className="mx-auto flex w-full max-w-[860px] items-center gap-3 px-4 py-4 sm:px-6">
-          <Link to="/" className="flex items-center gap-2" aria-label="Sign in to Xelvic" title="Sign in to Xelvic">
+          <Link to="/" className="flex items-center gap-2" aria-label={tr("Sign in to Xelvic")} title={tr("Sign in to Xelvic")}>
             <BrandMark size={30} />
-            <span className="text-[15px] font-extrabold tracking-[-0.04em]">Xelvic</span>
+            <span className="text-[15px] font-extrabold tracking-[-0.04em]">{tr("Xelvic")}</span>
           </Link>
-          <span className="ml-auto text-[10px] font-bold uppercase tracking-[0.14em] text-dim">A shared playlist</span>
+          <span className="ml-auto text-[10px] font-bold uppercase tracking-[0.14em] text-dim">{tr("A shared playlist")}</span>
         </div>
       </header>
 
@@ -114,7 +115,7 @@ export function PublicPlaylistPage() {
           <div className="rounded-control border border-line bg-card">
             <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
             <div className="flex justify-center pb-8">
-              <Link to="/signin" className="text-xs font-bold text-accent hover:underline">Sign in to Xelvic</Link>
+              <Link to="/signin" className="text-xs font-bold text-accent hover:underline">{tr("Sign in to Xelvic")}</Link>
             </div>
           </div>
         ) : !playlist ? (
@@ -137,7 +138,7 @@ export function PublicPlaylistPage() {
                     {playlist.owner ? `A playlist by ${playlist.owner}` : "A Xelvic playlist"}
                   </p>
                   <h1 className="mt-1 text-balance text-3xl font-extrabold tracking-[-0.04em] sm:text-4xl">{playlist.name}</h1>
-                  <p className="mt-1 text-xs text-dim">{count(playlist.count)} tracks · {duration(playlist.seconds)}</p>
+                  <p className="mt-1 text-xs text-dim">{count(playlist.count)} {tr("tracks ·")} {duration(playlist.seconds)}</p>
                   <div className="mt-4">
                     <Button
                       disabled={!tracks.length}
@@ -146,7 +147,7 @@ export function PublicPlaylistPage() {
                       }}
                       icon={<Play className="size-4 fill-current" />}
                     >
-                      Play all
+                      {tr("Play all")}
                     </Button>
                   </div>
                 </div>
@@ -161,12 +162,12 @@ export function PublicPlaylistPage() {
                   ))}
                 </div>
               ) : (
-                <div className="rounded-control border border-line bg-card py-16 text-center text-sm text-dim">This playlist has no tracks on it.</div>
+                <div className="rounded-control border border-line bg-card py-16 text-center text-sm text-dim">{tr("This playlist has no tracks on it.")}</div>
               )}
             </section>
 
             <div className="mt-6 text-center text-[11px] leading-5 text-dim">
-              Sent with Xelvic. <Link to="/signin" className="font-bold text-accent hover:underline">Sign in</Link> to keep it, or make your own.
+              {tr("Sent with Xelvic.")} <Link to="/signin" className="font-bold text-accent hover:underline">{tr("Sign in")}</Link> {tr("to keep it, or make your own.")}
             </div>
           </>
         )}

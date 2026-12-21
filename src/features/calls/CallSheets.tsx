@@ -7,6 +7,7 @@ import { threadFace, threadGone } from "@/features/convo/model";
 import { chatService } from "@/services/chat.service";
 import type { UserCard } from "@/types/api";
 import { cn } from "@/utils/cn";
+import { tr } from "@/i18n/live";
 
 const RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40";
 
@@ -20,8 +21,8 @@ function Head({ onClose }: { onClose: () => void }) {
       <button
         type="button"
         onClick={onClose}
-        aria-label="Close"
-        title="Close"
+        aria-label={tr("Close")}
+        title={tr("Close")}
         className={cn(
           "grid size-8 place-items-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white",
           RING,
@@ -166,7 +167,7 @@ export function AddPeople({
   return (
     <div className={cn(PANEL, "flex max-h-[min(72dvh,480px)] flex-col")}>
       <Head onClose={onClose} />
-      <p className="px-4 pb-2.5 pt-1 text-[15px] font-bold text-white">Add to call</p>
+      <p className="px-4 pb-2.5 pt-1 text-[15px] font-bold text-white">{tr("Add to call")}</p>
       {rows.length ? (
         <div className="px-3 pb-2.5">
           <span className="relative block">
@@ -178,8 +179,8 @@ export function AddPeople({
               ref={field}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Name or @handle…"
-              aria-label="Name or @handle"
+              placeholder={tr("Name or @handle…")}
+              aria-label={tr("Name or @handle")}
               className={cn(
                 "h-10 w-full rounded-[12px] border border-white/15 bg-white/10 pl-9 pr-9 text-[13px] font-medium text-white outline-none transition-colors placeholder:text-white/40 hover:bg-white/15 focus-visible:border-white/30",
                 RING,
@@ -189,8 +190,8 @@ export function AddPeople({
               <button
                 type="button"
                 onClick={() => setQuery("")}
-                aria-label="Clear"
-                title="Clear"
+                aria-label={tr("Clear")}
+                title={tr("Clear")}
                 className={cn(
                   "absolute right-2.5 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-white/45 transition-colors hover:bg-white/10 hover:text-white",
                   RING,
@@ -205,7 +206,7 @@ export function AddPeople({
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
         {threads.isPending ? (
           <p className="px-3 py-6 text-center text-[12.5px] font-medium text-white/50">
-            Looking for the people you can call…
+            {tr("Looking for the people you can call…")}
           </p>
         ) : threads.isError ? (
           <p className="px-3 py-6 text-center text-[12.5px] font-medium text-white/60">
@@ -213,11 +214,11 @@ export function AddPeople({
           </p>
         ) : rows.length === 0 ? (
           <p className="px-3 py-6 text-center text-[12.5px] font-medium text-white/50">
-            Nobody else you can call yet.
+            {tr("Nobody else you can call yet.")}
           </p>
         ) : shown.length === 0 ? (
           <p className="px-3 py-6 text-center text-[12.5px] font-medium text-white/50">
-            Nothing for “{query.trim()}”
+            {tr("Nothing for “")}{query.trim()}”
           </p>
         ) : (
           shown.map((person) => {

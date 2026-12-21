@@ -11,6 +11,7 @@ import { VibeSlide } from "./VibeSlide";
 import { reportVibesShown } from "./reco";
 import { useVibeEnd } from "@/hooks/useVibeEnd";
 import { lockScroll } from "@/utils/scrollLock";
+import { tr } from "@/i18n/live";
 
 /**
  * Vibes: clips walked one at a time, filling the screen.
@@ -213,7 +214,7 @@ export function VibeViewer({
    * over.
    *
    * A turned walk's pages are not the caller's pages, and a caller that tracks
-   * "which clip is in front" — the Videos tab keeps a shelf index so it can
+   * "which clip is in front" — the Flicks tab keeps a shelf index so it can
    * close on the right one — has to be told the shelf's own number and not the
    * walked one.
    */
@@ -309,7 +310,7 @@ export function VibeViewer({
       className="fixed inset-x-0 top-0 z-[79] h-[100dvh] bg-[var(--solid)] text-white"
       role="dialog"
       aria-modal="true"
-      aria-label="Vibes"
+      aria-label={tr("Vibes")}
     >
       {/* A page rather than controls pinned to the edges of a desktop window.
           The clip is drawn as a card with its own corners and everything about

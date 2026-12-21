@@ -10,6 +10,7 @@ import { errorMessage } from "@/utils/errors";
 import { useToast } from "@/hooks/useToast";
 import { dropsService } from "@/services/drops.service";
 import type { UserCard } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 function nameOf(person: UserCard): string {
   return (person.name || person.username || "").trim();
@@ -39,7 +40,7 @@ export function MutedPage() {
       void queryClient.invalidateQueries({ queryKey: ["drops"] });
       toast({ title: `You will see ${nameOf(person)} again.`, tone: "success" });
     } catch (error) {
-      toast({ title: "That did not work", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That did not work"), description: errorMessage(error), tone: "error" });
     } finally {
       setLifting(null);
     }
@@ -47,7 +48,7 @@ export function MutedPage() {
 
   return (
     <div className="flex min-h-dvh flex-col pb-[calc(92px+env(safe-area-inset-bottom,0px))] md:pb-16">
-      <PageHeader title="Muted accounts" back />
+      <PageHeader title={tr("Muted accounts")} back />
 
       {muted.isLoading ? (
         <div className="flex justify-center py-16">
@@ -57,7 +58,7 @@ export function MutedPage() {
         <Blank
           top="pt-20"
           icon={<WifiOff className="size-[46px]" />}
-          title="No answer from the server"
+          title={tr("No answer from the server")}
           line={errorMessage(muted.error)}
           action={
             <button
@@ -65,14 +66,14 @@ export function MutedPage() {
               className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control border border-line bg-card px-[1.1rem] font-bold tracking-[-0.01em] text-ink transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft hover:border-accent-30 hover:bg-accent-5 active:scale-[0.98] mt-4"
               onClick={() => void muted.refetch()}
             >
-              Try again
+              {tr("Try again")}
             </button>
           }
         />
       ) : rows.length === 0 ? (
         <Blank
           icon={<BellOff className="size-[46px]" />}
-          title="Nobody is muted"
+          title={tr("Nobody is muted")}
           line="Anyone you mute turns up here, so you can unmute them later."
         />
       ) : (

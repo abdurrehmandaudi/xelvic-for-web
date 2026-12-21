@@ -51,6 +51,13 @@ describe("upload service cleanup", () => {
     });
   });
 
+  it("rejects a proxy part confirmation for a different part number", async () => {
+    post.mockResolvedValue({ data: { number: 3, etag: '"etag-3"' } });
+    await expect(uploadService.part("upload-123", 2, new Blob(["part"]))).rejects.toMatchObject({
+      code: "upload_part_unconfirmed",
+    });
+  });
+
   it("rejects a successful response that is not an asset", async () => {
     post.mockResolvedValue({ data: { error: { code: "server_error", message: "Something went wrong." } } });
     const form = new FormData();
@@ -62,5 +69,36 @@ describe("upload service cleanup", () => {
     await expect(uploadService.asset(new FormData())).resolves.toMatchObject({ id: "asset-1", kind: "video" });
     post.mockResolvedValueOnce({ data: { id: "asset-2", kind: "video", content_url: null } });
     await expect(uploadService.asset(new FormData())).resolves.toMatchObject({ id: "asset-2", kind: "video" });
+  });
+
+  it("notifies the sent boundary only once when progress repeats at 100%", async () => {
+    post.mockImplementation(async (_url: string, _form: FormData, config: { onUploadProgress?: (event: { total?: number; loaded: number }) => void }) => {
+      config.onUploadProgress?.({ total: 10, loaded: 10 });
+      config.onUploadProgress?.({ total: 10, loaded: 10 });
+      return { data: { id: "asset-progress", kind: "video" } };
+    });
+    const onSent = vi.fn();
+    const onProgress = vi.fn();
+
+    await expect(uploadService.asset(new FormData(), { onSent, onProgress })).resolves.toMatchObject({ id: "asset-progress" });
+    expect(onSent).toHaveBeenCalledOnce();
+    expect(onProgress).toHaveBeenLastCalledWith(100);
+  });
+
+  it("validates a deduplicated asset returned by multipart begin", async () => {
+    post.mockResolvedValue({ data: { asset: { id: "asset-begin", kind: "video" } } });
+    await expect(uploadService.begin({ upload_id: "u", kind: "video", size: 1, mime: "video/mp4", name: "clip.mp4" })).resolves.toMatchObject({ asset: { id: "asset-begin", kind: "video" } });
+  });
+
+  it("rejects a malformed deduplicated asset returned by multipart begin", async () => {
+    post.mockResolvedValue({ data: { asset: { id: "asset-begin" } } });
+    await expect(uploadService.begin({ upload_id: "u", kind: "video", size: 1, mime: "video/mp4", name: "clip.mp4" })).rejects.toMatchObject({ code: "upload_invalid_response" });
+  });
+
+  it("rejects truthy but malformed asset identity fields", async () => {
+    post.mockResolvedValue({ data: { asset: { id: 42, kind: "video" } } });
+    await expect(uploadService.begin({ upload_id: "u", kind: "video", size: 1, mime: "video/mp4", name: "clip.mp4" })).rejects.toMatchObject({ code: "upload_invalid_response" });
+    post.mockResolvedValue({ data: { asset: { id: "  ", kind: "video" } } });
+    await expect(uploadService.begin({ upload_id: "u", kind: "video", size: 1, mime: "video/mp4", name: "clip.mp4" })).rejects.toMatchObject({ code: "upload_invalid_response" });
   });
 });

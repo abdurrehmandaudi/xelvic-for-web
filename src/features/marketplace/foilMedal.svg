@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
+  <defs>
+  <linearGradient id="xr-foil" x2=".87" y2=".85">
+    <stop stop-color="#9ef4ff"/><stop offset=".15" stop-color="#fff"/><stop offset=".32" stop-color="#e5baff"/><stop offset=".48" stop-color="#9eeeff"/><stop offset=".66" stop-color="#ffffdc"/><stop offset=".78" stop-color="#ffbcf6"/><stop offset="1" stop-color="#8594ed"/>
+  </linearGradient>
+  <linearGradient id="xr-metal" x2="0" y2="1">
+    <stop stop-color="#fff"/><stop offset=".35" stop-color="#7c8cdc"/><stop offset=".59" stop-color="#ab6bc9"/><stop offset=".78" stop-color="#e58bc5"/><stop offset="1" stop-color="#7662b6"/>
+  </linearGradient>
+  </defs>
+    <circle cx="100" cy="106" r="95" fill="url(#xr-metal)"/>
+    <circle cx="100" cy="98" r="94" stroke="#fff" stroke-width="2" fill="url(#xr-foil)"/>
+    <circle cx="100" cy="98" r="86" fill="none" stroke="#fff" stroke-dasharray="1 5" stroke-width="6"/>
+    <circle cx="100" cy="98" r="77" fill="url(#xr-foil)" stroke="url(#xr-metal)" stroke-width="3"/>
+    <path id="xr-medalstar" d="M92 47Q100 33 108 47L122 76L153 80Q168 83 157 94L134 115L140 146Q143 162 127 154L100 138L73 154Q58 162 60 146L66 115L43 94Q32 83 47 80L78 76Z" fill="url(#xr-metal)"/>
+    <use href="#xr-medalstar" y="-6" stroke="#fff" stroke-width="3"/>
+    <path d="M92 39Q100 25 108 39L122 68L153 72Q168 75 157 86L134 107L140 138Q143 154 127 146L100 130L73 146Q58 154 60 138L66 107L43 86Q32 75 47 72L78 68Z" fill="url(#xr-foil)" stroke="#fff" stroke-width="3"/>
+    <path d="M100 35L100 98L80 68ZM100 98L156 77L132 107ZM100 98L64 144L69 105Z" fill="#fff" opacity=".6"/>
+</svg>

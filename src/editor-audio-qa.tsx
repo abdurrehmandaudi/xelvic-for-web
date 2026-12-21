@@ -4,6 +4,7 @@ import "@/styles/index.css";
 import { AuthContext } from "@/context/auth";
 import type { AuthContextValue } from "@/providers/AuthProvider";
 import { ClipEditor } from "@/features/editor/ClipEditor";
+import { tr } from "@/i18n/live";
 
 function App() {
   const [status, setStatus] = useState("Ready");
@@ -70,6 +71,6 @@ function App() {
     finally { input?.dispose(); }
   }
 
-  return <AuthContext.Provider value={auth}><main><h1>Editor audio local QA</h1><button onClick={() => void generate()}>Generate fixture and open editor</button><p role="status">{status}</p>{resultUrl && <video controls src={resultUrl} />}</main>{file && <ClipEditor open files={[file]} onClose={() => { setFile(null); setStatus("Editor closed without export"); }} onDone={answer => void inspect(answer.file)} />}</AuthContext.Provider>;
+  return <AuthContext.Provider value={auth}><main><h1>{tr("Editor audio local QA")}</h1><button onClick={() => void generate()}>{tr("Generate fixture and open editor")}</button><p role="status">{status}</p>{resultUrl && <video controls src={resultUrl} />}</main>{file && <ClipEditor open files={[file]} onClose={() => { setFile(null); setStatus("Editor closed without export"); }} onDone={answer => void inspect(answer.file)} />}</AuthContext.Provider>;
 }
 createRoot(document.getElementById("root")!).render(<App />);

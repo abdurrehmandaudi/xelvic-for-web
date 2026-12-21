@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { paintBackground } from "./background";
+import { clearBackgroundImageCache, paintBackground } from "./background";
 
 describe("canvas backgrounds", () => {
   it("paints solid colors", () => {
@@ -27,9 +27,39 @@ describe("canvas backgrounds", () => {
   it("covers a persisted image background without distorting it", () => {
     class FakeImage { complete = true; naturalWidth = 200; naturalHeight = 100; decoding = ""; src = ""; }
     vi.stubGlobal("Image", FakeImage);
-    const context = { drawImage: vi.fn(), fillRect: vi.fn() } as unknown as CanvasRenderingContext2D;
+    const drawImage = vi.fn();
+    const context = { drawImage, fillRect: vi.fn() } as unknown as CanvasRenderingContext2D;
     paintBackground(context, "data:image/png;base64,background-fixture", 100, 100);
     expect(context.drawImage).toHaveBeenCalledWith(expect.any(FakeImage), -50, 0, 200, 100);
+    vi.unstubAllGlobals();
+    clearBackgroundImageCache();
+  });
+
+  it("bounds persisted image background cache", () => {
+    class FakeImage { complete = true; naturalWidth = 2; naturalHeight = 2; decoding = ""; src = ""; }
+    const drawImage = vi.fn();
+    const context = { drawImage, fillRect: vi.fn() } as unknown as CanvasRenderingContext2D;
+    vi.stubGlobal("Image", FakeImage);
+    for (let index = 0; index < 8; index += 1) paintBackground(context, `data:image/png;base64,background-${index}`, 2, 2);
+    paintBackground(context, "data:image/png;base64,background-evicted", 2, 2);
+    const before = drawImage.mock.calls.length;
+    paintBackground(context, "data:image/png;base64,background-0", 2, 2);
+    expect(drawImage.mock.calls.length).toBe(before + 1);
+    clearBackgroundImageCache();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps a frequently used background warm while evicting older entries", () => {
+    class FakeImage { complete = true; naturalWidth = 2; naturalHeight = 2; decoding = ""; src = ""; }
+    const drawImage = vi.fn();
+    const context = { drawImage, fillRect: vi.fn() } as unknown as CanvasRenderingContext2D;
+    vi.stubGlobal("Image", FakeImage);
+    const hot = "data:image/png;base64,background-hot";
+    paintBackground(context, hot, 2, 2);
+    for (let index = 0; index < 8; index += 1) paintBackground(context, `data:image/png;base64/background-cold-${index}`, 2, 2);
+    paintBackground(context, hot, 2, 2);
+    expect(drawImage.mock.calls.length).toBe(10);
+    clearBackgroundImageCache();
     vi.unstubAllGlobals();
   });
 });

@@ -1,0 +1,134 @@
+.convo-market {
+  container-type: size;
+  position: relative;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--page);
+  --market-inset: clamp(12px, 4cqh, 38px);
+}
+
+.convo-switch {
+  position: absolute;
+  z-index: 1;
+  top: var(--market-inset);
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(280px, 100% - 24px);
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  box-shadow: 0 5px 20px #08091e10;
+}
+.convo-switch::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  width: calc(50% - 4px);
+  border-radius: inherit;
+  background: var(--accent);
+  transition: transform .32s cubic-bezier(.22,.82,.21,1);
+}
+.convo-switch[data-tab="logos"]::before { transform: translateX(100%); }
+.convo-switch:dir(rtl)::before { right: auto; }
+.convo-switch:dir(rtl)[data-tab="themes"]::before { transform: translateX(100%); }
+.convo-switch:dir(rtl)[data-tab="logos"]::before { transform: none; }
+.convo-switch button, .convo-preview {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 750;
+}
+.convo-switch button {
+  min-height: 40px;
+  color: var(--dim);
+  transition: color .24s;
+}
+.convo-switch button[aria-pressed="true"] { color: var(--on-accent); }
+.convo-switch button:disabled { opacity: .5; }
+.convo-switch svg, .convo-preview svg { width: 18px; height: 18px; }
+.convo-market > p { text-align: center; padding-top: 45cqh; }
+
+.convo-shelf {
+  --canvas: var(--page);
+  --hot: color-mix(in srgb, var(--xl-hue) 32%, white);
+  --gutter: clamp(14px, 3.5cqw, 42px);
+  position: relative;
+  isolation: isolate;
+  height: 100%;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding-block: calc(var(--market-inset) + 50px) var(--market-inset);
+  background: var(--page);
+  transition: --xl-hue .46s ease;
+}
+.convo-preview {
+  justify-self: center;
+  min-height: 48px;
+  padding-inline: 28px;
+  color: var(--on-accent);
+  background: var(--accent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 20%, transparent);
+  transition: transform .25s, box-shadow .25s;
+}
+
+.convo-stage {
+  container-type: size;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--gutter);
+  direction: ltr;
+}
+.convo-swipe {
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+}
+.convo-shelf .theme-track {
+  --poster-width: min(23cqw, 60cqh, 400px);
+  height: 100%;
+  padding: 0;
+  transform: translateX(var(--pull, 0px));
+  transition: transform .52s cubic-bezier(.18,.78,.16,1);
+}
+.convo-shelf .theme-poster { border-radius: min(2cqw, 6cqh); }
+.convo-shelf .theme-poster[aria-current="true"] {
+  box-shadow: 0 0 0 4px var(--accent), 0 12px 28px #08091e44;
+}
+.convo-shelf .theme-poster > span:last-child { text-align: center; }
+.convo-shelf .xl-scene { overflow: visible; }
+.convo-shelf .xl-row { bottom: 10%; }
+.convo-shelf .xl-row button { width: min(24cqw, 56cqh, 360px); }
+.convo-swipe[data-dragging] :is(.xl-row,.theme-track) { transition: none; }
+.convo-swipe[data-dragging] * { cursor: grabbing; }
+.convo-market :is(button,a):focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+@media (hover:hover) {
+  .convo-market a:hover { transform: translateY(-2px); box-shadow: 0 6px 18px #11102318; }
+  .convo-market .xl-row button:hover { opacity: 1 !important; }
+}
+@container (max-width: 830px) {
+  .convo-shelf .theme-track { --poster-width: min(31cqw, 60cqh); }
+  .convo-shelf .xl-row button { width: min(31cqw, 56cqh); }
+  .convo-shelf .theme-step { width: 36px; height: 36px; }
+}
+@container (max-width: 540px) {
+  .convo-shelf .theme-track { --poster-width: min(46cqw, 60cqh); }
+  .convo-shelf .xl-row button { width: min(42cqw, 56cqh); }
+}
+@container (max-width: 290px) {
+  .convo-switch svg { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .convo-market *, .convo-market *::before, .convo-market *::after { transition: none !important; animation: none !important; }
+}

@@ -36,6 +36,15 @@ describe("legacy Recipe migration", () => {
     expect(music?.sourceStart).toBe(1.25);
     expect(music?.sourceEnd).toBe(4.25);
   });
+  it("preserves trimmed overlay source offsets in the normalized project", () => {
+    const source = recipe();
+    source.overlays![0].sourceStart = 1.25;
+    source.overlays![0].sourceDuration = 2;
+    const project = recipeToStudioProject(source, { id: "p1", name: "Draft", width: 640, height: 360 });
+    const overlay = project.composition.clips.find(c => c.id === "ov");
+    expect(overlay?.sourceStart).toBe(1.25);
+    expect(overlay?.sourceEnd).toBe(3.25);
+  });
   it("carries audio gain automation into normalized volume keyframes", () => {
     const source = recipe();
     source.music = [{ id: "music", file: new File(["audio"], "music.wav", { type: "audio/wav" }), url: "blob:music", gain: .8, at: 0, seconds: 3, keyframes: [{ time: 0, value: .2, interpolation: "linear" }, { time: 2, value: .9, interpolation: "ease-out" }] }];
@@ -88,6 +97,12 @@ describe("legacy Recipe migration", () => {
     expect(transform?.maskFeather).toBe(6);
     expect(transform?.blendMode).toBe("screen");
   });
+  it("carries chroma-key metadata for moving video overlays into normalized clips", () => {
+    const source = recipe();
+    source.overlays![0].chromaKey = { color: "#00ff00", tolerance: .18, softness: .06 };
+    const project = recipeToStudioProject(source, { id: "p1", name: "Draft", width: 640, height: 360 });
+    expect(project.composition.clips.find(c => c.id === "ov")?.chromaKey).toEqual(source.overlays![0].chromaKey);
+  });
   it("preserves per-clip color adjustments for primary and overlay media", () => {
     const source = recipe();
     source.pieces[0].adjustments = { exposure: .4, temperature: -.2, hue: 12 };
@@ -127,5 +142,50 @@ describe("legacy Recipe migration", () => {
     expect(migrated.composition.tracks.find(track => track.id === "overlay-ov")).toMatchObject({ hidden: true, order: 2 });
     expect(migrated.composition.clips.find(clip => clip.id === "ov")).toMatchObject({ groupId: "group-1", trackId: "overlay-ov" });
     expect(migrated.composition.transitions).toEqual([]);
+  });
+  it("recovers a legacy draft when optional layout maps are missing", () => {
+    const migrated = migrateLegacyDraft(recipe(), { trackFlags: undefined, trackOrder: undefined, clipTrackOverrides: undefined, clipGroups: undefined } as never, { id: "legacy", name: "Legacy", width: 640, height: 360 });
+    expect(migrated.composition.tracks.length).toBeGreaterThan(0);
+    expect(migrated.composition.clips.map(clip => clip.id)).toContain("main");
+  });
+  it("ignores malformed legacy track names while recovering the draft", () => {
+    const migrated = migrateLegacyDraft(recipe(), {
+      trackFlags: {}, trackOrder: [], trackHeights: {}, clipTrackOverrides: {}, clipGroups: {},
+      trackNames: { "primary-video": 42 } as never,
+    }, { id: "legacy-malformed", name: "Legacy", width: 640, height: 360 });
+    expect(migrated.composition.tracks.find(track => track.id === "primary-video")).not.toHaveProperty("name");
+  });
+  it("ignores malformed or duplicate legacy extra tracks while recovering the draft", () => {
+    const migrated = migrateLegacyDraft(recipe(), {
+      trackFlags: {}, trackOrder: [], trackHeights: {}, clipTrackOverrides: {}, clipGroups: {},
+      extraTracks: [
+        { id: "primary-video", kind: "visual", order: 99, hidden: false, muted: false, solo: false, locked: false },
+        { id: "custom-audio", kind: "audio", order: 1, hidden: 0 as never, muted: false, solo: false, locked: false },
+        { id: "bad-kind", kind: "text" as never, order: 2, hidden: false, muted: false, solo: false, locked: false },
+        { id: "", kind: "visual", order: 3, hidden: false, muted: false, solo: false, locked: false },
+      ] as never,
+    }, { id: "legacy-extra-tracks", name: "Legacy", width: 640, height: 360 });
+    expect(migrated.composition.tracks.map(track => track.id)).toContain("custom-audio");
+    expect(migrated.composition.tracks.map(track => track.id)).not.toContain("bad-kind");
+    expect(migrated.composition.tracks.filter(track => track.id === "primary-video")).toHaveLength(1);
+    expect(migrated.composition.tracks.every(track => Number.isInteger(track.order))).toBe(true);
+  });
+  it("drops malformed, duplicate and stale legacy transitions while recovering", () => {
+    const migrated = migrateLegacyDraft(recipe(), {
+      trackFlags: {}, trackOrder: [], trackHeights: {}, clipTrackOverrides: {}, clipGroups: {},
+      transitions: [
+        null,
+        { id: "bad", outgoingId: "main", incomingId: "missing", start: 0, duration: 1, kind: "dissolve" },
+        { id: "same", outgoingId: "main", incomingId: "missing", start: 0, duration: 1, kind: "dissolve" },
+        { id: "same", outgoingId: "main", incomingId: "missing", start: 0, duration: 1, kind: "dissolve" },
+        { id: "nan", outgoingId: "main", incomingId: "ov", start: Number.NaN, duration: 1, kind: "dissolve" },
+      ] as never,
+    }, { id: "legacy-transitions", name: "Legacy", width: 640, height: 360 });
+    expect(migrated.composition.transitions).toEqual([]);
+  });
+  it("rejects duplicate IDs across recipe media layers at the normalized boundary", () => {
+    const source = recipe();
+    source.overlays![0] = { ...source.overlays![0], id: "main" };
+    expect(() => recipeToStudioProject(source, { id: "duplicate", name: "Duplicate", width: 640, height: 360 })).toThrow(/Asset IDs must be unique/);
   });
 });

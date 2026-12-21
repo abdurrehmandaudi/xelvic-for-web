@@ -49,6 +49,7 @@ import {
 } from "./card";
 import { momentMention } from "./moment";
 import type { Spark } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 export function SparkMoment({
   open,
@@ -258,12 +259,12 @@ export function SparkMoment({
           ? {}
           : { audience_users: audienceIds(audience) }),
       });
-      toast({ title: "Your moment is up", tone: "success" });
+      toast({ title: tr("Your moment is up"), tone: "success" });
       onPosted();
       onClose();
     } catch (error) {
       toast({
-        title: "Could not put that up.",
+        title: tr("Could not put that up."),
         description: errorMessage(error),
         tone: "error",
       });
@@ -291,13 +292,13 @@ export function SparkMoment({
             disabled={sending}
             className="flex size-9 shrink-0 items-center justify-center rounded-full transition bg-[color-mix(in_srgb,currentColor_10%,transparent)] hover:bg-[color-mix(in_srgb,currentColor_25%,transparent)] disabled:opacity-40"
             style={{ color: modalInk }}
-            aria-label="Back to Spark" title="Back to Spark"
+            aria-label={tr("Back to Spark")} title={tr("Back to Spark")}
           >
             <ArrowLeft className="size-5" />
           </button>
           <div className="min-w-0 flex-1">
             <p className="truncate text-[14px] font-extrabold">
-              Add to Moments
+              {tr("Add to Moments")}
             </p>
             <p className="truncate text-[10.5px]" style={{ color: CARD_DIM }}>
               {award.name} &middot; Spark card
@@ -318,12 +319,12 @@ export function SparkMoment({
             disabled={sending}
             className="flex size-10 shrink-0 items-center justify-center rounded-full transition hover:bg-[color-mix(in_srgb,currentColor_10%,transparent)] disabled:opacity-40"
             style={{ color: modalInk }}
-            aria-label="Back" title="Back"
+            aria-label={tr("Back")} title={tr("Back")}
           >
             <ArrowLeft className="size-5" />
           </button>
           <div className="min-w-0 flex-1 text-center">
-            <p className="text-[20px] font-extrabold">Moments</p>
+            <p className="text-[20px] font-extrabold">{tr("Moments")}</p>
             <p className="text-[12.5px]" style={{ color: CARD_DIM }}>
               Sparks you&rsquo;re keeping alive
             </p>
@@ -345,7 +346,7 @@ export function SparkMoment({
         {failed ? (
           <div className="max-w-[320px] text-center">
             <p className="text-[14px]" style={{ color: CARD_DIM }}>
-              Could not draw that card just now.
+              {tr("Could not draw that card just now.")}
             </p>
             {/* The reason, on a build somebody is developing against: the
                 shipped page keeps the short sentence. */}
@@ -375,7 +376,7 @@ export function SparkMoment({
           <LoaderCircle
             className="size-6 animate-spin"
             style={{ color: CARD_DIM }}
-            aria-label="Painting the card"
+            aria-label={tr("Painting the card")}
           />
         )}
       </div>
@@ -386,7 +387,7 @@ export function SparkMoment({
             className="text-[10.5px] font-extrabold uppercase tracking-[0.08em]"
             style={{ color: CARD_DIM }}
           >
-            Share options
+            {tr("Share options")}
           </p>
           <p
             className="text-[10.5px] font-semibold"
@@ -439,7 +440,7 @@ export function SparkMoment({
                 className="shrink-0 rounded-full px-2 py-1.5 text-[12.5px] font-bold transition hover:bg-[color-mix(in_srgb,currentColor_12%,transparent)] disabled:opacity-40"
                 style={{ color: award.colour }}
               >
-                Choose a part
+                {tr("Choose a part")}
               </button>
               <button
                 type="button"
@@ -447,8 +448,8 @@ export function SparkMoment({
                 disabled={sending}
                 className="flex size-9 shrink-0 items-center justify-center rounded-full transition hover:bg-[color-mix(in_srgb,currentColor_12%,transparent)] disabled:opacity-40"
                 style={{ color: CARD_DIM }}
-                aria-label="Take the audio off"
-                title="Take the audio off"
+                aria-label={tr("Take the Wave off")}
+                title={tr("Take the Wave off")}
               >
                 <X className="size-[18px]" />
               </button>
@@ -472,10 +473,10 @@ export function SparkMoment({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[13.5px] font-semibold">
-                  Add audio
+                  {tr("Add a Wave")}
                 </span>
                 <span className="block text-[11px]" style={{ color: CARD_DIM }}>
-                  {Math.round(momentSoundSpan() / 1000)} seconds under the card
+                  {Math.round(momentSoundSpan() / 1000)} {tr("seconds under the card")}
                 </span>
               </span>
               <span
@@ -540,7 +541,7 @@ export function SparkMoment({
           ) : (
             <ArrowUp className="size-[19px]" aria-hidden />
           )}
-          Share Moment
+          {tr("Share Moment")}
         </button>
       </div>
     </div>

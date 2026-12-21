@@ -10,6 +10,7 @@ import type { DealUser } from "@/types/api";
 import { InviteCompose } from "./InviteCompose";
 import { DealRetry, VerifiedTick } from "./parts";
 import { useCreators } from "@/hooks/useDeals";
+import { tr } from "@/i18n/live";
 
 /**
  * The eligible-creator directory: who a company may send a brief to.
@@ -49,7 +50,7 @@ export function CreatorDirectoryView() {
   return (
     <>
       <PageHeader
-        title="Invite a creator"
+        title={tr("Invite a creator")}
         back
         actions={creators.isFetching && !creators.isLoading ? <Spinner className="size-4" /> : null}
       />
@@ -60,7 +61,7 @@ export function CreatorDirectoryView() {
             <Search className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-dim" aria-hidden />
             <input
               className="min-h-10 rounded-control border border-line bg-card py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none w-full pl-10 pr-10 text-[15.5px]"
-              placeholder="Search creators by name or @handle"
+              placeholder={tr("Search creators by name or @handle")}
               value={text}
               onChange={(event) => setText(event.target.value)}
               onKeyDown={(event) => {
@@ -72,7 +73,7 @@ export function CreatorDirectoryView() {
               <button
                 type="button"
                 className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-dim transition hover:text-ink"
-                aria-label="Clear" title="Clear"
+                aria-label={tr("Clear")} title={tr("Clear")}
                 onClick={() => {
                   setText("");
                   setQuery("");
@@ -90,14 +91,14 @@ export function CreatorDirectoryView() {
           </div>
         ) : creators.isError && rows.length === 0 ? (
           <DealRetry
-            title="Could not load creators"
+            title={tr("Could not load creators")}
             line={query ? undefined : "Cannot reach the server."}
             onRetry={() => void creators.refetch()}
           />
         ) : rows.length === 0 ? (
           <EmptyState
             icon={<Store className="size-6" aria-hidden />}
-            title="No eligible creators"
+            title={tr("No eligible creators")}
             body={
               query
                 ? `Nobody eligible goes by "${query}".`
@@ -126,7 +127,7 @@ export function CreatorDirectoryView() {
                       @{creator.username}
                     </span>
                     <span className="block text-[12.5px] text-dim">
-                      {count(creator.followers_count ?? 0)} followers
+                      {count(creator.followers_count ?? 0)} {tr("followers")}
                     </span>
                   </span>
                   <ChevronRight className="size-5 shrink-0 text-dim" aria-hidden />
@@ -144,7 +145,7 @@ export function CreatorDirectoryView() {
               loading={creators.isFetchingNextPage}
               onClick={() => void creators.fetchNextPage()}
             >
-              Show more
+              {tr("Show more")}
             </Button>
           </div>
         ) : null}

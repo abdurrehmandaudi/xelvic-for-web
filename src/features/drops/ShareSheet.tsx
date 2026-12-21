@@ -32,6 +32,7 @@ import {
 } from "@/config/share";
 import { dropBase } from "./model";
 import { ShareImage } from "./ShareImage";
+import { tr } from "@/i18n/live";
 
 /**
  * The share sheet, ported from `showShare` in `screens/drop_sheets.dart` and
@@ -378,7 +379,7 @@ export function ShareSheet({
               <button
                 type="button"
                 onClick={() => setQuery("")}
-                aria-label="Clear the search" title="Clear the search"
+                aria-label={tr("Clear the search")} title={tr("Clear the search")}
                 className="inline-flex size-7 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
               >
                 <X className="size-4" />
@@ -482,7 +483,7 @@ export function ShareSheet({
         </div>
 
         <p className="px-4 pb-1.5 pt-1 text-[12px] font-bold tracking-[0.4px] text-dim">
-          Outside app
+          {tr("Outside app")}
         </p>
 
         <Row

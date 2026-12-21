@@ -21,6 +21,7 @@ import { usePreferences } from "@/hooks/usePreferences";
 import { useToast } from "@/hooks/useToast";
 import { authService } from "@/services/auth.service";
 import type { Device } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 /**
  * Where this account is signed in — every phone it is live on, and where each of
@@ -404,7 +405,7 @@ export function DevicesView() {
               type={show ? "text" : "password"}
               autoFocus
               autoComplete="current-password"
-              placeholder="••••••••"
+              placeholder={tr("••••••••")}
               aria-label={t("Your password")} title={t("Your password")}
               value={password}
               disabled={busy}

@@ -57,6 +57,7 @@ import {
   rowTrack,
 } from "./rows";
 import type { AudioRow, Playlist, Track } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 export type AudioPanelChoice =
   | { kind: "player"; source?: string }
@@ -197,7 +198,7 @@ function PlayerWave({
     <div
       ref={box}
       role="slider"
-      aria-label="Seek"
+      aria-label={tr("Seek")}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(progress * 100)}
@@ -329,7 +330,7 @@ function QueueRow({
               }}
             >
               <Play className="size-4 text-dim" aria-hidden />
-              Play now
+              {tr("Play now")}
             </button>
             <button
               type="button"
@@ -340,7 +341,7 @@ function QueueRow({
               }}
             >
               <ListMusic className="size-4 text-dim" aria-hidden />
-              Add to a playlist
+              {tr("Add to a playlist")}
             </button>
             {drop ? (
               <button
@@ -352,7 +353,7 @@ function QueueRow({
                 }}
               >
                 <ArrowUpRight className="size-4 text-dim" aria-hidden />
-                Open the post
+                {tr("Open the post")}
               </button>
             ) : null}
           </div>
@@ -399,12 +400,12 @@ function TrackAboutModal({
     try {
       if (kept) {
         await removeDownload(downloadKey(track));
-        toast({ title: "Removed from downloads", tone: "success" });
+        toast({ title: tr("Removed from downloads"), tone: "success" });
       } else {
         await downloadTrack(track);
         toast({
-          title: "Kept on this browser",
-          description: "It plays from here without the network.",
+          title: tr("Kept on this browser"),
+          description: tr("It plays from here without the network."),
           tone: "success",
         });
       }
@@ -453,10 +454,10 @@ function TrackAboutModal({
             <ListMusic className="size-[18px] shrink-0 text-dim" aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block text-[12.5px] font-semibold">
-                Add to a playlist
+                {tr("Add to a playlist")}
               </span>
               <span className="block text-[11px] text-dim">
-                Yours, or a new one named here.
+                {tr("Yours, or a new one named here.")}
               </span>
             </span>
           </button>
@@ -557,7 +558,7 @@ function ShareTrackModal({
       onClose();
     } catch (error) {
       toast({
-        title: "Could not send it",
+        title: tr("Could not send it"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -575,7 +576,7 @@ function ShareTrackModal({
         return;
       }
       await navigator.clipboard.writeText(line);
-      toast({ title: "Copied", description: line, tone: "success" });
+      toast({ title: tr("Copied"), description: line, tone: "success" });
     } catch {
       // Dismissed or refused; nothing left to do.
     }
@@ -587,13 +588,13 @@ function ShareTrackModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="Share this song"
+      title={tr("Share this song")}
       description={line}
       size="lg"
       footer={
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           <Button
             onClick={() => void send()}
@@ -616,32 +617,32 @@ function ShareTrackModal({
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[12px] font-semibold">
-              Share outside
+              {tr("Share outside")}
             </span>
             <span className="block text-[10.5px] text-dim">
-              Uses the system share, or copies the song's line.
+              {tr("Uses the system share, or copies the song's line.")}
             </span>
           </span>
         </button>
 
         <p className="mb-2 mt-5 text-[11px] font-medium text-dim">
-          Send to a convo
+          {tr("Send to a convo")}
         </p>
         {threads.isLoading ? (
-          <p className="py-3 text-xs text-dim">Loading convos...</p>
+          <p className="py-3 text-xs text-dim">{tr("Loading convos...")}</p>
         ) : threads.isError ? (
           <div className="py-3">
-            <p className="text-xs text-dim">The convos could not be loaded.</p>
+            <p className="text-xs text-dim">{tr("The convos could not be loaded.")}</p>
             <button
               type="button"
               onClick={() => void threads.refetch()}
               className="mt-2 text-[12px] font-semibold text-accent"
             >
-              Try again
+              {tr("Try again")}
             </button>
           </div>
         ) : !people.length ? (
-          <p className="py-3 text-xs text-dim">No convos yet.</p>
+          <p className="py-3 text-xs text-dim">{tr("No convos yet.")}</p>
         ) : (
           <div className="no-scrollbar max-h-[38dvh] space-y-1 overflow-y-auto">
             {people.slice(0, 20).map((thread) => {
@@ -733,9 +734,9 @@ function PlayerBody({
   if (!track) {
     return (
       <div className="px-6 py-16 text-center">
-        <p className="text-[13px] font-medium">Nothing is playing</p>
+        <p className="text-[13px] font-medium">{tr("Nothing is playing")}</p>
         <p className="mt-1 text-[12px] leading-[1.4] text-dim">
-          Pick something from the shelves and it opens here.
+          {tr("Pick something from the shelves and it opens here.")}
         </p>
       </div>
     );
@@ -748,12 +749,12 @@ function PlayerBody({
     try {
       if (kept) {
         await removeDownload(key);
-        toast({ title: "Removed from downloads", tone: "success" });
+        toast({ title: tr("Removed from downloads"), tone: "success" });
       } else {
         await downloadTrack(track);
         toast({
-          title: "Kept on this browser",
-          description: "It plays from here without the network.",
+          title: tr("Kept on this browser"),
+          description: tr("It plays from here without the network."),
           tone: "success",
         });
       }
@@ -779,9 +780,9 @@ function PlayerBody({
   return (
     <div className="pb-1">
       <div className="flex items-center justify-center gap-1.5 px-4 pt-2">
-        <span className="text-[11.5px] text-dim">Playing from</span>
+        <span className="text-[11.5px] text-dim">{tr("Playing from")}</span>
         <span className="truncate text-[11.5px] font-medium">
-          {source || "Audio"}
+          {source || "Wave"}
         </span>
       </div>
 
@@ -797,7 +798,7 @@ function PlayerBody({
           </p>
           {player.failed ? (
             <p className="mt-1.5 text-[11.5px] text-dim">
-              Could not play this track
+              {tr("Could not play this track")}
             </p>
           ) : null}
         </div>
@@ -828,8 +829,8 @@ function PlayerBody({
           <button
             type="button"
             onClick={() => setShareOpen(true)}
-            aria-label="Share"
-            title="Share"
+            aria-label={tr("Share")}
+            title={tr("Share")}
             className={cn(ICON_BUTTON, "text-dim hover:text-ink")}
           >
             <Share2 className="size-[18px]" aria-hidden />
@@ -874,7 +875,7 @@ function PlayerBody({
           type="button"
           onClick={player.toggleShuffle}
           aria-pressed={player.shuffle}
-          aria-label="Shuffle" title="Shuffle"
+          aria-label={tr("Shuffle")} title={tr("Shuffle")}
           className={cn(
             "flex size-[42px] items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
             player.shuffle
@@ -888,7 +889,7 @@ function PlayerBody({
         <button
           type="button"
           onClick={player.previous}
-          aria-label="Previous" title="Previous"
+          aria-label={tr("Previous")} title={tr("Previous")}
           className="flex size-10 items-center justify-center rounded-full text-ink transition-colors duration-150 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
         >
           <SkipBack className="size-[25px] fill-current" aria-hidden />
@@ -913,7 +914,7 @@ function PlayerBody({
         <button
           type="button"
           onClick={player.next}
-          aria-label="Next" title="Next"
+          aria-label={tr("Next")} title={tr("Next")}
           className="flex size-10 items-center justify-center rounded-full text-ink transition-colors duration-150 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
         >
           <SkipForward className="size-[25px] fill-current" aria-hidden />
@@ -923,7 +924,7 @@ function PlayerBody({
           type="button"
           onClick={player.toggleRepeat}
           aria-pressed={player.repeat}
-          aria-label="Repeat one" title="Repeat one"
+          aria-label={tr("Repeat one")} title={tr("Repeat one")}
           className={cn(
             "flex size-[42px] items-center justify-center rounded-full transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
             player.repeat
@@ -939,10 +940,10 @@ function PlayerBody({
         <div className="mt-3 border-t border-line pb-1">
           <div className="flex items-baseline justify-between gap-3 px-2 pb-2 pt-2">
             <h3 className="text-[15px] font-semibold tracking-[-0.01em]">
-              Up next
+              {tr("Up next")}
             </h3>
             <span className="text-[11px] text-dim">
-              {ahead.length} in the queue
+              {ahead.length} {tr("in the queue")}
             </span>
           </div>
           <div className="space-y-0.5 px-2">
@@ -977,7 +978,7 @@ function DownloadsBody() {
       await removeDownload(row.key);
     } catch (error) {
       toast({
-        title: "Could not take that off",
+        title: tr("Could not take that off"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -991,11 +992,10 @@ function DownloadsBody() {
           <Download className="size-5" aria-hidden />
         </span>
         <p className="mt-3 text-[13px] font-medium">
-          Nothing downloaded here yet
+          {tr("Nothing downloaded here yet")}
         </p>
         <p className="mt-1 text-[12px] leading-[1.4] text-dim">
-          Downloads kept in the phone app live on that phone. Download a track
-          from the player here and it appears in this list, on this browser.
+          {tr("Downloads kept in the phone app live on that phone. Download a track from the player here and it appears in this list, on this browser.")}
         </p>
       </div>
     );
@@ -1208,7 +1208,7 @@ function PlaylistTrackRow({
         {mine ? (
           <span
             draggable
-            title="Drag to reorder"
+            title={tr("Drag to reorder")}
             onDragStart={(event) => {
               event.dataTransfer.effectAllowed = "move";
               onDragStart(index);
@@ -1242,7 +1242,7 @@ function PlaylistTrackRow({
                 className={MENU_ITEM}
               >
                 <Trash2 className="size-4 text-dim" aria-hidden />
-                Take off the playlist
+                {tr("Take off the playlist")}
               </button>
             ) : null}
             {row.source === "drop" ? (
@@ -1255,7 +1255,7 @@ function PlaylistTrackRow({
                 className={MENU_ITEM}
               >
                 <ArrowUpRight className="size-4 text-dim" aria-hidden />
-                Open the post
+                {tr("Open the post")}
               </button>
             ) : null}
           </div>
@@ -1349,10 +1349,10 @@ function PlaylistBody({
       await audioService.updatePlaylist(playlist.id, { name: name.trim() });
       await refresh();
       setRenameOpen(false);
-      toast({ title: "Renamed", tone: "success" });
+      toast({ title: tr("Renamed"), tone: "success" });
     } catch (error) {
       toast({
-        title: "Could not rename it",
+        title: tr("Could not rename it"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -1372,10 +1372,10 @@ function PlaylistBody({
         cover: asset.id,
       });
       await refresh();
-      toast({ title: "Picture changed", tone: "success" });
+      toast({ title: tr("Picture changed"), tone: "success" });
     } catch (error) {
       toast({
-        title: "Could not change the picture",
+        title: tr("Could not change the picture"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -1394,10 +1394,10 @@ function PlaylistBody({
         cover: null,
       });
       await refresh();
-      toast({ title: "Picture taken away", tone: "success" });
+      toast({ title: tr("Picture taken away"), tone: "success" });
     } catch (error) {
       toast({
-        title: "Could not change the picture",
+        title: tr("Could not change the picture"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -1418,7 +1418,7 @@ function PlaylistBody({
       onClose();
     } catch (error) {
       toast({
-        title: "Could not take it down",
+        title: tr("Could not take it down"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -1434,10 +1434,10 @@ function PlaylistBody({
       await audioService.removeTrack(playlist.id, String(track.item));
       setOrder(null);
       await refresh();
-      toast({ title: "Taken off the playlist", tone: "success" });
+      toast({ title: tr("Taken off the playlist"), tone: "success" });
     } catch (error) {
       toast({
-        title: "Could not take it off",
+        title: tr("Could not take it off"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -1460,7 +1460,7 @@ function PlaylistBody({
       .then(() => refresh())
       .catch(() => {
         setOrder(null);
-        toast({ title: "Could not reorder the playlist", tone: "error" });
+        toast({ title: tr("Could not reorder the playlist"), tone: "error" });
       });
   }
 
@@ -1476,20 +1476,20 @@ function PlaylistBody({
         const url = `${window.location.origin}/s/${made.token}`;
         await navigator.clipboard.writeText(url);
         toast({
-          title: "Link copied",
-          description: "Anyone holding it can listen.",
+          title: tr("Link copied"),
+          description: tr("Anyone holding it can listen."),
           tone: "success",
         });
       } else {
         toast({
-          title: "Link ready",
+          title: tr("Link ready"),
           description: made.link || "Open the share sheet to copy it.",
           tone: "info",
         });
       }
     } catch (error) {
       toast({
-        title: "Could not make a link",
+        title: tr("Could not make a link"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -1508,13 +1508,13 @@ function PlaylistBody({
       });
       setShareOpen(false);
       toast({
-        title: "Sent",
-        description: "The playlist landed in that convo.",
+        title: tr("Sent"),
+        description: tr("The playlist landed in that convo."),
         tone: "success",
       });
     } catch (error) {
       toast({
-        title: "Could not send it",
+        title: tr("Could not send it"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -1531,7 +1531,7 @@ function PlaylistBody({
       });
     } catch (error) {
       toast({
-        title: "Could not take that back",
+        title: tr("Could not take that back"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -1549,8 +1549,8 @@ function PlaylistBody({
                 type="button"
                 disabled={coverBusy}
                 onClick={() => fileRef.current?.click()}
-                title="Change the picture"
-                aria-label="Change the picture"
+                title={tr("Change the picture")}
+                aria-label={tr("Change the picture")}
                 className="absolute bottom-1.5 right-1.5 flex size-6 items-center justify-center rounded-full border border-white/25 bg-black/40 text-white backdrop-blur-sm transition-colors duration-150 hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 disabled:opacity-50"
               >
                 <Camera className="size-3" aria-hidden />
@@ -1559,7 +1559,7 @@ function PlaylistBody({
             {coverBusy ? (
               <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-black/55 text-white backdrop-blur-[1px]">
                 <LoaderCircle className="size-4 animate-spin" aria-hidden />
-                <span className="text-[8.5px] font-medium">Uploading</span>
+                <span className="text-[8.5px] font-medium">{tr("Uploading")}</span>
               </span>
             ) : null}
           </div>
@@ -1603,8 +1603,8 @@ function PlaylistBody({
               <button
                 type="button"
                 onClick={() => setOwnerOpen(true)}
-                title="Playlist settings"
-                aria-label="Playlist settings"
+                title={tr("Playlist settings")}
+                aria-label={tr("Playlist settings")}
                 className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line bg-card text-dim transition-colors duration-150 hover:border-accent/40 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 <MoreVertical className="size-[17px]" aria-hidden />
@@ -1612,8 +1612,8 @@ function PlaylistBody({
               <button
                 type="button"
                 onClick={() => setShareOpen(true)}
-                title="Share playlist"
-                aria-label="Share playlist"
+                title={tr("Share playlist")}
+                aria-label={tr("Share playlist")}
                 className="flex size-9 shrink-0 items-center justify-center rounded-full border border-line bg-card text-dim transition-colors duration-150 hover:border-accent/40 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 <Share2 className="size-[17px]" aria-hidden />
@@ -1657,8 +1657,8 @@ function PlaylistBody({
               <button
                 type="button"
                 onClick={() => player.previous()}
-                title="Previous"
-                aria-label="Previous"
+                title={tr("Previous")}
+                aria-label={tr("Previous")}
                 className="flex size-8 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 <SkipBack className="size-4 fill-current" aria-hidden />
@@ -1679,8 +1679,8 @@ function PlaylistBody({
               <button
                 type="button"
                 onClick={() => player.next()}
-                title="Next"
-                aria-label="Next"
+                title={tr("Next")}
+                aria-label={tr("Next")}
                 className="flex size-8 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
               >
                 <SkipForward className="size-4 fill-current" aria-hidden />
@@ -1694,7 +1694,7 @@ function PlaylistBody({
             <div
               ref={seekRef}
               role="slider"
-              aria-label="Seek"
+              aria-label={tr("Seek")}
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={Math.round(nowProgress * 100)}
@@ -1735,7 +1735,7 @@ function PlaylistBody({
 
           {next ? (
             <div className="flex items-center gap-2 border-t border-line px-3 py-1.5">
-              <span className="text-[10px] font-medium text-dim">Next</span>
+              <span className="text-[10px] font-medium text-dim">{tr("Next")}</span>
               <span className="min-w-0 flex-1 truncate text-[11px] text-ink">
                 {next.title}
               </span>
@@ -1748,19 +1748,19 @@ function PlaylistBody({
         {detail.isLoading ? (
           <div className="flex items-center gap-2 px-2 pb-3 pt-2 text-[12px] text-dim">
             <LoaderCircle className="size-3.5 animate-spin" aria-hidden />
-            Loading...
+            {tr("Loading...")}
           </div>
         ) : detail.isError ? (
           <div className="px-2 pb-3 pt-2">
             <p className="text-[12px] leading-[1.4] text-dim">
-              The tracks could not be loaded.
+              {tr("The tracks could not be loaded.")}
             </p>
             <button
               type="button"
               onClick={() => void detail.refetch()}
               className="mt-2 text-[12px] font-semibold text-accent"
             >
-              Try again
+              {tr("Try again")}
             </button>
           </div>
         ) : rows.length ? (
@@ -1811,7 +1811,7 @@ function PlaylistBody({
       <Modal
         open={shareOpen}
         onClose={() => setShareOpen(false)}
-        title="Share playlist"
+        title={tr("Share playlist")}
         description="Send it into a convo or copy a link."
         size="lg"
       >
@@ -1827,10 +1827,10 @@ function PlaylistBody({
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[12px] font-semibold">
-                Copy a link
+                {tr("Copy a link")}
               </span>
               <span className="block text-[10px] text-dim">
-                Anyone with the link can listen, even without an account.
+                {tr("Anyone with the link can listen, even without an account.")}
               </span>
             </span>
             <Copy className="size-4 text-accent" aria-hidden />
@@ -1839,12 +1839,12 @@ function PlaylistBody({
           {mine ? (
             <div className="mt-5">
               <p className="mb-2 text-[11px] font-semibold text-dim">
-                Who has it
+                {tr("Who has it")}
               </p>
               {shares.isLoading ? (
-                <p className="py-3 text-[12px] text-dim">Loading...</p>
+                <p className="py-3 text-[12px] text-dim">{tr("Loading...")}</p>
               ) : !shares.data?.shared_with.length ? (
-                <p className="py-3 text-[12px] text-dim">Nobody yet.</p>
+                <p className="py-3 text-[12px] text-dim">{tr("Nobody yet.")}</p>
               ) : (
                 <div className="space-y-1.5">
                   {shares.data.shared_with.map((share) => (
@@ -1874,7 +1874,7 @@ function PlaylistBody({
                         onClick={() => void revoke(share)}
                         className="text-[10px] font-semibold text-dim hover:text-[var(--bad)]"
                       >
-                        Revoke
+                        {tr("Revoke")}
                       </button>
                     </div>
                   ))}
@@ -1885,12 +1885,12 @@ function PlaylistBody({
 
           <div className="mt-5">
             <p className="mb-2 text-[11px] font-semibold text-dim">
-              Send to a convo
+              {tr("Send to a convo")}
             </p>
             {threads.isLoading ? (
-              <p className="py-3 text-[12px] text-dim">Loading convos...</p>
+              <p className="py-3 text-[12px] text-dim">{tr("Loading convos...")}</p>
             ) : !threads.data?.threads.length ? (
-              <p className="py-3 text-[12px] text-dim">No convos yet.</p>
+              <p className="py-3 text-[12px] text-dim">{tr("No convos yet.")}</p>
             ) : (
               <div className="max-h-[38dvh] space-y-1 overflow-y-auto">
                 {threads.data.threads.slice(0, 20).map((thread) => {
@@ -1931,7 +1931,7 @@ function PlaylistBody({
       <Modal
         open={ownerOpen}
         onClose={() => setOwnerOpen(false)}
-        title="Playlist settings"
+        title={tr("Playlist settings")}
       >
         <div className="p-2 pb-3">
           <button
@@ -1944,7 +1944,7 @@ function PlaylistBody({
             className={SHEET_ROW}
           >
             <Pencil className="size-[18px] text-dim" aria-hidden />
-            Rename it
+            {tr("Rename it")}
           </button>
           <button
             type="button"
@@ -1961,7 +1961,7 @@ function PlaylistBody({
               className={SHEET_ROW}
             >
               <X className="size-[18px] text-dim" aria-hidden />
-              Take the picture away
+              {tr("Take the picture away")}
             </button>
           ) : null}
           <button
@@ -1973,7 +1973,7 @@ function PlaylistBody({
             className={SHEET_ROW}
           >
             <Users className="size-[18px] text-dim" aria-hidden />
-            Who has it
+            {tr("Who has it")}
           </button>
           <button
             type="button"
@@ -1984,7 +1984,7 @@ function PlaylistBody({
             className={cn(SHEET_ROW, "text-[var(--bad)]")}
           >
             <Trash2 className="size-[18px]" aria-hidden />
-            Take it down
+            {tr("Take it down")}
           </button>
         </div>
       </Modal>
@@ -1992,14 +1992,14 @@ function PlaylistBody({
       <Modal
         open={renameOpen}
         onClose={() => setRenameOpen(false)}
-        title="Rename playlist"
+        title={tr("Rename playlist")}
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setRenameOpen(false)}>
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button onClick={() => void rename()} loading={busy}>
-              Save
+              {tr("Save")}
             </Button>
           </div>
         }
@@ -2013,7 +2013,7 @@ function PlaylistBody({
             }}
             maxLength={400}
             autoFocus
-            placeholder="Playlist name"
+            placeholder={tr("Playlist name")}
             className="min-h-10 w-full rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
           />
         </div>
@@ -2023,7 +2023,7 @@ function PlaylistBody({
         open={deleteOpen}
         onClose={() => setDeleteOpen(false)}
         onConfirm={() => void takeDown()}
-        title="Take this playlist down?"
+        title={tr("Take this playlist down?")}
         body="It leaves your shelf and every link and convo card stops working. This cannot be undone."
         confirmLabel="Take it down"
         destructive
@@ -2098,11 +2098,11 @@ export function AudioPanel({
         aria-hidden={!open}
         aria-label={
           !view
-            ? "Audio"
+            ? "Wave"
             : view.kind === "playlist"
               ? "Playlist"
               : view.kind === "drops"
-                ? "Audio drops"
+                ? "Wave drops"
                 : view.kind === "downloads"
                   ? "Downloaded"
                   : "Player"
@@ -2122,7 +2122,7 @@ export function AudioPanel({
                 type="button"
                 onClick={onClose}
                 className="absolute right-2 top-2 z-10 flex size-9 shrink-0 items-center justify-center rounded-full bg-black/10 text-dim opacity-0 transition-opacity duration-150 hover:text-ink focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 group-hover:opacity-100"
-                aria-label="Close" title="Close"
+                aria-label={tr("Close")} title={tr("Close")}
               >
                 <X className="size-[22px]" aria-hidden />
               </button>
@@ -2130,7 +2130,7 @@ export function AudioPanel({
                 <button
                   type="button"
                   onClick={() => setAboutOpen(true)}
-                  aria-label="About this song" title="About this song"
+                  aria-label={tr("About this song")} title={tr("About this song")}
                   aria-haspopup="dialog"
                   className="absolute right-11 top-2 z-10 flex size-9 items-center justify-center rounded-full bg-black/10 text-dim opacity-100 transition-opacity duration-150 hover:text-ink focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 xl:opacity-0 xl:group-hover:opacity-100 mr-2"
                 >

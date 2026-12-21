@@ -76,8 +76,8 @@ async function imageFacts(file: File, skipThumb = false): Promise<{
   }
 }
 
-async function mediaFacts(file: File, type: "video" | "audio"): Promise<{ width?: number; height?: number; duration_ms?: number }> {
-  return new Promise((resolve) => {
+async function mediaFacts(file: File, type: "video" | "audio", signal?: AbortSignal): Promise<{ width?: number; height?: number; duration_ms?: number }> {
+  return new Promise((resolve, reject) => {
     const element = document.createElement(type);
     const url = URL.createObjectURL(file);
     let settled = false;
@@ -89,6 +89,7 @@ async function mediaFacts(file: File, type: "video" | "audio"): Promise<{ width?
       element.removeAttribute("src");
       element.load();
       URL.revokeObjectURL(url);
+      signal?.removeEventListener("abort", abort);
     };
     const done = (facts: { width?: number; height?: number; duration_ms?: number }) => {
       if (settled) return;
@@ -96,6 +97,14 @@ async function mediaFacts(file: File, type: "video" | "audio"): Promise<{ width?
       cleanup();
       resolve(facts);
     };
+    const abort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(new ApiError("The upload was stopped.", { code: "upload_stopped" }));
+    };
+    if (signal?.aborted) { abort(); return; }
+    signal?.addEventListener("abort", abort, { once: true });
     element.preload = "metadata";
     element.onloadedmetadata = () => {
       const media = element as HTMLVideoElement;
@@ -243,6 +252,16 @@ function putPart(
           code: "upload_part_stalled",
         }),
       );
+    // XMLHttpRequest.abort() does not invoke onerror. Without handling the
+    // abort event, a caller cancellation can leave this promise pending
+    // forever while the multipart workers wait for the bucket request.
+    request.onabort = () =>
+      fail(
+        new ApiError(
+          signal?.aborted ? "The upload was stopped." : "The part upload was aborted.",
+          { code: signal?.aborted ? "upload_stopped" : "upload_part_aborted" },
+        ),
+      );
     if (signal) {
       if (signal.aborted) {
         fail(new ApiError("The upload was stopped.", { code: "upload_stopped" }));
@@ -313,7 +332,13 @@ async function uploadThroughApi(
         },
       });
     } catch (error) {
-      if (tries <= 1 || !canRetryTransfer(error, options.signal)) throw error;
+      const status = (error as ApiError).status ?? 0;
+      // A video 5xx is handled by uploadAsset's multipart/raw-part recovery.
+      // Retrying the same request-body route first can consume the one-shot
+      // fallback opportunity and hide a usable multipart response (especially
+      // for small files whose mock/API may recover on the second request).
+      const code = (error as ApiError).code;
+      if ((status >= 500 && status <= 599 && code !== "storage_unavailable") || tries <= 1 || !canRetryTransfer(error, options.signal)) throw error;
       // Let a just-restarted dev proxy or upstream finish accepting connections.
       await wait(750, options.signal);
     }
@@ -337,16 +362,31 @@ async function directUpload(
     },
     { signal: options.signal },
   );
-  if (begun.asset) return begun.asset;
+  // A deduplicated begin response completes the upload without any part
+  // transfer. Still settle the caller's progress UI so it cannot remain at
+  // zero while the asset is handed to the composer.
+  if (begun.asset) {
+    options.onProgress?.(100);
+    return begun.asset;
+  }
+
+  // A malformed ticket may still have allocated a multipart session. Release
+  // it before surfacing the contract error so retries cannot accumulate
+  // orphan uploads or turn the next request into a generic 500.
+  const rejectTicket = async (message: string): Promise<never> => {
+    await uploadService.forget(uploadId).catch(() => undefined);
+    throw new ApiError(message, { code: "upload_not_started" });
+  };
 
   const urls: DirectPart[] = Array.isArray(begun.upload?.urls)
     ? begun.upload!.urls!
     : [];
-  const partSize = Number(begun.upload?.part_size) || 0;
-  if (!urls.length || partSize <= 0) {
-    throw new ApiError("The upload could not be started.", {
-      code: "upload_not_started",
-    });
+  const partSize = Number(begun.upload?.part_size);
+  // The ticket is server data.  `NaN`/fractional/unsafe part sizes otherwise
+  // pass a simple `<= 0` check and make Blob.slice() silently produce empty or
+  // misaligned payloads, which later surfaces as a generic complete/500 error.
+  if (!urls.length || !Number.isSafeInteger(partSize) || partSize <= 0) {
+    return rejectTicket("The upload could not be started.");
   }
   // A bucket URL by itself says nothing about browser CORS. If the API does
   // not advertise browser PUTs, use its same-origin raw-part proxy instead of
@@ -357,8 +397,18 @@ async function directUpload(
   const carried = new Map<number, string>();
   for (const one of begun.upload?.landed ?? []) {
     const number = Number(one?.number);
-    const etag = String(one?.etag ?? "");
-    if (number > 0 && etag) carried.set(number, etag);
+    const etag = String(one?.etag ?? "").replace(/"/g, "").trim();
+    // Resume metadata is server data. A fractional/unsafe part number or an
+    // empty ETag must never reach complete(), otherwise the server can reject
+    // an otherwise valid upload with a generic 500 (or assemble the wrong
+    // bytes after a retry).
+    if (!Number.isSafeInteger(number) || number <= 0 || !etag) {
+      return rejectTicket("The upload could not be resumed.");
+    }
+    if (carried.has(number)) {
+      return rejectTicket("The upload could not be resumed.");
+    }
+    carried.set(number, etag);
   }
   const assembled = begun.upload?.assembled === true;
   if (assembled) carried.clear();
@@ -379,20 +429,50 @@ async function directUpload(
   };
   report();
 
+  // Do not silently discard malformed ticket entries: doing so can make the
+  // completion request omit a source part and surface as a generic 500.
+  // Normalize and validate the complete URL list before sending any bytes.
+  const normalizedUrls: DirectPart[] = [];
+  const urlNumbers = new Set<number>();
+  for (const part of urls) {
+    const number = Number(part?.number);
+    if (!Number.isSafeInteger(number) || number <= 0 || typeof part?.url !== "string" || !part.url.trim() || urlNumbers.has(number)) {
+      return rejectTicket("The upload could not be started.");
+    }
+    urlNumbers.add(number);
+    normalizedUrls.push({ number, url: part.url });
+  }
+  // A successful completion needs one signed/proxy destination for every
+  // expected part. Accepting a sparse ticket lets a missing part reach the
+  // server and surface as the same opaque 500 that originally hid upload
+  // failures. The already-assembled fast path is the only valid exception.
+  if (!assembled) {
+    const expectedParts = Math.max(1, Math.ceil(file.size / partSize));
+    // A stale resume ticket can advertise a landed part beyond the current
+    // file's part count (for example after the source file was replaced).
+    // Never forward that foreign part to completion; it would produce an
+    // opaque server-side 500 or assemble bytes outside the current file.
+    if (Array.from(carried.keys()).some((number) => number > expectedParts)) {
+      return rejectTicket("The upload could not be resumed.");
+    }
+    if (normalizedUrls.length !== expectedParts || normalizedUrls.some((part) => !urlNumbers.has(part.number)) || Array.from({ length: expectedParts }, (_, index) => index + 1).some((number) => !urlNumbers.has(number))) {
+      return rejectTicket("The upload could not be started.");
+    }
+  }
   const queue: DirectPart[] = assembled
     ? []
-    : urls
-        .filter(
-          (part) =>
-            Number(part?.number) > 0 &&
-            Boolean(part?.url) &&
-            !carried.has(Number(part.number)),
-        )
-        .map((part) => ({ number: Number(part.number), url: part.url }));
+    : normalizedUrls.filter((part) => !carried.has(part.number));
+  if (!assembled && queue.length !== new Set(queue.map(part => part.number)).size) {
+    return rejectTicket("The upload could not be started.");
+  }
 
   const partAbort = new AbortController();
   const forwardAbort = () => partAbort.abort();
   options.signal?.addEventListener("abort", forwardAbort, { once: true });
+  // The opening request can resolve at the same time as the caller cancels.
+  // An abort that lands before listener registration must still stop workers;
+  // otherwise the first part can be sent after the picker has already closed.
+  if (options.signal?.aborted) partAbort.abort();
   const partSignal = partAbort.signal;
 
   const worker = async () => {
@@ -473,6 +553,12 @@ async function directUpload(
 }
 
 export async function uploadAsset(file: File, options: UploadOptions = {}): Promise<Asset> {
+  // Abort is a caller-owned lifecycle boundary.  Check it before probing
+  // media metadata or constructing a request so a cancelled picker cannot
+  // still spend time decoding a file and then enter the upload service.
+  if (options.signal?.aborted) {
+    throw new ApiError("The upload was stopped.", { code: "upload_stopped" });
+  }
   const kind = options.voice ? "voice" : (options.kind ?? kindOf(file));
   const limit = LIMITS[kind] ?? LIMITS.doc;
   const uploadId = options.uploadId ?? crypto.randomUUID();
@@ -513,7 +599,7 @@ export async function uploadAsset(file: File, options: UploadOptions = {}): Prom
     } else {
       const known = kind === "voice";
       if (!known) {
-        const facts = await mediaFacts(chosen, kind === "video" ? "video" : "audio");
+        const facts = await mediaFacts(chosen, kind === "video" ? "video" : "audio", options.signal);
         if (facts.width) {
           form.append("width", String(facts.width));
           fields.width = String(facts.width);
@@ -539,6 +625,9 @@ export async function uploadAsset(file: File, options: UploadOptions = {}): Prom
 
   let chosen = file;
   let built = await build(chosen);
+  if (options.signal?.aborted) {
+    throw new ApiError("The upload was stopped.", { code: "upload_stopped" });
+  }
 
   // **Past the edge's ceiling the bytes go to the bucket, not the door.** A
   // deployment in front of the API refuses a body over a hundred mebibytes
@@ -631,7 +720,6 @@ export async function uploadAsset(file: File, options: UploadOptions = {}): Prom
     // repair R2/network availability and would turn a retryable 503 into an
     // expensive, misleading client-side rewrite.
     if (kind !== "video" || status < 500 || (error as ApiError).code === "storage_unavailable") throw error;
-    if (chosen.size <= 4 * 1024 * 1024) throw error;
 
     // A generic 5xx from the request-body route can be an edge/body-parser
     // failure rather than a media failure. Give the multipart route one
@@ -647,6 +735,23 @@ export async function uploadAsset(file: File, options: UploadOptions = {}): Prom
         throw new ApiError("The upload was stopped.", { code: "upload_stopped" });
       }
     }
+    // Preserve the legacy retry for larger files when multipart could not be
+    // started at all. If the API accepts the retried body, no transcode is
+    // needed; if it fails again, continue to the codec rewrite below.
+    if (chosen.size > 4 * 1024 * 1024) {
+      try {
+        return await uploadThroughApi(built.form, {
+          signal: options.signal,
+          onProgress: options.onProgress,
+        });
+      } catch {
+        // Continue with the local rewrite recovery.
+      }
+    }
+    // Small clips should not be rewritten just because both server paths
+    // rejected them. Larger clips continue to the existing local rewrite
+    // recovery after the multipart fallback also fails.
+    if (chosen.size <= 4 * 1024 * 1024) throw error;
 
     const header = await readClipHeader(chosen);
     const decodable = browserCanDecode(header);

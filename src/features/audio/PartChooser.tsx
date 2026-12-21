@@ -14,6 +14,7 @@ import {
   fetchAudioFile,
   readAudioDuration,
 } from "./soundBits";
+import { tr } from "@/i18n/live";
 
 /**
  * "Choose a part" — `_WindowViewState`, ported, and one sheet for the whole web.
@@ -94,7 +95,7 @@ export function PartChooser({
   const [windowOpen, setWindowOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const title = (track?.title ?? "").trim() || "Audio";
+  const title = (track?.title ?? "").trim() || "Wave";
 
   /**
    * Open on the file's own length and the caller's own part.
@@ -143,7 +144,7 @@ export function PartChooser({
         stop();
         onClose();
         toast({
-          title: "That audio has no length to read.",
+          title: tr("That audio has no length to read."),
           description: errorMessage(cause),
           tone: "error",
         });
@@ -348,19 +349,19 @@ export function PartChooser({
         <section
           role="dialog"
           aria-modal="true"
-          aria-label="Choose a part"
+          aria-label={tr("Choose a part")}
           className="flex max-h-[86%] w-full flex-col overflow-y-auto overscroll-contain rounded-t-[28px] bg-card pb-[max(14px,env(safe-area-inset-bottom))] text-ink shadow-2xl"
           onClick={(event) => event.stopPropagation()}
         >
           <div className="flex items-center justify-between px-5 pb-3 pt-2">
             <h2 className="text-[19px] font-black tracking-tight">
-              Choose a part
+              {tr("Choose a part")}
             </h2>
             <button
               type="button"
               onClick={close}
               className="flex size-9 items-center justify-center rounded-full bg-surface-2 text-dim hover:bg-surface-3"
-              aria-label="Close choose a part" title="Close choose a part"
+              aria-label={tr("Close choose a part")} title={tr("Close choose a part")}
             >
               <X className="size-5" />
             </button>
@@ -371,7 +372,7 @@ export function PartChooser({
               <p className="truncate text-md font-black leading-tight">{title}</p>
               <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] font-semibold text-dim">
                 <User className="size-3 shrink-0" />
-                {track?.artist || "Your audio"}
+                {track?.artist || "Your Wave"}
               </p>
               <p className="text-[10px] font-semibold text-dim">
                 {audioClock(durationSec)}
@@ -452,7 +453,7 @@ export function PartChooser({
                           left: `${startPct}%`,
                           right: `${100 - endPct}%`,
                         }}
-                        aria-label="Move selected audio part" title="Move selected audio part"
+                        aria-label={tr("Move selected audio part")} title={tr("Move selected audio part")}
                       />
                     </div>
                     <div className="pointer-events-none absolute inset-x-4 bottom-[14px] h-[2px] rounded-full bg-[color-mix(in_srgb,var(--accent)_20%,transparent)]">
@@ -503,7 +504,7 @@ export function PartChooser({
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[color-mix(in_srgb,var(--card)_80%,transparent)] backdrop-blur-[2px]">
                     <Spinner className="size-5 text-accent" />
                     <span className="text-[10px] font-bold text-dim">
-                      Reading audio...
+                      {tr("Reading audio...")}
                     </span>
                   </div>
                 ) : null}
@@ -528,7 +529,7 @@ export function PartChooser({
               aria-haspopup="menu"
               aria-expanded={windowOpen}
               className="flex h-10 shrink-0 items-center gap-1 rounded-full border border-[color-mix(in_srgb,var(--accent)_30%,var(--line))] bg-card px-4 text-[13px] font-black text-accent"
-              aria-label="Audio part length" title="Audio part length"
+              aria-label={tr("Audio part length")} title={tr("Audio part length")}
             >
               {windowMs / 1000} s
               <ChevronDown className="size-4" />
@@ -539,7 +540,7 @@ export function PartChooser({
               disabled={loading || !durationMs}
               className="h-10 shrink-0 rounded-full bg-accent px-6 text-[14px] font-black text-on-accent disabled:opacity-40"
             >
-              Use
+              {tr("Use")}
             </button>
           </div>
         </section>

@@ -7,6 +7,7 @@ import { Modal } from "@/components/overlays/Modal";
 import { cn } from "@/utils/cn";
 import { socialService } from "@/services/social.service";
 import type { UserCard } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 /**
  * Who one moment is for, on top of who the account already lets in.
@@ -131,7 +132,7 @@ export function AudienceSheet({
     <Modal
       open={open}
       onClose={onClose}
-      title="Who this is for"
+      title={tr("Who this is for")}
       description="A reach for this one moment, on top of who your account lets in."
       footer={
         <div className="flex items-center justify-between gap-3">
@@ -179,7 +180,7 @@ export function AudienceSheet({
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search a name or @handle"
+              placeholder={tr("Search a name or @handle")}
               className="min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none h-10 w-full"
             />
             {people.isLoading ? (
@@ -191,7 +192,7 @@ export function AudienceSheet({
             ) : people.isError ? (
               <div className="flex items-center gap-2.5 rounded-[12px] border border-line bg-paper px-3 py-3 text-[12px] text-dim">
                 <CloudOff className="size-4 shrink-0" />
-                The list of people could not be reached.
+                {tr("The list of people could not be reached.")}
               </div>
             ) : rows.length === 0 ? (
               <div className="flex items-center gap-2.5 rounded-[12px] border border-line bg-paper px-3 py-3 text-[12px] text-dim">
@@ -377,7 +378,7 @@ export function AudienceMenu({
           className="absolute right-0 top-full z-50 mt-2 max-h-[calc(100dvh-6rem)] w-[min(19rem,calc(100vw-1.5rem))] overflow-y-auto overscroll-contain scroll-thin rounded-[16px] border border-line bg-card p-1.5 text-ink shadow-xl animate-fade-up"
         >
           <p className="px-2 pb-1 pt-0.5 text-[10px] font-extrabold uppercase tracking-[0.08em] text-dim">
-            Who this is for
+            {tr("Who this is for")}
           </p>
           {([
             ["everyone", Users, "Everyone"],
@@ -413,7 +414,7 @@ export function AudienceMenu({
               <input
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
-                placeholder="Search a name or @handle"
+                placeholder={tr("Search a name or @handle")}
                 className="min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none h-9 w-full"
               />
               {people.isLoading ? (
@@ -425,7 +426,7 @@ export function AudienceMenu({
               ) : people.isError ? (
                 <div className="flex items-center gap-2 rounded-[10px] border border-line bg-paper px-2.5 py-2 text-[11.5px] text-dim">
                   <CloudOff className="size-4 shrink-0" />
-                  The list of people could not be reached.
+                  {tr("The list of people could not be reached.")}
                 </div>
               ) : rows.length === 0 ? (
                 <div className="flex items-center gap-2 rounded-[10px] border border-line bg-paper px-2.5 py-2 text-[11.5px] text-dim">
@@ -488,7 +489,7 @@ export function AudienceMenu({
                   onClick={done}
                   className="rounded-full bg-accent px-3 py-1.5 text-[12px] font-bold text-white transition hover:brightness-110"
                 >
-                  Done
+                  {tr("Done")}
                 </button>
               </div>
             </div>
@@ -541,7 +542,7 @@ export function MentionSheet({
     <Modal
       open={open}
       onClose={onClose}
-      title="Name people"
+      title={tr("Name people")}
       description="They see this moment, and can put it on their own day."
       footer={
         <div className="flex items-center justify-between gap-3">
@@ -554,7 +555,7 @@ export function MentionSheet({
               onClose();
             }}
           >
-            Done
+            {tr("Done")}
           </Button>
         </div>
       }
@@ -563,7 +564,7 @@ export function MentionSheet({
         <input
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          placeholder="Search a name or @handle"
+          placeholder={tr("Search a name or @handle")}
           className="min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none h-10 w-full"
         />
         {people.isLoading ? (
@@ -575,7 +576,7 @@ export function MentionSheet({
         ) : people.isError ? (
           <div className="flex items-center gap-2.5 rounded-[12px] border border-line bg-paper px-3 py-3 text-[12px] text-dim">
             <CloudOff className="size-4 shrink-0" />
-            The list of people could not be reached.
+            {tr("The list of people could not be reached.")}
           </div>
         ) : rows.length === 0 ? (
           <div className="flex items-center gap-2.5 rounded-[12px] border border-line bg-paper px-3 py-3 text-[12px] text-dim">

@@ -1,5 +1,6 @@
 import { Suspense, type ComponentType } from "react";
 import { Route, Routes } from "react-router-dom";
+import { StudioRoutes } from "./StudioRoutes";
 import { AppShell } from "@/layouts/AppShell";
 import {
   AlertsPage,
@@ -73,7 +74,8 @@ function LazyPage({ page: Page }: { page: ComponentType }) {
 
 export default function App() {
   return (
-    <Routes>
+    <StudioRoutes>
+      <Routes>
       {/* The front door is an introduction; the QR door is `/signin`. The
           owner, 2026-11-22: *"xelvic.com pe direct QR na khule — intro wala
           khule, login karne pe khule."* */}
@@ -211,6 +213,7 @@ export default function App() {
         />
       </Route>
       <Route path="*" element={<NotFoundPage />} />
-    </Routes>
+      </Routes>
+    </StudioRoutes>
   );
 }

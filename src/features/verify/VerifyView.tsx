@@ -22,6 +22,7 @@ import {
   WifiOff,
   X,
 } from "lucide-react";
+import { Avatar } from "@/components/ui/Avatar";
 import { Button, Spinner } from "@/components/ui/Button";
 import { DocumentGlyph } from "@/components/icons/DocumentGlyph";
 import { Modal } from "@/components/overlays/Modal";
@@ -29,48 +30,12 @@ import { VerifiedTick } from "@/components/icons/Tick";
 import { verifyService } from "@/services/verify.service";
 import { cn } from "@/utils/cn";
 import { ApiError } from "@/utils/errors";
+import { useAuth } from "@/hooks/useAuth";
 import { usePreferences } from "@/hooks/usePreferences";
 import { useToast } from "@/hooks/useToast";
 import type { VerifyStatus } from "@/types/api";
+import { tr } from "@/i18n/live";
 
-/**
- * Get verified — the one settings page that asks a person of the staff rather
- * than the server, and waits on an answer a human writes.
- *
- * Ported from `app/lib/screens/get_verified.dart`. It is four screens folded into
- * one, because which one it is is not this page's to decide: the server holds the
- * request and its verdict, and `GET /verify/status/` says which of them is true
- * right now. A person who has never asked sees the form; a person waiting sees
- * that they are waiting, and a way to take it back; a person who was turned down
- * sees the staff's own words and the form again under them; a person who is
- * verified sees that they are, and until when.
- *
- * The form is the one part that writes, and it writes multipart — the same shape
- * the avatar upload uses, but several files rather than one, a label beside each,
- * and the links folded into a single JSON field. That last part is a contract and
- * not a preference: `_links_from` in `apps/verify/views.py` decodes a JSON array
- * *string*, so the links go up as `JSON.stringify(...)` under one `links` key
- * rather than as repeated keys, and the files go up under `documents` with one
- * `labels` entry each, aligned by index, because the server pairs the two lists
- * position by position and an empty label still has to hold its place in the
- * line.
- *
- * Every sentence is assembled *before* it is handed to `t()`. The web's `t()` is
- * a lookup and not a formatter — it has no `{1}` — so a templated app sentence
- * has to be finished here and translated whole, or the placeholder would be
- * looked up and drawn. English's one/other pair stands in for the app's Arabic
- * one/two/few/many/other selection, which is the best this dictionary can say.
- */
-
-/**
- * The four kinds a request can be, in the order the chips lay them out.
- *
- * `value` is what the server is told (`VerificationRequest.Kind`), `word` is
- * what the person reads. They are kept apart for the reason the app keeps them
- * apart: the value is a contract with a database column and the word is a
- * sentence, and a page that drew the value would be showing somebody
- * `business` where the app says "Business or brand".
- */
 const KINDS: { value: string; word: string }[] = [
   { value: "creator", word: "Creator" },
   { value: "business", word: "Business or brand" },
@@ -80,40 +45,26 @@ const KINDS: { value: string; word: string }[] = [
 
 /** The month names, in the order a date needs them. */
 const MONTHS = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
 ];
 
-/**
- * The ceiling the server puts on one request, mirrored so nothing is typed into
- * a box that can only be refused.
- *
- * `reason` is `CharField(max_length=2000)` and each link is
- * `CharField(max_length=300)` (`apps/verify/serializers.py`). Both are
- * `maxLength` on the input rather than a validator, because the point is the
- * same one the app's own fields make: a browser stops the typing, and the round
- * trip that would only ever answer "ensure this field has no more than N
- * characters" is never made.
- *
- * The *counts* are deliberately not capped here, though the server caps both at
- * five (`ApplySerializer.links`, `services.MAX_DOCUMENTS`). The app adds rows
- * freely and lets the server say no, and its refusal is a sentence worth reading
- * — the link ceiling arrives as a field error and the document ceiling as
- * "Up to 5 documents, please." — so a client-side cap would be this page
- * answering a question in place of the server, and answering it less clearly.
- */
 const REASON_MAX = 2000;
 const LINK_MAX = 300;
 
-/**
- * What the server accepted for a proof, as the browser's accept list.
- *
- * Not invented here: it is `services.DOCUMENT_TYPES` — the server checks the
- * announced type *and* the file's first bytes, because a document announced as
- * `image/png` and containing a script is still a script, and this is the one
- * upload in the app that lands somewhere staff open. A filter that offered more
- * than the server takes would be a picker that leads to a refusal.
- */
+const FIELD =
+  "w-full rounded-[12px] border border-line bg-page text-[14.5px] text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none";
+
 const PHOTO_TYPES = "image/jpeg,image/png,image/webp,image/heic,image/heif";
 const FILE_TYPES = `${PHOTO_TYPES},application/pdf`;
 
@@ -150,14 +101,7 @@ export function VerifyView() {
   const [submitting, setSubmitting] = useState(false);
   /** A withdraw is in the air. */
   const [withdrawing, setWithdrawing] = useState(false);
-  /**
-   * The request has just been sent from this page.
-   *
-   * The server now holds a pending one whether or not the status has been read
-   * again, so the waiting state is drawn from this as well as from what was
-   * fetched — otherwise the refetch's round trip would show the finished form
-   * one more time, under a toast saying it had gone.
-   */
+ 
   const [sent, setSent] = useState(false);
 
   /** The proof picker sheet, and which of its two doors is being asked for. */
@@ -166,20 +110,10 @@ export function VerifyView() {
   const fileInput = useRef<HTMLInputElement>(null);
   const nextId = useRef(2);
 
-  const fresh = () => queryClient.invalidateQueries({ queryKey: ["verify-status"] });
+  const fresh = () =>
+    queryClient.invalidateQueries({ queryKey: ["verify-status"] });
 
-  /**
-   * The server's own sentence for a refusal, wherever it decided to put it.
-   *
-   * Three shapes arrive on this route and they are worth telling apart. A rule
-   * the *service* refuses comes back as a bare `{"detail": "..."}` — "Up to 5
-   * documents, please." — which `errors.ts` now reads as the message. A rule
-   * *DRF's serializer* refuses comes back as `fields`, with the real sentence
-   * inside and the envelope's own message set to the generic "Please check the
-   * highlighted fields." — which points at highlights this page does not draw,
-   * so the field's own words are preferred when there are any. Anything else
-   * falls back, and the app's own fallback sentence is what it falls back to.
-   */
+  
   function refusalOf(error: unknown): string {
     if (error instanceof ApiError) {
       for (const value of Object.values(error.fields)) {
@@ -251,7 +185,8 @@ export function VerifyView() {
       // The last row is cleared rather than removed, which is the app's own
       // rule: a list that can reach zero rows has no way back to one, and the
       // links are optional — an empty single box is how "I have none" is said.
-      if (current.length === 1) return current.map((row) => ({ ...row, value: "" }));
+      if (current.length === 1)
+        return current.map((row) => ({ ...row, value: "" }));
       return current.filter((row) => row.id !== id);
     });
   }
@@ -281,7 +216,7 @@ export function VerifyView() {
   if (status.isError) {
     return (
       <Panel
-        icon={<WifiOff className="size-12" />}
+        icon={<WifiOff className="size-5" strokeWidth={1.5} />}
         title={t("Could not load")}
         body={t("We could not reach the server. Try again in a moment.")}
         action={t("Try again")}
@@ -329,15 +264,21 @@ export function VerifyView() {
           onKind={setKind}
           links={links}
           onLink={(id, value) =>
-            setLinks((current) => current.map((row) => (row.id === id ? { ...row, value } : row)))
+            setLinks((current) =>
+              current.map((row) => (row.id === id ? { ...row, value } : row)),
+            )
           }
           onAddLink={addLink}
           onRemoveLink={removeLink}
           docs={docs}
           onDocLabel={(id, label) =>
-            setDocs((current) => current.map((row) => (row.id === id ? { ...row, label } : row)))
+            setDocs((current) =>
+              current.map((row) => (row.id === id ? { ...row, label } : row)),
+            )
           }
-          onRemoveDoc={(id) => setDocs((current) => current.filter((row) => row.id !== id))}
+          onRemoveDoc={(id) =>
+            setDocs((current) => current.filter((row) => row.id !== id))
+          }
           onAddDoc={() => setPickerOpen(true)}
           submitting={submitting}
           onSubmit={submit}
@@ -399,9 +340,11 @@ export function VerifyView() {
   // allowed yet, say — is a standing the person cannot act on from here.
   return (
     <Panel
-      icon={<BadgeCheck className="size-12" />}
+      icon={<BadgeCheck className="size-5" strokeWidth={1.5} />}
       title={t("Nothing to do right now")}
-      body={t("There is no request you can make at the moment. Check back later.")}
+      body={t(
+        "There is no request you can make at the moment. Check back later.",
+      )}
     />
   );
 }
@@ -411,9 +354,7 @@ export function VerifyView() {
 /**
  * A centred message: the shape every state but the form takes.
  *
- * `_Panel` in the app. The icon is a size larger than the app's here because the
- * app's 48 logical pixels are drawn on a phone screen that is the whole window,
- * while this page sits inside a browser's much wider one.
+ * `_Panel` in the app, drawn at the same weight the rest of this page reads at.
  */
 function Panel({
   icon,
@@ -429,13 +370,17 @@ function Panel({
   onAction?: () => void;
 }) {
   return (
-    <div className="flex min-h-[60dvh] items-center justify-center px-8 py-10">
-      <div className="max-w-[420px] text-center">
-        <div className="mx-auto text-accent">{icon}</div>
-        <h2 className="mt-4 text-[20px] font-extrabold leading-tight">{title}</h2>
-        <p className="mt-2.5 text-[14px] leading-[1.45] text-dim">{body}</p>
+    <div className="flex min-h-[52dvh] items-center justify-center px-5 py-12">
+      <div className="w-full max-w-[380px] text-center">
+        <span className="mx-auto flex size-12 items-center justify-center rounded-full border border-line bg-card text-dim">
+          {icon}
+        </span>
+        <h2 className="mt-5 text-[19px] font-semibold leading-[1.25]">
+          {title}
+        </h2>
+        <p className="mt-2 text-[13.5px] leading-[1.5] text-dim">{body}</p>
         {action ? (
-          <Button className="mt-5" onClick={onAction}>
+          <Button className="mt-6" onClick={onAction}>
             {action}
           </Button>
         ) : null}
@@ -455,24 +400,30 @@ function Reviewing({
   t: (key: string) => string;
 }) {
   return (
-    <div className="mx-auto w-full max-w-[560px] px-5 pb-10 pt-7">
-      <div className="text-center">
-        <Hourglass className="mx-auto size-8 text-accent" aria-hidden />
-        <h2 className="mt-3.5 text-[18px] font-extrabold">{t("We're reviewing your request")}</h2>
-        <p className="mt-2 text-[13.5px] leading-[1.45] text-dim">
-          {t("Someone will look at what you sent and decide. You will see the answer here.")}
+    <div className="flex min-h-[52dvh] items-center justify-center px-4 py-12">
+      <div className="w-full max-w-[440px] rounded-[20px] border border-line bg-card px-6 pb-8 pt-9 text-center md:px-8">
+        <span className="mx-auto flex size-12 items-center justify-center rounded-full border border-line text-dim">
+          <Hourglass className="size-5" strokeWidth={1.5} aria-hidden />
+        </span>
+        <h2 className="mt-5 text-[19px] font-semibold leading-[1.25]">
+          {t("We're reviewing your request")}
+        </h2>
+        <p className="mx-auto mt-2 max-w-[38ch] text-[13.5px] leading-[1.5] text-dim">
+          {t(
+            "Someone will look at what you sent and decide. You will see the answer here.",
+          )}
         </p>
-      </div>
-      {/* A quiet way out, not a slab: withdrawing is the secondary action on a
-          page whose point is the waiting. */}
-      <div className="mt-[18px] flex justify-center">
         <button
           type="button"
           onClick={onWithdraw}
           disabled={withdrawing}
-          className="min-h-11 rounded-full px-4 text-[13.5px] font-semibold text-dim transition hover:text-ink disabled:opacity-50"
+          className="mt-6 inline-flex min-h-10 items-center justify-center rounded-full border border-line px-4 text-[12.5px] font-medium text-dim transition-colors duration-150 hover:bg-ink-5 hover:text-ink disabled:opacity-50"
         >
-          {withdrawing ? <Spinner className="text-accent" /> : t("Withdraw request")}
+          {withdrawing ? (
+            <Spinner className="text-accent" />
+          ) : (
+            t("Withdraw request")
+          )}
         </button>
       </div>
     </div>
@@ -480,18 +431,34 @@ function Reviewing({
 }
 
 /** The badge, and until when. */
-function Verified({ until, t }: { until: string | null; t: (key: string) => string }) {
+function Verified({
+  until,
+  t,
+}: {
+  until: string | null;
+  t: (key: string) => string;
+}) {
+  const { user } = useAuth();
   const when = dayOf(until, t);
   return (
-    <Panel
-      icon={<BadgeCheck className="size-12 text-[#1D9BF0]" />}
-      title={t("You're verified")}
-      body={
-        when
-          ? t(`Your account carries the mark until ${when}.`)
-          : t("Your account carries the mark.")
-      }
-    />
+    <div className="flex min-h-[52dvh] items-center justify-center px-4 py-12">
+      <div className="w-full max-w-[440px] rounded-[20px] border border-line bg-card px-6 pb-8 pt-10 text-center md:px-8">
+        <span className="relative mx-auto block w-fit">
+          <Avatar user={user} size={76} />
+          <span className="absolute -bottom-1 -right-1 flex size-8 items-center justify-center rounded-full bg-[var(--card)]">
+            <VerifiedTick size={24} />
+          </span>
+        </span>
+        <h2 className="mt-4 text-[19px] font-semibold leading-[1.25]">
+          {t("You're verified")}
+        </h2>
+        <p className="mx-auto mt-2 max-w-[38ch] text-[13.5px] leading-[1.5] text-dim">
+          {when
+            ? t(`Your account carries the mark until ${when}.`)
+            : t("Your account carries the mark.")}
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -547,181 +514,281 @@ function Form({
   const note = request?.note ?? "";
 
   return (
-    <form className="mx-auto w-full max-w-[560px] px-5 pb-10 pt-3" onSubmit={(event) => void onSubmit(event)}>
+    <form
+      className="mx-auto w-full max-w-[1440px] px-4 pb-16 pt-6"
+      onSubmit={(event) => void onSubmit(event)}
+    >
       {turnedDown && note ? (
         <>
           <NoteBanner
-            title={state === "revoked" ? t("Your mark was taken away") : t("Your last request was turned down")}
+            title={
+              state === "revoked"
+                ? t("Your mark was taken away")
+                : t("Your last request was turned down")
+            }
             note={note}
           />
-          <div className="h-[22px]" />
+          <div className="h-5" />
         </>
       ) : null}
 
-      <div className="flex flex-col items-start">
-        <VerifiedTick size={40} />
-        <h2 className="mt-3.5 text-[21px] font-extrabold">{t("The blue mark")}</h2>
-        <p className="mt-1.5 text-[14px] leading-[1.45] text-dim">
-          {t("It tells everyone an account is who it says it is. Here is what it gives you, and what it asks of you.")}
-        </p>
-      </div>
-
-      <div className="h-[26px]" />
-      <Section>{t("What the mark gives you")}</Section>
-      <div className="h-3" />
-      <InfoCard
-        rows={[
-          // The one row that is the mark itself wears the mark's own blue, not
-          // the accent — it is the same tick the profile will show.
-          { icon: <BadgeCheck className="size-5 text-[#1D9BF0]" />, text: t("A blue check on your profile, and beside your name everywhere it shows — comments, moments, chat.") },
-          { icon: <ShieldCheck className="size-5 text-accent" />, text: t("It says the account is really you, so no one else can pass themselves off as you.") },
-          { icon: <Users className="size-5 text-accent" />, text: t("People who find you know at a glance they've found the real one.") },
-        ]}
-      />
-
-      <div className="h-6" />
-      <Section>{t("What it asks of you")}</Section>
-      <div className="h-3" />
-      <InfoCard
-        rows={[
-          { icon: <IdCard className="size-5 text-accent" />, text: t("Real proof of who you are — a document or a page that backs it up.") },
-          { icon: <CalendarClock className="size-5 text-accent" />, text: t("It lasts a set stretch of time, and has to be renewed when that runs out.") },
-          { icon: <Gavel className="size-5 text-accent" />, text: t("It can be taken back if the account stops being what it was verified as.") },
-          { icon: <Hourglass className="size-5 text-accent" />, text: t("A person reads every request, so an answer takes a little while.") },
-        ]}
-      />
-
-      <div className="h-[30px]" />
-      <Section>{turnedDown ? t("Apply again") : t("Your request")}</Section>
-
-      <div className="mt-3.5">
-        <Label>{t("Why should you be verified?")}</Label>
-        <textarea
-          value={reason}
-          onChange={(event) => onReason(event.target.value)}
-          rows={4}
-          maxLength={REASON_MAX}
-          placeholder={t("Who you are, and why the mark belongs on your account.")}
-          className="w-full min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none mt-2 resize-none"
-        />
-      </div>
-
-      <div className="mt-5">
-        <Label>{t("What kind of account is this?")}</Label>
-        <div className="mt-2.5 flex flex-wrap gap-2">
-          {KINDS.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => onKind(option.value)}
-              aria-pressed={kind === option.value}
-              className={cn(
-                "rounded-full border px-4 py-2.5 text-[13.5px] transition",
-                kind === option.value
-                  ? "border-accent bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] font-bold text-accent"
-                  : "border-line bg-card font-semibold text-ink",
-              )}
-            >
-              {t(option.word)}
-            </button>
-          ))}
+      <section className="overflow-hidden rounded-[16px] border border-[color-mix(in_srgb,var(--accent)_20%,var(--line))] bg-[color-mix(in_srgb,var(--accent)_5%,var(--card))] md:grid md:grid-cols-[minmax(0,1fr)_360px] md:items-center">
+        <div className="px-5 pb-5 pt-6 md:px-8 md:py-8">
+          <VerifiedTick size={32} />
+          <h2 className="mt-4 text-[26px] font-semibold leading-[1.15]">
+            {t("The blue mark")}
+          </h2>
+          <p className="mt-2.5 max-w-[52ch] text-[14px] leading-[1.5] text-dim">
+            {t(
+              "It tells everyone an account is who it says it is. Here is what it gives you, and what it asks of you.",
+            )}
+          </p>
         </div>
-      </div>
+        <div className="border-t border-[color-mix(in_srgb,var(--accent)_14%,var(--line))] p-4 md:border-l md:border-t-0 md:p-6">
+          <Specimen t={t} />
+        </div>
+      </section>
 
-      <div className="mt-5">
-        <Label>{t("Links")}</Label>
-        <p className="mt-1 text-[12.5px] leading-[1.4] text-dim">
-          {t("A site, a profile, a page — anywhere that shows this is you.")}
-        </p>
-        <div className="mt-2.5 space-y-2.5">
-          {links.map((row) => (
-            <div key={row.id} className="flex items-center gap-2">
-              <input
-                value={row.value}
-                onChange={(event) => onLink(row.id, event.target.value)}
-                inputMode="url"
-                autoCorrect="off"
-                autoCapitalize="off"
-                spellCheck={false}
-                maxLength={LINK_MAX}
-                // A hint that is the shape of a link and not a word, so it is
-                // written the same in every language — the app marks its own
-                // copy l10n-free for that reason.
-                placeholder="https://"
-                className="w-full min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-w-0 flex-1"
+      <div className="mx-auto mt-8 grid w-full max-w-[760px] gap-5 lg:max-w-none lg:grid-cols-[minmax(0,1fr)_minmax(0,640px)] lg:items-start lg:gap-6">
+        <div className="grid gap-5">
+          <InfoCard
+            title={t("What the mark gives you")}
+            rows={[
+              {
+                icon: <VerifiedTick size={18} />,
+                text: t(
+                  "A blue check on your profile, and beside your name everywhere it shows — comments, moments, chat.",
+                ),
+              },
+              {
+                icon: (
+                  <ShieldCheck
+                    className="size-[18px] text-accent"
+                    strokeWidth={1.5}
+                  />
+                ),
+                text: t(
+                  "It says the account is really you, so no one else can pass themselves off as you.",
+                ),
+              },
+              {
+                icon: (
+                  <Users
+                    className="size-[18px] text-accent"
+                    strokeWidth={1.5}
+                  />
+                ),
+                text: t(
+                  "People who find you know at a glance they've found the real one.",
+                ),
+              },
+            ]}
+          />
+          <InfoCard
+            title={t("What it asks of you")}
+            rows={[
+              {
+                icon: (
+                  <IdCard
+                    className="size-[18px] text-accent"
+                    strokeWidth={1.5}
+                  />
+                ),
+                text: t(
+                  "Real proof of who you are — a document or a page that backs it up.",
+                ),
+              },
+              {
+                icon: (
+                  <CalendarClock
+                    className="size-[18px] text-accent"
+                    strokeWidth={1.5}
+                  />
+                ),
+                text: t(
+                  "It lasts a set stretch of time, and has to be renewed when that runs out.",
+                ),
+              },
+              {
+                icon: (
+                  <Gavel
+                    className="size-[18px] text-accent"
+                    strokeWidth={1.5}
+                  />
+                ),
+                text: t(
+                  "It can be taken back if the account stops being what it was verified as.",
+                ),
+              },
+              {
+                icon: (
+                  <Hourglass
+                    className="size-[18px] text-accent"
+                    strokeWidth={1.5}
+                  />
+                ),
+                text: t(
+                  "A person reads every request, so an answer takes a little while.",
+                ),
+              },
+            ]}
+          />
+        </div>
+
+        <div className="rounded-[16px] border border-line bg-card">
+          <h2 className="px-5 pb-3 pt-5 text-[17px] font-semibold">
+            {turnedDown ? t("Apply again") : t("Your request")}
+          </h2>
+          <div className="space-y-5 border-t border-line px-5 pb-5 pt-4">
+            <label className="block">
+              <Label>{t("Why should you be verified?")}</Label>
+              <textarea
+                value={reason}
+                onChange={(event) => onReason(event.target.value)}
+                rows={4}
+                maxLength={REASON_MAX}
+                placeholder={t(
+                  "Who you are, and why the mark belongs on your account.",
+                )}
+                className={cn(
+                  FIELD,
+                  "min-h-[112px] resize-none px-3.5 py-3 leading-[1.5]",
+                )}
               />
-              <button
-                type="button"
-                onClick={() => onRemoveLink(row.id)}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] shrink-0"
-                aria-label={t("Remove")}
-                title={t("Remove")}
-              >
-                <X className="size-5" />
-              </button>
+              <span className="mt-1 block text-right text-[10.5px] tabular-nums text-dim">
+                {reason.length}/{REASON_MAX}
+              </span>
+            </label>
+
+            <div>
+              <Label>{t("What kind of account is this?")}</Label>
+              <div className="flex flex-wrap gap-2">
+                {KINDS.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => onKind(option.value)}
+                    aria-pressed={kind === option.value}
+                    className={cn(
+                      "min-h-9 rounded-full border px-3.5 text-[12.5px] font-medium transition-colors duration-150",
+                      kind === option.value
+                        ? "border-accent bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-accent"
+                        : "border-line bg-card text-ink hover:bg-ink-5",
+                    )}
+                  >
+                    {t(option.word)}
+                  </button>
+                ))}
+              </div>
             </div>
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={onAddLink}
-          className="mt-1.5 inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-accent"
-        >
-          <Plus className="size-4" aria-hidden /> {t("Add another link")}
-        </button>
-      </div>
 
-      <div className="mt-4">
-        <Label>{t("Proof")}</Label>
-        <p className="mt-1 text-[12.5px] leading-[1.4] text-dim">
-          {t("A photo or a file that backs up who you are. Optional, but it helps.")}
-        </p>
-        <div className="mt-2.5 space-y-2.5">
-          {docs.map((doc) => (
-            <div
-              key={doc.id}
-              className="flex items-center gap-3 rounded-[14px] border border-line bg-card py-3 pl-3.5 pr-2"
-            >
-              <DocumentGlyph
-                mime={doc.file.type}
-                name={doc.file.name}
-                className="size-5 shrink-0 text-accent"
-              />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[13.5px] font-semibold">{doc.file.name}</p>
-                <input
-                  value={doc.label}
-                  onChange={(event) => onDocLabel(doc.id, event.target.value)}
-                  maxLength={80}
-                  placeholder={t("Add a label (optional)")}
-                  className="mt-0.5 w-full bg-transparent text-[13px] outline-none placeholder:text-dim"
-                />
+            <div>
+              <Label>{t("Links")}</Label>
+              <p className="-mt-0.5 mb-2 text-[12px] leading-[1.45] text-dim">
+                {t(
+                  "A site, a profile, a page — anywhere that shows this is you.",
+                )}
+              </p>
+              <div className="space-y-2">
+                {links.map((row) => (
+                  <div key={row.id} className="flex items-center gap-2">
+                    <input
+                      value={row.value}
+                      onChange={(event) => onLink(row.id, event.target.value)}
+                      inputMode="url"
+                      autoCorrect="off"
+                      autoCapitalize="off"
+                      spellCheck={false}
+                      maxLength={LINK_MAX}
+                      placeholder={tr("https://")}
+                      className={cn(
+                        FIELD,
+                        "min-h-11 min-w-0 flex-1 px-3.5 py-2.5",
+                      )}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => onRemoveLink(row.id)}
+                      className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-dim transition-[background-color,color] duration-150 hover:bg-ink-5 hover:text-ink"
+                      aria-label={t("Remove")}
+                      title={t("Remove")}
+                    >
+                      <X className="size-[18px]" />
+                    </button>
+                  </div>
+                ))}
               </div>
               <button
                 type="button"
-                onClick={() => onRemoveDoc(doc.id)}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] shrink-0"
-                aria-label={t("Remove")}
-                title={t("Remove")}
+                onClick={onAddLink}
+                className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-full text-[12.5px] font-medium text-accent"
               >
-                <X className="size-5" />
+                <Plus className="size-4" strokeWidth={1.5} aria-hidden />{" "}
+                {t("Add another link")}
               </button>
             </div>
-          ))}
-        </div>
-        <button
-          type="button"
-          onClick={onAddDoc}
-          disabled={submitting}
-          className="mt-1.5 inline-flex min-h-11 items-center gap-1.5 text-[13px] font-bold text-accent disabled:opacity-45"
-        >
-          <Paperclip className="size-4" aria-hidden /> {t("Add a document")}
-        </button>
-      </div>
 
-      <Button type="submit" loading={submitting} full className="mt-[26px]">
-        {t("Submit request")}
-      </Button>
+            <div>
+              <Label>{t("Proof")}</Label>
+              <p className="-mt-0.5 mb-2 text-[12px] leading-[1.45] text-dim">
+                {t(
+                  "A photo or a file that backs up who you are. Optional, but it helps.",
+                )}
+              </p>
+              <div className="space-y-2">
+                {docs.map((doc) => (
+                  <div
+                    key={doc.id}
+                    className="flex items-center gap-3 rounded-[14px] border border-line bg-page py-2.5 pl-3.5 pr-1.5"
+                  >
+                    <DocumentGlyph
+                      mime={doc.file.type}
+                      name={doc.file.name}
+                      className="size-[18px] shrink-0 text-accent"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13.5px] font-medium">
+                        {doc.file.name}
+                      </p>
+                      <input
+                        value={doc.label}
+                        onChange={(event) =>
+                          onDocLabel(doc.id, event.target.value)
+                        }
+                        maxLength={80}
+                        placeholder={t("Add a label (optional)")}
+                        className="mt-0.5 w-full bg-transparent text-[12.5px] text-ink outline-none placeholder:text-dim"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onRemoveDoc(doc.id)}
+                      className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-dim transition-[background-color,color] duration-150 hover:bg-ink-5 hover:text-ink"
+                      aria-label={t("Remove")}
+                      title={t("Remove")}
+                    >
+                      <X className="size-[18px]" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={onAddDoc}
+                disabled={submitting}
+                className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-full text-[12.5px] font-medium text-accent disabled:opacity-45"
+              >
+                <Paperclip className="size-4" strokeWidth={1.5} aria-hidden />{" "}
+                {t("Add a document")}
+              </button>
+            </div>
+
+            <Button type="submit" loading={submitting} full>
+              {t("Submit request")}
+            </Button>
+          </div>
+        </div>
+      </div>
     </form>
   );
 }
@@ -734,24 +801,55 @@ function Form({
  */
 function NoteBanner({ title, note }: { title: string; note: string }) {
   return (
-    <div className="rounded-[14px] border border-[color-mix(in_srgb,var(--bad)_35%,transparent)] bg-[color-mix(in_srgb,var(--bad)_8%,var(--card))] px-4 pb-4 pt-3.5">
+    <div className="rounded-[16px] border border-bad-24 bg-bad-10 px-4 py-3.5">
       <div className="flex items-center gap-2">
-        <Info className="size-[18px] shrink-0 text-[var(--bad)]" aria-hidden />
-        <p className="min-w-0 flex-1 text-[14px] font-extrabold text-[var(--bad)]">{title}</p>
+        <Info
+          className="size-[18px] shrink-0 text-[var(--bad)]"
+          strokeWidth={1.5}
+          aria-hidden
+        />
+        <p className="min-w-0 flex-1 text-[13.5px] font-semibold text-[var(--bad)]">
+          {title}
+        </p>
       </div>
-      <p className="mt-2 text-[13.5px] leading-[1.45]">{note}</p>
+      <p className="mt-1.5 text-[13px] leading-[1.5]">{note}</p>
     </div>
   );
 }
 
 /** A field's own heading. */
 function Label({ children }: { children: ReactNode }) {
-  return <span className="block text-[15px] font-bold">{children}</span>;
+  return (
+    <span className="mb-1.5 block text-[12px] font-medium text-dim">
+      {children}
+    </span>
+  );
 }
 
-/** A quiet heading between the stretches of the page. */
-function Section({ children }: { children: ReactNode }) {
-  return <h3 className="text-[16px] font-extrabold">{children}</h3>;
+function Specimen({ t }: { t: (key: string) => string }) {
+  const { user } = useAuth();
+  const name = user?.name?.trim() || user?.username || "";
+  return (
+    <div className="rounded-[16px] border border-line bg-card p-4 shadow-[0_1px_2px_rgb(8_8_12_/_0.05)]">
+      <span className="block text-[11px] font-medium text-dim">
+        {t("Preview")}
+      </span>
+      <div className="mt-2.5 flex items-center gap-2.5">
+        <Avatar user={user} size={36} />
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5">
+            <span className="truncate text-[14px] font-semibold leading-5">
+              {name}
+            </span>
+            <VerifiedTick size={15} />
+          </span>
+          <span className="block truncate text-[12px] leading-4 text-dim">
+            @{user?.username}
+          </span>
+        </span>
+      </div>
+    </div>
+  );
 }
 
 /** One line in an `InfoCard`: a small icon and a short piece of text. */
@@ -760,21 +858,23 @@ interface InfoLine {
   text: string;
 }
 
-/**
- * The benefits and the asks, each a short list inside one card so the two sit as
- * a pair. No gradient — the card is a flat fill under a hairline, and the rows
- * are drawn by the card so they share their spacing.
- */
-function InfoCard({ rows }: { rows: InfoLine[] }) {
+function InfoCard({ title, rows }: { title: string; rows: InfoLine[] }) {
   return (
-    <div className="rounded-[14px] border border-line bg-card px-4 py-1.5">
-      {rows.map((row, index) => (
-        <div key={index} className="flex items-start gap-3.5 py-3">
-          <span className="mt-px shrink-0">{row.icon}</span>
-          <p className="min-w-0 flex-1 text-[13.5px] leading-[1.45]">{row.text}</p>
-        </div>
-      ))}
-    </div>
+    <section className="rounded-[16px] border border-line bg-card p-4 xl:grid xl:grid-cols-[152px_minmax(0,1fr)] xl:gap-4 xl:p-5">
+      <h3 className="text-[12px] font-medium text-dim xl:pt-0.5">{title}</h3>
+      <div className="mt-3 space-y-3 xl:mt-0">
+        {rows.map((row, index) => (
+          <div key={index} className="flex items-start gap-2.5">
+            <span className="mt-px flex size-5 shrink-0 items-center justify-center text-accent">
+              {row.icon}
+            </span>
+            <p className="min-w-0 flex-1 text-[13px] leading-[1.5]">
+              {row.text}
+            </p>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -794,12 +894,16 @@ function PickRow({
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-start gap-3.5 rounded-[14px] border border-line px-4 py-3.5 text-left transition hover:bg-[color-mix(in_srgb,var(--ink)_3%,transparent)]"
+      className="flex w-full items-center gap-3.5 rounded-[14px] border border-line px-4 py-3.5 text-left transition-colors duration-150 hover:bg-ink-5"
     >
-      <span className="mt-0.5 shrink-0 text-accent">{icon}</span>
+      <span className="flex size-5 shrink-0 items-center justify-center text-accent">
+        {icon}
+      </span>
       <span className="min-w-0 flex-1">
-        <span className="block text-[14.5px] font-semibold">{label}</span>
-        <span className="mt-0.5 block text-[12px] leading-[1.35] text-dim">{line}</span>
+        <span className="block text-[14px] font-medium">{label}</span>
+        <span className="mt-0.5 block text-[12px] leading-[1.4] text-dim">
+          {line}
+        </span>
       </span>
     </button>
   );

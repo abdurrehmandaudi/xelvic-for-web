@@ -1,19 +1,21 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Heart, LoaderCircle, MoreVertical, Pause, Play, Plus } from "lucide-react";
+import { Heart, MoreVertical, Pause, Play, Plus } from "lucide-react";
 import { AuthedImage } from "@/components/media/Media";
 import { cn } from "@/utils/cn";
 import { count, duration } from "@/utils/format";
 import { audioService } from "@/services/audio.service";
 import { dropsService } from "@/services/drops.service";
+import { patchDropLikes, patchTrackLike } from "@/store/likes";
 import { usePlayer } from "@/hooks/usePlayer";
 import { useToast } from "@/hooks/useToast";
 import type { AudioCreator, AudioRow, Drop, Playlist, Track } from "@/types/api";
 import { CoverArt, coverTone, seedOf, trackIsPodcast, trackLine, trackUnder } from "./parts";
+import { tr } from "@/i18n/live";
 
 /**
- * The pieces every Audio surface draws, ported from the phone's
+ * The pieces every Wave surface draws, ported from the phone's
  * `screens/audio.dart` and `screens/audio_bits.dart`.
  *
  * The tab, a category shelf and the weekly board all draw the same row, the
@@ -24,7 +26,7 @@ import { CoverArt, coverTone, seedOf, trackIsPodcast, trackLine, trackUnder } fr
  * zero.
  */
 
-/** The one heading every section on every Audio page is written with. */
+/** The one heading every section on every Wave page is written with. */
 export function SectionTitle({
   children,
   action,
@@ -116,25 +118,25 @@ export function LikeButton({
 
   async function press() {
     if (busy) return;
+    const before = liked;
+    const want = !before;
+    setLiked(want);
     setBusy(true);
-    const want = !liked;
     try {
-      const answer = drop
-        ? await dropsService.like("drops", id, want)
-        : await audioService.like<{ liked?: boolean; data?: { liked?: boolean } }>(id);
-      const landed = answer.liked ?? answer.data?.liked ?? want;
-      setLiked(landed);
-      void queryClient.invalidateQueries({ queryKey: ["audio-home"] });
       if (drop) {
-        void queryClient.invalidateQueries({ queryKey: ["drop", String(id)] });
+        const answer = await dropsService.like("drops", id, want);
+        setLiked(answer.liked);
+        patchDropLikes(queryClient, id, answer.likes, answer.liked);
       } else {
-        void queryClient.invalidateQueries({
-          queryKey: ["audio-track", String(id)],
-        });
+        const answer = await audioService.like(id);
+        const landed = answer.liked ?? answer.data?.liked ?? want;
+        setLiked(landed);
+        patchTrackLike(queryClient, id, landed);
       }
     } catch (error) {
+      setLiked(before);
       toast({
-        title: "That could not be saved",
+        title: tr("That could not be saved"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -152,15 +154,12 @@ export function LikeButton({
       type="button"
       onClick={() => void press()}
       disabled={busy}
+      aria-busy={busy}
       aria-label={liked ? "Let it go" : "Feel this"} title={liked ? "Let it go" : "Feel this"}
       aria-pressed={liked}
-      className={cn("flex shrink-0 items-center justify-center rounded-full transition disabled:opacity-60", box)}
+      className={cn("flex shrink-0 items-center justify-center rounded-full transition", box)}
     >
-      {busy ? (
-        <LoaderCircle className={cn("animate-spin text-dim", glyph)} />
-      ) : (
-        <Heart className={cn(glyph, liked ? "fill-current text-accent" : "text-dim")} />
-      )}
+      <Heart className={cn(glyph, "transition-colors", liked ? "fill-current text-accent" : "text-dim hover:text-ink")} />
     </button>
   );
 }
@@ -193,34 +192,26 @@ export function RowLike({
   liked,
   drop,
   size = "sm",
+  poll = true,
 }: {
   id: string;
   liked?: boolean;
   drop?: boolean;
   size?: "sm" | "md" | "lg";
+  poll?: boolean;
 }) {
   const detail = useQuery({
     queryKey: ["drop", String(id)],
     queryFn: () => dropsService.detail<{ drop: Drop }>("drops", id),
     enabled: Boolean(drop),
     staleTime: 15_000,
-    refetchOnWindowFocus: true,
-    refetchInterval: 20_000,
+    refetchOnWindowFocus: poll,
+    refetchInterval: poll ? 20_000 : false,
     retry: false,
   });
   const known = drop ? detail.data?.drop?.liked : undefined;
-  if (drop && detail.isPending && !detail.isError) {
-    const box = size === "lg" ? "size-[38px]" : size === "md" ? "size-[34px]" : "size-[30px]";
-    const glyph = size === "lg" ? "size-[19px]" : size === "md" ? "size-[22px]" : "size-[16px]";
-    return (
-      <span className={cn("flex shrink-0 items-center justify-center", box)} aria-hidden>
-        <Heart className={cn(glyph, "text-dim opacity-40")} />
-      </span>
-    );
-  }
   return (
     <LikeButton
-      key={`${id}:${String(known)}`}
       id={id}
       liked={typeof known === "boolean" ? known : liked}
       drop={drop}
@@ -401,8 +392,8 @@ export function NewPlaylistCard({ onClick }: { onClick: () => void }) {
       <span className="flex h-[132px] w-[132px] items-center justify-center rounded-[26px] border border-[color-mix(in_srgb,var(--ink)_16%,transparent)] bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]">
         <Plus className="size-10" aria-hidden />
       </span>
-      <span className="mt-2 block truncate text-[13px] font-bold">New playlist</span>
-      <span className="block truncate text-[11px] text-dim">Name it and pick a picture</span>
+      <span className="mt-2 block truncate text-[13px] font-bold">{tr("New playlist")}</span>
+      <span className="block truncate text-[11px] text-dim">{tr("Name it and pick a picture")}</span>
     </button>
   );
 }

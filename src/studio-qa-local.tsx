@@ -4,6 +4,7 @@ import "@/styles/index.css";
 import { AuthContext } from "@/context/auth";
 import type { AuthContextValue } from "@/providers/AuthProvider";
 import { ClipEditor } from "@/features/editor/ClipEditor";
+import { tr } from "@/i18n/live";
 function Test() {
   const [file, setFile] = useState<File | null>(null);
   const [answer, setAnswer] = useState("");
@@ -26,7 +27,7 @@ function Test() {
     void fetch(long ? "/studio-qa-long.mp4" : "/studio-qa-local.mp4").then(response => response.blob()).then(blob => setFile(new File([blob], long ? "long-fixture.mp4" : "local-fixture.mp4", { type: "video/mp4" })));
   }, []);
   const auth = { status: "authenticated", user: { id: "local-qa" }, error: null } as unknown as AuthContextValue;
-  return <AuthContext.Provider value={auth}>{previousRun && <p>Previous QA session: {previousRun}</p>}{file && !resultUrl ? <ClipEditor open files={[file]} onClose={() => setAnswer("Closed")} onDone={a => {
+  return <AuthContext.Provider value={auth}>{previousRun && <p>{tr("Previous QA session:")} {previousRun}</p>}{file && !resultUrl ? <ClipEditor open files={[file]} onClose={() => setAnswer("Closed")} onDone={a => {
     const video = document.createElement("video");
     const url = URL.createObjectURL(a.file);
     video.onloadedmetadata = () => {
@@ -78,6 +79,6 @@ function Test() {
     };
     video.onerror = () => { setAnswer("Export could not be decoded"); URL.revokeObjectURL(url); };
     video.src = url;
-  }} /> : resultUrl ? <video controls src={resultUrl} /> : <p>Generating local test video</p>}<output>{answer}</output></AuthContext.Provider>;
+  }} /> : resultUrl ? <video controls src={resultUrl} /> : <p>{tr("Generating local test video")}</p>}<output>{answer}</output></AuthContext.Provider>;
 }
 createRoot(document.getElementById("root")!).render(<Test />);
