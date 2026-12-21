@@ -127,7 +127,7 @@ export function AudioStudioDetailPage() {
         ) : !item ? (
           <Blank
             icon={<ChartLine className="size-[46px]" />}
-            title={tr("That audio is gone")}
+            title={tr("That Wave is gone")}
             line="It may have been taken down."
           />
         ) : (

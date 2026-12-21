@@ -1115,7 +1115,7 @@ export function PhotoEditor({
       action: () => setTool((value) => (value === "frame" ? null : "frame")),
     },
     audio: {
-      label: "Audio",
+      label: "Wave",
       icon: <Music2 className="size-6" />,
       action: () => {
         setTool("audio");
@@ -2180,7 +2180,7 @@ export function PhotoEditor({
                     commit((current) => ({ ...current, audio: null }), true);
                   }}
                   className="flex size-9 items-center justify-center rounded-full bg-red-100 text-red-600 hover:bg-red-300"
-                  aria-label={tr("Remove audio")} title={tr("Remove audio")}
+                  aria-label={tr("Remove the Wave")} title={tr("Remove the Wave")}
                 >
                   <Trash2 className="size-4" />
                 </button>
@@ -2188,14 +2188,14 @@ export function PhotoEditor({
             ) : (
               <div className="flex items-center gap-3">
                 <span className="min-w-0 flex-1 text-[12px] font-bold text-dim">
-                  {tr("No audio on this moment yet.")}
+                  {tr("No Wave on this moment yet.")}
                 </span>
                 <button
                   type="button"
                   onClick={() => setAudioOpen(true)}
                   className="rounded-full bg-accent px-4 py-2 text-[11px] font-extrabold text-on-accent"
                 >
-                  {tr("Add audio")}
+                  {tr("Add a Wave")}
                 </button>
               </div>
             )}

@@ -448,8 +448,8 @@ export function SparkMoment({
                 disabled={sending}
                 className="flex size-9 shrink-0 items-center justify-center rounded-full transition hover:bg-[color-mix(in_srgb,currentColor_12%,transparent)] disabled:opacity-40"
                 style={{ color: CARD_DIM }}
-                aria-label={tr("Take the audio off")}
-                title={tr("Take the audio off")}
+                aria-label={tr("Take the Wave off")}
+                title={tr("Take the Wave off")}
               >
                 <X className="size-[18px]" />
               </button>
@@ -473,7 +473,7 @@ export function SparkMoment({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[13.5px] font-semibold">
-                  {tr("Add audio")}
+                  {tr("Add a Wave")}
                 </span>
                 <span className="block text-[11px]" style={{ color: CARD_DIM }}>
                   {Math.round(momentSoundSpan() / 1000)} {tr("seconds under the card")}

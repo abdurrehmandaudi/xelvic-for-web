@@ -160,7 +160,7 @@ export function VideosHeader({
           />
           <CreateDoor
             icon={<Video className="size-[18px]" />}
-            label="Video"
+            label="Flick"
             line="A clip for the Flicks tab."
             onClick={() => {
               setCreateOpen(false);

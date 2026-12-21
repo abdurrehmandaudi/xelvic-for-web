@@ -172,7 +172,7 @@ export function AudioCategoryPage() {
   }, [hasNextPage, isFetchingNextPage, fetchNextPage, rows.length]);
 
   function nothingBehind(name: string) {
-    toast({ title: `No audio in ${name} yet.`, tone: "error" });
+    toast({ title: `No Wave in ${name} yet.`, tone: "error" });
   }
 
   function pickLanguage(code: string) {
@@ -278,7 +278,7 @@ export function AudioCategoryPage() {
           <Blank
             icon={<LibraryBig className="size-[46px]" />}
             title={tr("Nothing here yet")}
-            line="No audio is on this shelf right now."
+            line="No Waves on this shelf right now."
           />
         )
       ) : (

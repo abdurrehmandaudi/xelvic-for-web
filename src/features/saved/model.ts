@@ -75,7 +75,7 @@ export function kindOf(thing: SavedThing): string {
   // `get_gallery` answers [] below two, so a non-empty run is the whole test.
   if ((drop.gallery?.length ?? 0) > 1) return "Gallery";
   if (drop.kind === "image") return "Picture";
-  if (drop.kind === "video") return "Video";
+  if (drop.kind === "video") return "Flick";
   if (drop.kind === "text") return "Note";
   return "Drop";
 }

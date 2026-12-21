@@ -6,14 +6,14 @@ import type { UploadJob } from "@/context/uploads";
 import { tr } from "@/i18n/live";
 
 const KINDS = {
-  video: { label: "Video", icon: Clapperboard },
+  video: { label: "Flick", icon: Clapperboard },
   vibe: { label: "Vibe", icon: Clapperboard },
   drop: { label: "Drop", icon: Music2 },
   sound: { label: "Sound", icon: FileAudio },
 } as const;
 
 function word(job: UploadJob) {
-  return job.kind === "vibe" ? "Vibe" : job.kind === "video" ? "video" : "drop";
+  return job.kind === "vibe" ? "Vibe" : job.kind === "video" ? "Flick" : "drop";
 }
 
 export function UploadPill() {

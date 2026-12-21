@@ -372,7 +372,7 @@ export function PartChooser({
               <p className="truncate text-md font-black leading-tight">{title}</p>
               <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] font-semibold text-dim">
                 <User className="size-3 shrink-0" />
-                {track?.artist || "Your audio"}
+                {track?.artist || "Your Wave"}
               </p>
               <p className="text-[10px] font-semibold text-dim">
                 {audioClock(durationSec)}

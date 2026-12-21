@@ -951,8 +951,8 @@ export function DropComposer({
     if (!file.type.startsWith("video/")) {
       setError(
         vibe
-          ? "A Vibe is a short video. Choose a video file."
-          : "A video is a clip. Choose a video file.",
+          ? "A Vibe is a short clip. Choose a video file."
+          : "A Flick is a clip. Choose a video file.",
       );
       return;
     }
@@ -980,7 +980,7 @@ export function DropComposer({
     if (clipFile) void pickClip(clipFile);
     if (coverFile) void pickCover(coverFile);
     if (!clipFile && !coverFile) {
-      setError("Drop a video for the clip or a picture for the cover.");
+      setError("Drop a clip for a Flick or a picture for the cover.");
     }
   }
 
@@ -1250,11 +1250,11 @@ export function DropComposer({
       // the drop's own rule — words or a picture — is already satisfied.
     } else if (video) {
       if (!clip) {
-        setError("A video needs a clip.");
+        setError("A Flick needs a clip.");
         return;
       }
       if (!title.trim()) {
-        setError("Give the video a title.");
+        setError("Give the Flick a title.");
         return;
       }
     } else if (!vibe && !sound && !text && !pictures.length) {
@@ -1550,7 +1550,7 @@ export function DropComposer({
     : vibe
       ? "New Vibe"
       : video
-        ? "New video"
+        ? "New Flick"
         : poll
           ? "New poll"
           : sound
@@ -1637,7 +1637,7 @@ export function DropComposer({
         value={title}
         onChange={(event) => setTitle(event.target.value)}
         maxLength={140}
-        placeholder={tr("Name this video")}
+        placeholder={tr("Name this Flick")}
         className="w-full rounded-lg border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-10 py-1 text-[13px]"
       />
     </label>
@@ -1798,7 +1798,7 @@ export function DropComposer({
             {tr("Place")}
           </span>
           <span className="mt-px block truncate text-[11.5px] text-dim">
-            {place.trim() || "Add a location to your video"}
+            {place.trim() || "Add a location to your Flick"}
           </span>
         </span>
         <span className="flex-none text-[12px] font-semibold text-dim">
@@ -2471,7 +2471,7 @@ export function DropComposer({
                     value={title}
                     onChange={(event) => setTitle(event.target.value)}
                     maxLength={140}
-                    placeholder={tr("Give this audio a title")}
+                    placeholder={tr("Give this sound a title")}
                     className="mt-0.5 w-full rounded-lg border border-line bg-card px-4 py-2 text-[14px] text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
                   />
                 </label>
@@ -2519,7 +2519,7 @@ export function DropComposer({
                       <span className="block truncate text-[11px] text-dim">
                         {pickedPlaylists.length
                           ? `${pickedPlaylists.length} chosen`
-                          : "Save this audio onto your own playlists"}
+                          : "Save this sound onto your own playlists"}
                       </span>
                     </span>
                     <ChevronDown
@@ -2927,7 +2927,7 @@ export function DropComposer({
                       value={title}
                       onChange={(event) => setTitle(event.target.value)}
                       maxLength={140}
-                      placeholder={tr("Give this audio a title")}
+                      placeholder={tr("Give this sound a title")}
                       className="w-full rounded-control border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-10 py-2 text-[13px]"
                     />
                   </label>
@@ -3027,7 +3027,7 @@ export function DropComposer({
                     <span className="block truncate text-[11px] text-dim">
                       {pickedPlaylists.length
                         ? `${pickedPlaylists.length} chosen`
-                        : "Save this audio onto your own playlists"}
+                        : "Save this sound onto your own playlists"}
                     </span>
                   </span>
                   <ChevronDown

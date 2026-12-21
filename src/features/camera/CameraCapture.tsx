@@ -2578,7 +2578,7 @@ export function CameraCapture({
                       ) : (
                         <Video className="size-3.5" />
                       )}
-                      {value === "photo" ? "Photo" : "Video"}
+                      {value === "photo" ? "Photo" : "Flick"}
                     </button>
                   ))}
                 </div>
@@ -2666,7 +2666,7 @@ export function CameraCapture({
                   ? "Recording. Tap the shutter to stop."
                   : mode === "photo"
                     ? "Take a picture, or pick a look."
-                    : "Record a video, up to 30 seconds."}
+                    : "Record a Flick, up to 30 seconds."}
               </p>
             </div>
           </div>
@@ -2704,7 +2704,7 @@ export function CameraCapture({
                   playsInline
                   muted={muted}
                   className="absolute inset-0 size-full object-cover"
-                  aria-label={tr("Your video")}
+                  aria-label={tr("Your Flick")}
                 />
               ) : (
                 <img

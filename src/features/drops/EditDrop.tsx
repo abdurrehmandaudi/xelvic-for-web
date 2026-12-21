@@ -36,7 +36,7 @@ import { tr } from "@/i18n/live";
 
 /** The shelves a sound may be filed under — `kSoundKinds` in `drop_post.dart`. */
 const SOUND_KINDS: { key: string; label: string }[] = [
-  { key: "general", label: "Audio" },
+  { key: "general", label: "Wave" },
   { key: "music", label: "Music" },
   { key: "podcast", label: "Podcast" },
   { key: "news", label: "News" },
@@ -54,7 +54,7 @@ const SOUND_KINDS: { key: string; label: string }[] = [
 function editTitle(drop: Drop | null): string {
   if (!drop) return "Edit";
   if (dropIsVibe(drop)) return "Edit Vibe";
-  if (dropIsSound(drop)) return "Edit audio";
+  if (dropIsSound(drop)) return "Edit Wave";
   if (drop.kind === "text") return "Edit note";
   return "Edit drop";
 }

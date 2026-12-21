@@ -343,7 +343,7 @@ export function SoundPicker({
       choose({
         id: asset.id,
         title: asset.original_name || file.name,
-        artist: "Your audio",
+        artist: "Your Wave",
         kind: "audio",
         stream: asset.content_url ?? undefined,
         seconds: measured ? Math.max(1, Math.round(measured / 1000)) : 0,
@@ -351,7 +351,7 @@ export function SoundPicker({
       });
     } catch (cause) {
       toast({
-        title: tr("That audio did not upload"),
+        title: tr("That Wave did not upload"),
         description: errorMessage(cause),
         tone: "error",
       });
@@ -408,7 +408,7 @@ export function SoundPicker({
               type="button"
               onClick={() => inputRef.current?.click()}
               className="flex size-10 items-center justify-center rounded-full text-ink hover:bg-surface-2"
-              aria-label={tr("Upload audio")} title={tr("Upload audio")}
+              aria-label={tr("Upload a Wave")} title={tr("Upload a Wave")}
             >
               <Plus className="size-5" />
             </button>
@@ -420,13 +420,13 @@ export function SoundPicker({
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder={tr("Search...")}
-            aria-label={tr("Search audio")} title={tr("Search audio")}
+            aria-label={tr("Search Wave")} title={tr("Search Wave")}
             className="h-full min-w-0 flex-1 bg-transparent text-[15px] font-medium outline-none placeholder:text-dim"
           />
         </div>
         <div className="mt-2 flex gap-2 px-5">
           {[
-            { key: "all" as const, label: "All audio" },
+            { key: "all" as const, label: "All Waves" },
             { key: "trending" as const, label: "Trending" },
             { key: "saved" as const, label: "Saved" },
           ].map((chip) => (
@@ -599,7 +599,7 @@ export function SoundPicker({
         {uploading ? (
           <div className="flex items-center justify-center gap-2 py-3 text-[11px] font-bold text-dim">
             <Spinner className="size-4 text-accent" />
-            {tr("Uploading audio...")}
+            {tr("Uploading a Wave...")}
           </div>
         ) : null}
         <input

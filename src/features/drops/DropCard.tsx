@@ -1322,7 +1322,7 @@ function SoundCard({ drop }: { drop: Drop }) {
   function toggle() {
     const node = element.current;
     if (!node || !playable) {
-      toast({ title: tr("The audio is not here any more."), tone: "error" });
+      toast({ title: tr("The Wave is not here any more."), tone: "error" });
       return;
     }
     if (!node.paused) {
@@ -1606,7 +1606,7 @@ function soundKind(kind: string) {
     audiobook: "Audiobook",
     live: "Live",
   };
-  return words[kind] ?? "Audio";
+  return words[kind] ?? "Wave";
 }
 
 /** The sheet a tap on a picture opens: who the post names. `openDropTags`. */

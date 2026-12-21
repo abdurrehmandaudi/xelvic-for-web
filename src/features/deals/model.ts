@@ -262,7 +262,7 @@ export const DELIVERABLE_KINDS = ["video", "image", "moment", "drop"] as const;
 export type DeliverableKind = (typeof DELIVERABLE_KINDS)[number];
 
 const KIND_WORDS: Record<string, string> = {
-  video: "Video",
+  video: "Flick",
   image: "Image",
   moment: "Moment",
   drop: "Drop",

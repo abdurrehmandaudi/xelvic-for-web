@@ -908,7 +908,7 @@ function CategoryShelf({
     const pick = languages.find((one) => one.code === code);
     if ((pick?.total ?? 0) <= 0) {
       toast({
-        title: `No audio in ${pick?.name || code.toUpperCase()} yet.`,
+        title: `No Wave in ${pick?.name || code.toUpperCase()} yet.`,
         tone: "error",
       });
       return;
@@ -920,7 +920,7 @@ function CategoryShelf({
     if (next === mood) return;
     const pick = moods.find((one) => one.key === next);
     if ((pick?.total ?? 0) <= 0) {
-      toast({ title: `No audio in ${moodName(next)} yet.`, tone: "error" });
+      toast({ title: `No Wave in ${moodName(next)} yet.`, tone: "error" });
       return;
     }
     setMood(next);
@@ -996,7 +996,7 @@ function CategoryShelf({
             body={
               insufficient && (first?.why || first?.outcome)
                 ? first?.why || first?.outcome
-                : "No audio is on this shelf right now."
+                : "No Waves on this shelf right now."
             }
           />
         </div>

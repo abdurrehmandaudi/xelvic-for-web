@@ -353,7 +353,7 @@ export function ComposeMoment({
     { key: "gallery", icon: Images, label: "Gallery", run: () => input.current?.click() },
     { key: "note", icon: Type, label: "Note", run: () => setWriting((value) => !value) },
     { key: "poll", icon: ChartColumn, label: "Poll", run: () => setPollOpen(true) },
-    { key: "audio", icon: Music2, label: "Audio", run: () => setSoundOpen(true) },
+    { key: "audio", icon: Music2, label: "Wave", run: () => setSoundOpen(true) },
   ];
 
   return (
@@ -546,7 +546,7 @@ export function ComposeMoment({
                   type="button"
                   onClick={() => setSound(null)}
                   disabled={busy}
-                  aria-label={tr("Take the audio off")} title={tr("Take the audio off")}
+                  aria-label={tr("Take the Wave off")} title={tr("Take the Wave off")}
                   className="flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition hover:text-ink"
                 >
                   <X className="size-4" aria-hidden />
@@ -559,7 +559,7 @@ export function ComposeMoment({
                 disabled={busy}
                 className="flex items-center gap-1.5 px-1 text-[13px] font-semibold text-accent transition hover:opacity-80"
               >
-                <Music2 className="size-[17px]" aria-hidden /> {tr("Add audio")}
+                <Music2 className="size-[17px]" aria-hidden /> {tr("Add a Wave")}
               </button>
             )}
 

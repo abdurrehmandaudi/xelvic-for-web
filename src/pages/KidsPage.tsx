@@ -515,7 +515,7 @@ export function KidsPage() {
                 <>
                   <section className="pt-5">
                     <KidsSectionHead
-                      title={tr("Short Videos")}
+                      title={tr("Short Flicks")}
                       wash={LOOK.lemon}
                       mark={Zap}
                       onSeeAll={() => setShelf("shorts")}
@@ -547,7 +547,7 @@ export function KidsPage() {
 
                   <section className="pt-5">
                     <KidsSectionHead
-                      title={tr("Long Videos")}
+                      title={tr("Long Flicks")}
                       wash={LOOK.lilac}
                       mark={Tv}
                       onSeeAll={() => setShelf("long")}

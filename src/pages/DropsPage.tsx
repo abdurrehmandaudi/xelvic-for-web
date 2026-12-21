@@ -1130,7 +1130,7 @@ export function DropsPage() {
           />
           <CreateRow
             icon={<Video className="size-4" />}
-            label="Video"
+            label="Flick"
             line="Goes to the Flicks tab"
             onClick={() => {
               setCreateOpen(false);

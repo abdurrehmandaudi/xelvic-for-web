@@ -28,7 +28,7 @@ const TITLE: Record<ReportKind, string> = {
   user: "Report this account?",
   message: "Report this line?",
   drop: "Report this post?",
-  vibe: "Report this video?",
+  vibe: "Report this Flick?",
   drop_comment: "Report this comment?",
   vibe_comment: "Report this comment?",
   room: "Report this room?",
