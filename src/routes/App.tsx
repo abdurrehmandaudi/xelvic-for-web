@@ -87,6 +87,8 @@ export default function App() {
         }
       />
       <Route path="/s/:token" element={<LazyPage page={PublicPlaylistPage} />} />
+      <Route path="/audio" element={<Navigate to="/app/audio" replace />} />
+      <Route path="/audio/*" element={<Navigate to="/app/audio" replace />} />
       <Route
         path="/app"
         element={

@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useEffect,
   useMemo,
   useRef,
@@ -61,9 +63,8 @@ import {
   rowQueue,
   rowTrack,
 } from "@/features/audio/rows";
-import { AudioPanel, type AudioPanelChoice } from "@/features/audio/AudioPanel";
+import type { AudioPanelChoice } from "@/features/audio/AudioPanel";
 import { useDownloads } from "@/hooks/useDownloads";
-import { DropComposer } from "@/features/drops/DropComposer";
 import { uploadAsset } from "@/utils/upload";
 import { useAuth } from "@/hooks/useAuth";
 import { usePlayer } from "@/hooks/usePlayer";
@@ -80,6 +81,18 @@ import type {
   Track,
 } from "@/types/api";
 import { tr } from "@/i18n/live";
+
+const DropComposer = lazy(() =>
+  import("@/features/drops/DropComposer").then((module) => ({
+    default: module.DropComposer,
+  })),
+);
+
+const AudioPanel = lazy(() =>
+  import("@/features/audio/AudioPanel").then((module) => ({
+    default: module.AudioPanel,
+  })),
+);
 
 function linkToken(value: string) {
   const text = value.trim();
@@ -1043,6 +1056,7 @@ export function AudioPage() {
   const [postOpen, setPostOpen] = useState(false);
   const [lastVolume, setLastVolume] = useState(0.9);
   const [panel, setPanel] = useState<AudioPanelChoice | null>(null);
+  const [panelReady, setPanelReady] = useState(false);
   const [category, setCategory] = useState<AudioCategory | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const searchBox = useRef<HTMLDivElement>(null);
@@ -1057,10 +1071,9 @@ export function AudioPage() {
   const home = useQuery({
     queryKey: ["audio-home"],
     queryFn: () => audioService.home(),
-    staleTime: 0,
+    staleTime: 120_000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    refetchInterval: 20_000,
   });
   const catalogue = useQuery<AudioCatalogue>({
     queryKey: ["audio-categories"],
@@ -1098,6 +1111,10 @@ export function AudioPage() {
     setBarHidden(Boolean(panel));
     return () => setBarHidden(false);
   }, [panel, setBarHidden]);
+
+  useEffect(() => {
+    if (panel) setPanelReady(true);
+  }, [panel]);
 
   useEffect(() => {
     if (pause.current) window.clearTimeout(pause.current);
@@ -1143,8 +1160,8 @@ export function AudioPage() {
       });
       return keys;
     },
-    enabled: mine.length > 0,
-    staleTime: 30_000,
+    enabled: Boolean(pickTrack) && mine.length > 0,
+    staleTime: 60_000,
   });
   const recentTitle =
     home.data?.recent_source === "mine" ? "Recently played" : "Start here";
@@ -2096,12 +2113,16 @@ export function AudioPage() {
               </>
             )}
           </div>
-          <AudioPanel
-            choice={panel}
-            onClose={() => setPanel(null)}
-            onAddToPlaylist={addTrackToPlaylist}
-            onShowPlayer={() => setPanel({ kind: "player" })}
-          />
+          {panelReady ? (
+            <Suspense fallback={null}>
+              <AudioPanel
+                choice={panel}
+                onClose={() => setPanel(null)}
+                onAddToPlaylist={addTrackToPlaylist}
+                onShowPlayer={() => setPanel({ kind: "player" })}
+              />
+            </Suspense>
+          ) : null}
         </div>
       </main>
 
@@ -2276,7 +2297,7 @@ export function AudioPage() {
                   <button
                     key={playlist.id}
                     type="button"
-                    disabled={addingTo !== null || already}
+                    disabled={addingTo !== null || already || held.isLoading}
                     onClick={() => void addToPlaylist(playlist)}
                     title={already ? "Already on this playlist" : undefined}
                     className="flex w-full items-center gap-3 rounded-[12px] px-3 py-2.5 text-left transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] disabled:opacity-60"
@@ -2344,14 +2365,18 @@ export function AudioPage() {
         </div>
       </Modal>
 
-      <DropComposer
-        open={postOpen}
-        mode="sound"
-        onClose={() => setPostOpen(false)}
-        onCreated={() =>
-          void queryClient.invalidateQueries({ queryKey: ["audio-home"] })
-        }
-      />
+      <Suspense fallback={null}>
+        {postOpen ? (
+          <DropComposer
+            open
+            mode="sound"
+            onClose={() => setPostOpen(false)}
+            onCreated={() =>
+              void queryClient.invalidateQueries({ queryKey: ["audio-home"] })
+            }
+          />
+        ) : null}
+      </Suspense>
     </div>
   );
 }
