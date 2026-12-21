@@ -1,14 +1,14 @@
+import type { IconType } from "react-icons";
 import {
-  AudioLines,
-  Bookmark,
-  Clapperboard,
-  FileText,
-  Image,
-  Images,
-  BarChart3,
-  Video,
-  type LucideIcon,
-} from "lucide-react";
+  MdGraphicEq,
+  MdOutlineArticle,
+  MdOutlineBookmarkBorder,
+  MdOutlineCollections,
+  MdOutlineImage,
+  MdOutlineMovie,
+  MdOutlinePoll,
+  MdOutlineVideocam,
+} from "react-icons/md";
 import type { SavedThing } from "@/types/api";
 
 /**
@@ -88,14 +88,14 @@ export function kindOf(thing: SavedThing): string {
  * null case is a drop the store could not read at all, which the server never
  * sends but which must not be drawn as a blank square either.
  */
-export function kindIcon(thing: SavedThing): LucideIcon {
+export function kindIcon(thing: SavedThing): IconType {
   const drop = cardOf(thing);
-  if (!drop) return Bookmark;
-  if (drop.kind === "vibe") return Clapperboard;
-  if (drop.poll) return BarChart3;
-  if (drop.asset?.kind === "audio" || drop.kind === "audio") return AudioLines;
-  if ((drop.gallery?.length ?? 0) > 1) return Images;
-  if (drop.kind === "image") return Image;
-  if (drop.kind === "video") return Video;
-  return FileText;
+  if (!drop) return MdOutlineBookmarkBorder;
+  if (drop.kind === "vibe") return MdOutlineMovie;
+  if (drop.poll) return MdOutlinePoll;
+  if (drop.asset?.kind === "audio" || drop.kind === "audio") return MdGraphicEq;
+  if ((drop.gallery?.length ?? 0) > 1) return MdOutlineCollections;
+  if (drop.kind === "image") return MdOutlineImage;
+  if (drop.kind === "video") return MdOutlineVideocam;
+  return MdOutlineArticle;
 }

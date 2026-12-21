@@ -15,7 +15,6 @@ import {
 import {
   Baby,
   Bell,
-  Bookmark,
   ChevronDown,
   Clapperboard,
   GalleryVerticalEnd,
@@ -46,6 +45,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { useIdlePrefetch, useRoutePrefetch } from "@/hooks/useRoutePrefetch";
 import { useTheme } from "@/hooks/useTheme";
 import { usePreferences } from "@/hooks/usePreferences";
+import { AppMark } from "@/components/icons/AppMark";
 import { useWideScreen } from "@/hooks/useWideScreen";
 import { SHELL_ROUTES } from "@/routes/lazyPages";
 import type { ShellPage } from "@/theme/catalog";
@@ -110,13 +110,17 @@ const primary = [
 const secondary = [
   { to: "/app/search", label: "Search", icon: Search },
   { to: "/app/alerts", label: "Notifications", icon: Bell },
-  { to: "/app/saved", label: "Saved", icon: Bookmark },
+  { to: "/app/settings?section=marketplace", label: "Marketplace", icon: MarketMark },
   { to: "/app/kids", label: "Kids", icon: Baby },
   // Named for where it goes. The screen behind this row is the app's Wallet —
   // the balance, the two numbers beside it, and the ledger that explains them —
   // so a row called "Sparks" would be promising a different page.
   { to: "/app/sparks", label: "Wallet", icon: Wallet },
 ];
+
+function MarketMark({ className }: { className?: string }) {
+  return <AppMark name="marketplace" className={className} />;
+}
 
 function pageForPath(pathname: string): ShellPage | null {
   if (pathname === "/app") return "convo";

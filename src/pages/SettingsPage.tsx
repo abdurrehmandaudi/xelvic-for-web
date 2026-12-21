@@ -507,6 +507,8 @@ export function SettingsPage() {
 
   if (view === "showcase") return <ShowcaseManagerView onBack={goBack} />;
 
+  if (view === "kept") return <KeptView ownerId={user?.id ?? ""} onBack={goBack} />;
+
   return (
     <SettingsShell
       title={title}
@@ -518,7 +520,7 @@ export function SettingsPage() {
           <MarketNav tab={chosenAisle} onTab={setChosenAisle} />
         ) : undefined
       }
-      wide={view === "marketplace"}
+      wide={view === "marketplace" || view === "verify"}
     >
       {view === "root" ? (
         <>
@@ -877,8 +879,6 @@ export function SettingsPage() {
       {view === "onboarding" ? <OnboardingView /> : null}
 
       {view === "verify" ? <VerifyView /> : null}
-
-      {view === "kept" ? <KeptView ownerId={user?.id ?? ""} /> : null}
 
       {view === "blocked" ? <BlockedView /> : null}
 

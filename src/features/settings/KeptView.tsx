@@ -1,41 +1,29 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Bookmark, ChevronRight, Lock, Search, SearchX, WifiOff, X } from "lucide-react";
+import {
+  MdChevronRight,
+  MdClose,
+  MdLockOutline,
+  MdOutlineBookmarkBorder,
+  MdOutlineSearchOff,
+  MdOutlineWifiTetheringOff,
+} from "react-icons/md";
 import { Avatar } from "@/components/ui/Avatar";
 import { Blank } from "@/components/ui/Blank";
+import { AppMark } from "@/components/icons/AppMark";
 import { VerifiedTick } from "@/components/icons/Tick";
+import { SettingsShell } from "@/features/settings/parts";
 import { usePreferences } from "@/hooks/usePreferences";
 import { socialService } from "@/services/social.service";
 import type { UserCard } from "@/types/api";
 import { Link } from "react-router-dom";
-
-/**
- * Kept — the people I keep.
- *
- * Ported from `app/lib/screens/crew.dart` at `kind: 'following'`, which is the
- * list of people *I* keep. The app has one screen for four lists (my Crew, my
- * Kept, and either list on somebody else's profile) because they are one
- * endpoint and one shape; only the words change. The web reaches it from
- * Controls and it is always my own, so the port is the one combination — but the
- * rules that decide what a row says are the app's, unchanged.
- *
- * A private account shows the number and never the names, and the server
- * enforces it: this screen asks and draws whatever comes back, including
- * nothing. Nothing here filters or guesses on the account's behalf.
- *
- * The search is local, over the rows already in hand. The list arrives in one
- * answer, so a keystroke is never a request, and the list still narrows with no
- * signal. A person is found by the two things the row shows — their name and
- * their handle — because those are what somebody reads to tell one row from the
- * next.
- */
 
 /** The name a row carries. `Aliases.it.card` — my own name for them, else theirs. */
 function nameOf(person: UserCard): string {
   return (person.name || person.username || "").trim();
 }
 
-export function KeptView({ ownerId }: { ownerId: string }) {
+export function KeptView({ ownerId, onBack }: { ownerId: string; onBack: () => void }) {
   const { t } = usePreferences();
   const [typed, setTyped] = useState("");
 
@@ -77,118 +65,118 @@ export function KeptView({ ownerId }: { ownerId: string }) {
    */
   const searchable = rows.length > 0;
 
-  if (people.isLoading) {
-    return (
-      <div className="flex justify-center py-16">
-        <span className="size-6 animate-spin rounded-full border-2 border-accent border-t-transparent" />
-      </div>
-    );
-  }
-
-  if (people.isError) {
-    // The app's `Blank` with the app's own title. Its line ends "Pull down to
-    // try again", which is the one thing this page cannot offer: there is no
-    // pull-to-refresh gesture in a browser, and a sentence telling somebody to
-    // perform one would be furniture of the wrong kind. So the title and the
-    // error are the app's and the way out is a real button.
-    return (
-      <Blank
-        top="pt-20"
-        icon={<WifiOff className="size-[46px]" />}
-        title={t("No answer from the server")}
-        line={people.error instanceof Error ? people.error.message : ""}
-        action={
+  const searchField = searchable ? (
+    <div className="w-full max-w-[560px] px-4 pb-3 md:p-0">
+      <div className="relative">
+        <AppMark
+          name="search"
+          className="pointer-events-none absolute left-3 top-1/2 size-[18px] -translate-y-1/2 text-dim"
+        />
+        <input
+          className="min-h-10 w-full rounded-[10px] border border-line bg-card py-2 pl-10 pr-9 text-[13px] text-ink transition-[border-color,box-shadow] duration-150 placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+          placeholder={t("Name or @handle...")}
+          aria-label={t("Name or @handle...")} title={t("Name or @handle...")}
+          type="search"
+          enterKeyHint="search"
+        />
+        {typed ? (
           <button
             type="button"
-            className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-line bg-card text-ink hover:[&:not(:disabled)]:border-accent-30 hover:[&:not(:disabled)]:bg-accent-5 mt-4"
-            onClick={() => void people.refetch()}
+            onClick={() => setTyped("")}
+            aria-label={t("Clear")} title={t("Clear")}
+            className="absolute right-1 top-1/2 inline-flex size-8 -translate-y-1/2 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-5 hover:text-ink"
           >
-            {t("Try again")}
+            <MdClose className="size-[18px]" aria-hidden />
           </button>
-        }
-      />
-    );
-  }
+        ) : null}
+      </div>
+    </div>
+  ) : undefined;
 
   return (
-    <div>
-      {searchable ? (
-        <div className="px-4 py-1">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute left-3 top-1/2 size-[19px] -translate-y-1/2 text-dim"
-              aria-hidden
-            />
-            <input
-              className="min-h-10 border bg-card text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none w-full rounded-[14px] border-line py-[11px] pl-10 pr-10 text-[14.5px]"
-              value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-              placeholder={t("Name or @handle...")}
-              aria-label={t("Name or @handle...")} title={t("Name or @handle...")}
-              type="search"
-              enterKeyHint="search"
-            />
-            {typed ? (
-              <button
-                type="button"
-                onClick={() => setTyped("")}
-                aria-label={t("Clear")} title={t("Clear")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-dim transition hover:text-ink"
-              >
-                <X className="size-[18px]" />
-              </button>
-            ) : null}
-          </div>
+    <SettingsShell
+      title={t("Kept")}
+      onBack={onBack}
+      wide
+      navAlign="end"
+      nav={!people.isLoading && !people.isError ? searchField : undefined}
+    >
+      {people.isLoading ? (
+        <div className="flex justify-center py-16">
+          <span className="size-6 animate-spin rounded-full border-2 border-accent border-t-transparent" />
         </div>
-      ) : null}
-
-      {rows.length === 0 ? (
+      ) : people.isError ? (
         <Blank
-          icon={<Bookmark className="size-[46px]" />}
-          title={t("Nobody kept yet")}
-          line={t("Keep someone and they turn up here.")}
-        />
-      ) : matching.length === 0 ? (
-        <Blank
-          icon={<SearchX className="size-[46px]" />}
-          title={t(`Nobody matches "${typed.trim()}"`)}
+          top="pt-20"
+          icon={<MdOutlineWifiTetheringOff className="size-[46px]" aria-hidden />}
+          title={t("No answer from the server")}
+          line={people.error instanceof Error ? people.error.message : ""}
+          action={
+            <button
+              type="button"
+              className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-line bg-card text-ink hover:[&:not(:disabled)]:border-accent-30 hover:[&:not(:disabled)]:bg-accent-5 mt-4"
+              onClick={() => void people.refetch()}
+            >
+              {t("Try again")}
+            </button>
+          }
         />
       ) : (
-        <div className="space-y-2 px-4 pb-[30px] pt-2">
+        <div className="mx-auto w-full max-w-[1440px] px-4 pb-12 pt-4">
+          {rows.length === 0 ? (
+        <div className="flex min-h-[50dvh] items-center justify-center">
+          <Blank
+            top=""
+            icon={<MdOutlineBookmarkBorder className="size-[46px]" aria-hidden />}
+            title={t("Nobody kept yet")}
+            line={t("Keep someone and they turn up here.")}
+          />
+        </div>
+      ) : matching.length === 0 ? (
+        <div className="flex min-h-[50dvh] items-center justify-center">
+          <Blank
+            top=""
+            icon={<MdOutlineSearchOff className="size-[46px]" aria-hidden />}
+            title={t(`Nobody matches "${typed.trim()}"`)}
+          />
+        </div>
+      ) : (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {matching.map((person) => {
             const name = nameOf(person);
             return (
               <Link
                 key={String(person.id)}
                 to={`/app/u/${person.username}`}
-                className="flex items-center rounded-[16px] border border-line bg-card px-3 py-2.5 transition hover:bg-[color-mix(in_srgb,var(--ink)_3%,transparent)]"
+                className="group flex items-center gap-3 rounded-[12px] border border-line bg-card p-2.5 transition-colors duration-150 hover:border-[color-mix(in_srgb,var(--ink)_14%,var(--line))] hover:bg-[color-mix(in_srgb,var(--ink)_2%,var(--card))]"
               >
-                <Avatar name={name} src={person.avatar} size={44} />
-                <span className="ml-3 min-w-0 flex-1">
-                  <span className="flex items-center">
-                    <span className="truncate text-[15px] font-bold">{name}</span>
-                    {person.verified ? (
-                      <span className="ml-1 flex shrink-0">
-                        <VerifiedTick size={14} />
-                      </span>
+                <Avatar name={name} src={person.avatar} size={40} />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-1.5">
+                    <span className="truncate text-[14.5px] font-semibold leading-5">{name}</span>
+                    {person.verified ? <VerifiedTick size={15} /> : null}
+                  </span>
+                  <span className="mt-0.5 flex items-center gap-1.5 text-[12px] leading-4 text-dim">
+                    <span className="truncate">@{person.username ?? ""}</span>
+                    {person.is_private ? (
+                      <MdLockOutline className="size-3.5 shrink-0" aria-hidden />
                     ) : null}
                   </span>
-                  <span className="mt-0.5 flex items-center text-[12.5px] text-dim">
-                    @{person.username ?? ""}
-                    {person.is_private ? <Lock className="ml-1.5 size-3 shrink-0" aria-hidden /> : null}
-                  </span>
                 </span>
-                {/* Kept is read-only. The one editable list of the four is my own
-                    Crew — who keeps *me* — where this chevron is replaced by the
-                    Remove button; taking somebody out of my Kept is "Let go" on
-                    their own page, not a gesture made from a list of them. */}
-                <ChevronRight className="ml-2 size-[18px] shrink-0 text-dim" aria-hidden />
+                <MdChevronRight
+                  className="size-[18px] shrink-0 text-dim/60 transition-colors duration-150 group-hover:text-dim"
+                  aria-hidden
+                />
               </Link>
             );
           })}
         </div>
       )}
-    </div>
+        </div>
+      )}
+    </SettingsShell>
   );
 }
 

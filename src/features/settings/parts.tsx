@@ -43,6 +43,7 @@ export function SettingsShell({
   action,
   backdrop,
   nav,
+  navAlign = "center",
   wide = false,
   children,
 }: {
@@ -51,6 +52,7 @@ export function SettingsShell({
   action?: ReactNode;
   backdrop?: ScreenBackdrop | null;
   nav?: ReactNode;
+  navAlign?: "center" | "start" | "end";
   wide?: boolean;
   children: ReactNode;
 }) {
@@ -85,7 +87,18 @@ export function SettingsShell({
             {title}
           </h1>
           {nav ? (
-            <div className="hidden min-w-0 flex-1 justify-center md:flex">{nav}</div>
+            <div
+              className={cn(
+                "hidden min-w-0 flex-1 md:flex",
+                navAlign === "start"
+                  ? "justify-start md:pl-4"
+                  : navAlign === "end"
+                    ? "justify-end"
+                    : "justify-center",
+              )}
+            >
+              {nav}
+            </div>
           ) : null}
           {action ? <div className="flex shrink-0 items-center gap-1.5 pr-1">{action}</div> : null}
         </div>

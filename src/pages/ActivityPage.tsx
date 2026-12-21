@@ -1,16 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { CloudOff, Heart } from "lucide-react";
-import { FaRegCommentDots } from "react-icons/fa6";
+import { MdFavoriteBorder, MdOutlineCloudOff } from "react-icons/md";
+import { AppMark } from "@/components/icons/AppMark";
 import { Blank } from "@/components/ui/Blank";
 import { PageHeader, Tabs } from "@/components/layout/Page";
 import { dropsService } from "@/services/drops.service";
-import { ago } from "@/utils/format";
 import { errorMessage } from "@/utils/errors";
-import { trackLine, trackUnder } from "@/features/audio/parts";
-import { SavedRowLeading } from "@/features/saved/Leading";
-import { cardOf, kindOf } from "@/features/saved/model";
+import { CollectionTile } from "@/features/saved/CollectionTile";
+import { cardOf } from "@/features/saved/model";
 import { usePlayer } from "@/hooks/usePlayer";
 import { usePreferences } from "@/hooks/usePreferences";
 import type { SavedThing } from "@/types/api";
@@ -56,61 +54,21 @@ function useOpen() {
   };
 }
 
-/**
- * One liked or responded thing. The shelf's row without the bookmark — a
- * picture, a name, a line, and what it is — because there is nothing to take
- * off here.
- */
-function Row({ thing, onOpen }: { thing: SavedThing; onOpen: () => void }) {
-  const { t } = usePreferences();
-  const card = cardOf(thing);
-  const track = thing.track;
-
-  const title = track
-    ? trackLine(track)
-    : card?.mine
-      ? t("You")
-      : card?.author.name || card?.author.username || "";
-  const line = track ? trackUnder(track) : (card?.body ?? "").trim();
-
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex w-full items-start gap-[13px] px-3.5 py-[9px] text-left transition hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]"
-    >
-      <SavedRowLeading thing={thing} emptyIcon={Heart} />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-bold leading-[1.15]">{title}</span>
-        {line ? (
-          <span className="mt-[3px] line-clamp-2 block text-[13px] leading-[1.3] text-[color-mix(in_srgb,var(--ink)_72%,transparent)]">
-            {line}
-          </span>
-        ) : null}
-        <span className="mt-[5px] block text-[11.5px] font-semibold text-dim">
-          {t(kindOf(thing))} · {ago(thing.at)}
-        </span>
-      </span>
-    </button>
-  );
-}
-
 function List({ rows, onOpen, empty }: { rows: SavedThing[]; onOpen: (thing: SavedThing) => void; empty: ReactNode }) {
   if (!rows.length) return <>{empty}</>;
   return (
-    <ul className="pb-8 pt-0.5">
-      {rows.map((thing, index) => (
-        <li key={`${thing.kind}-${thing.drop?.id ?? thing.vibe?.id ?? thing.track?.id ?? index}`}>
-          <Row thing={thing} onOpen={() => onOpen(thing)} />
-          {/* A hairline under every row but the last, indented past the picture
-              so it reads as one list rather than as a stack of unrelated
-              blocks — the shelf's rule, drawn the same way. */}
-          {index < rows.length - 1 ? (
-            <div className="ms-[93px] h-px bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]" />
-          ) : null}
-        </li>
-      ))}
-    </ul>
+    <div className="mx-auto w-full max-w-[1240px] px-4 pb-12 pt-3 md:px-7">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {rows.map((thing, index) => (
+          <CollectionTile
+            key={`${thing.kind}-${thing.drop?.id ?? thing.vibe?.id ?? thing.track?.id ?? index}`}
+            thing={thing}
+            onOpen={() => onOpen(thing)}
+            emptyIcon={MdFavoriteBorder}
+          />
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -134,7 +92,7 @@ export function ActivityPage() {
           two tabs as its bottom — so `Felt & responded` is the page and `Felt`
           and `Responded` are the two halves of it. */}
       <PageHeader title={t("Felt & responded")} back>
-        <div className="mx-auto w-full max-w-[720px] px-3 pb-2 sm:px-4">
+        <div className="mx-auto w-full max-w-[1240px] px-4 pb-2 md:px-7">
           <Tabs
             tabs={[
               // No counts on the tabs: the app's `TabBar` carries bare words,
@@ -156,7 +114,7 @@ export function ActivityPage() {
       ) : activity.isError ? (
         <Blank
           top="pt-20"
-          icon={<CloudOff className="size-[46px]" />}
+          icon={<MdOutlineCloudOff className="size-[46px]" aria-hidden />}
           title={t("That could not be read")}
           line={errorMessage(activity.error)}
           action={
@@ -172,13 +130,13 @@ export function ActivityPage() {
           empty={
             tab === "felt" ? (
               <Blank
-                icon={<Heart className="size-[46px]" />}
+                icon={<MdFavoriteBorder className="size-[46px]" aria-hidden />}
                 title={t("Nothing felt yet")}
                 line={t("Drops, Vibes and songs you heart show up here — so you can find your way back to them.")}
               />
             ) : (
               <Blank
-                icon={<FaRegCommentDots className="size-[46px]" />}
+                icon={<AppMark name="chat" className="size-[46px]" />}
                 title={t("You have not responded anywhere")}
                 line={t("The Drops and Vibes you leave a line on gather here.")}
               />
