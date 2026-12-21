@@ -15,6 +15,7 @@ import {
   EVERYONE,
   type Audience,
 } from "./AudienceSheet";
+import { tr } from "@/i18n/live";
 
 /**
  * A moment that asks a question and counts the taps.
@@ -106,7 +107,7 @@ export function PollMoment({
   function givePicture(key: number, file: File | null) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      toast({ title: "An option picture has to be a photo.", tone: "error" });
+      toast({ title: tr("An option picture has to be a photo."), tone: "error" });
       return;
     }
     const previous = options.find((option) => option.key === key)?.preview;
@@ -122,7 +123,7 @@ export function PollMoment({
   async function post() {
     if (busy) return;
     if (!ready) {
-      toast({ title: "Write a question and at least two options.", tone: "error" });
+      toast({ title: tr("Write a question and at least two options."), tone: "error" });
       return;
     }
     setBusy(true);
@@ -143,11 +144,11 @@ export function PollMoment({
         audience: audience.mode,
         ...(audience.mode === "everyone" ? {} : { audience_users: audienceIds(audience) }),
       });
-      toast({ title: "Your poll is up", tone: "success" });
+      toast({ title: tr("Your poll is up"), tone: "success" });
       onPosted();
       onClose();
     } catch (error) {
-      toast({ title: "That poll did not post", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That poll did not post"), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -169,12 +170,12 @@ export function PollMoment({
               onClick={onClose}
               disabled={busy}
               className="inline-flex size-10 shrink-0 items-center justify-center rounded-full text-dim transition-[background-color,color] duration-150 hover:bg-ink-6 hover:text-ink"
-              aria-label="Close" title="Close"
+              aria-label={tr("Close")} title={tr("Close")}
             >
               <X className="size-5" />
             </button>
             <h1 className="min-w-0 flex-1 truncate text-[17px] font-semibold tracking-[-0.01em]">
-              Ask a poll
+              {tr("Ask a poll")}
             </h1>
             <button
               type="button"
@@ -187,7 +188,7 @@ export function PollMoment({
               {audienceLabel(audience)}
             </button>
             <Button onClick={() => void post()} loading={busy} disabled={!ready} size="sm">
-              Put up
+              {tr("Put up")}
             </Button>
           </header>
 
@@ -198,8 +199,8 @@ export function PollMoment({
               maxLength={200}
               rows={2}
               autoFocus
-              placeholder="Ask something"
-              aria-label="The question" title="The question"
+              placeholder={tr("Ask something")}
+              aria-label={tr("The question")} title={tr("The question")}
               className="block min-h-[82px] w-full resize-none rounded-control border border-line bg-card px-3.5 py-2.5 text-[16px] font-semibold leading-6 text-ink outline-none transition-[border-color,box-shadow] duration-150 placeholder:font-normal placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus"
             />
 
@@ -266,7 +267,7 @@ export function PollMoment({
                 onClick={addOption}
                 className="flex h-11 w-full items-center justify-center gap-2 rounded-control border border-dashed border-[color-mix(in_srgb,var(--ink)_20%,transparent)] text-[13px] font-semibold text-dim transition-colors duration-150 hover:border-accent hover:text-accent"
               >
-                <Plus className="size-4" /> Add option
+                <Plus className="size-4" /> {tr("Add option")}
               </button>
             ) : null}
 
@@ -281,7 +282,7 @@ export function PollMoment({
             </p>
             {busy ? (
               <p className="flex items-center gap-2 text-[12px] text-dim">
-                <LoaderCircle className="size-4 animate-spin" /> Putting it up...
+                <LoaderCircle className="size-4 animate-spin" /> {tr("Putting it up...")}
               </p>
             ) : null}
           </div>

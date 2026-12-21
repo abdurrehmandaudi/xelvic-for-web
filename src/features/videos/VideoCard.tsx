@@ -13,6 +13,7 @@ import {
 import { useClipSource } from "./useClipSource";
 import { flushWatch, reportWatch } from "./watchSignals";
 import type { Drop } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 export function VideoCard({
   drop,
@@ -234,7 +235,7 @@ export function VideoCard({
                     step={0.1}
                     value={Math.min(position, duration || 1)}
                     disabled={duration <= 0}
-                    aria-label="Seek" title="Seek"
+                    aria-label={tr("Seek")} title={tr("Seek")}
                     onChange={(event) => {
                       event.stopPropagation();
                       const node = video.current;

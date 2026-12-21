@@ -3,6 +3,7 @@ import { Mic, Square } from "lucide-react";
 import { Modal } from "@/components/overlays/Modal";
 import { cn } from "@/utils/cn";
 import { duration } from "@/utils/format";
+import { tr } from "@/i18n/live";
 
 /**
  * Recording the voice note a respond carries.
@@ -103,7 +104,7 @@ export function RespondVoice({
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Voice note" size="sm">
+    <Modal open={open} onClose={onClose} title={tr("Voice note")} size="sm">
       <div className="flex flex-col items-center gap-4 px-5 py-6">
         <button
           type="button"
@@ -122,7 +123,7 @@ export function RespondVoice({
         </p>
         {recording ? (
           <button type="button" onClick={stop} className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-transparent bg-accent text-on-accent hover:[&:not(:disabled)]:brightness-105 w-full">
-            Finish
+            {tr("Finish")}
           </button>
         ) : null}
       </div>

@@ -21,6 +21,7 @@ import {
   threadTitle,
   threadUnread,
 } from "./model";
+import { tr } from "@/i18n/live";
 
 const HOT_FILL = "color-mix(in srgb, var(--accent) 15%, var(--page))";
 const HOT_EDGE = "color-mix(in srgb, var(--accent) 15%, transparent)";
@@ -280,7 +281,7 @@ export function ConvoRow({
                 : "border-accent",
             )}
             aria-label={`Open ${title}'s moments`}
-            title="Moments"
+            title={tr("Moments")}
           >
             <Avatar
               user={face}
@@ -309,14 +310,14 @@ export function ConvoRow({
             <Users
               className="size-3.5 shrink-0 text-dim"
               strokeWidth={2.2}
-              aria-label="Group"
+              aria-label={tr("Group")}
             />
           ) : null}
           {thread.kind === "agent" ? (
             <Sparkles
               className="size-3.5 shrink-0 text-accent"
               strokeWidth={2.2}
-              aria-label="Xelvic Agent"
+              aria-label={tr("Xelvic Agent")}
             />
           ) : null}
           {/* The count, at the end of the name and never on the far right of the
@@ -336,7 +337,7 @@ export function ConvoRow({
         </div>
         {thread.muted ? (
           <span className="mt-1 inline-flex h-[21px] items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] px-2 text-[10.5px] font-semibold text-dim">
-            <BellOff className="size-3" aria-hidden /> Muted
+            <BellOff className="size-3" aria-hidden /> {tr("Muted")}
           </span>
         ) : null}
       </div>
@@ -355,7 +356,7 @@ export function ConvoRow({
             className="mr-[3px] size-[14px] shrink-0"
             strokeWidth={2.4}
             style={{ color: AMBER }}
-            aria-label="This clock is running out"
+            aria-label={tr("This clock is running out")}
           />
         ) : null}
         {spark && showsSpark(spark) && onOpenSpark ? (
@@ -385,7 +386,7 @@ function PinMark({ hot }: { hot: boolean }) {
           ? "color-mix(in srgb, var(--accent) 22%, transparent)"
           : "color-mix(in srgb, var(--ink) 6.5%, transparent)",
       }}
-      title="Pinned"
+      title={tr("Pinned")}
     >
       <Pin
         className="size-[9px]"
@@ -402,7 +403,7 @@ function CakeMark() {
     <Cake
       className="mr-1.5 size-[15px] shrink-0 text-accent"
       strokeWidth={2.2}
-      aria-label="Birthday today"
+      aria-label={tr("Birthday today")}
     />
   );
 }

@@ -5,6 +5,7 @@ import { KID, KID_PALETTE, kidHeading } from "@/features/kids/style";
 import { coloringPlan, coloringStars, type ColorTool, type ColoringPlan } from "@/features/kids/tuning";
 import type { KidGameProps } from "@/features/kids/games/types";
 import { kidPictureFor, type KidPiece, type KidPoint } from "@/features/kids/games/motifs";
+import { tr } from "@/i18n/live";
 
 interface Paint {
   cover: Map<number, number>;
@@ -294,7 +295,7 @@ export function ColoringGame({ level, onFinish, onTimeout }: KidGameProps) {
           className="inline-flex items-center rounded-full px-3.5 py-[7px]"
           style={{ background: KID.card, ...kidHeading(16) }}
         >
-          {matchedCount} of {plan.regions}
+          {matchedCount} {tr("of")} {plan.regions}
         </span>
       ) : undefined,
     });
@@ -318,7 +319,7 @@ export function ColoringGame({ level, onFinish, onTimeout }: KidGameProps) {
           className="rounded-full px-3.5 py-[7px]"
           style={{ background: KID.card, ...kidHeading(16) }}
         >
-          {matchedCount} of {plan.regions}
+          {matchedCount} {tr("of")} {plan.regions}
         </span>
       </div>
 
@@ -371,7 +372,7 @@ export function ColoringGame({ level, onFinish, onTimeout }: KidGameProps) {
             className="block h-auto w-full"
             style={{ touchAction: "none" }}
             role="img"
-            aria-label="Coloring page"
+            aria-label={tr("Coloring page")}
             onPointerDown={(event) => {
               const point = pointOf(event);
               finger.current = point;
@@ -480,7 +481,7 @@ export function ColoringGame({ level, onFinish, onTimeout }: KidGameProps) {
           style={{ borderColor: KID.line, background: KID.card, ...kidHeading(16) }}
         >
           <RotateCcw size={19} aria-hidden />
-          Start over
+          {tr("Start over")}
         </button>
         <button
           type="button"
@@ -494,7 +495,7 @@ export function ColoringGame({ level, onFinish, onTimeout }: KidGameProps) {
           }}
         >
           <Check size={20} aria-hidden />
-          Done
+          {tr("Done")}
         </button>
       </div>
 
@@ -517,7 +518,7 @@ export function ColoringGame({ level, onFinish, onTimeout }: KidGameProps) {
               viewBox={`0 0 ${VIEW} ${VIEW}`}
               className="block size-full"
               role="img"
-              aria-label="The finished page"
+              aria-label={tr("The finished page")}
             >
               {regions.map((region, at) => (
                 <path

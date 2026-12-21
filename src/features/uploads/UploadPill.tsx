@@ -3,6 +3,7 @@ import { ChevronRight, Clapperboard, FileAudio, Music2, X } from "lucide-react";
 import { Modal } from "@/components/overlays/Modal";
 import { useUploads } from "@/hooks/useUploads";
 import type { UploadJob } from "@/context/uploads";
+import { tr } from "@/i18n/live";
 
 const KINDS = {
   video: { label: "Video", icon: Clapperboard },
@@ -44,7 +45,7 @@ export function UploadPill() {
                   <Frame job={job} Icon={Icon} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[12.5px] font-semibold text-ink">
-                      Could not post it
+                      {tr("Could not post it")}
                     </span>
                     <span className="mt-0.5 block truncate text-[10.5px] text-[var(--bad)]">
                       {job.trouble ?? "The server could not be reached."}
@@ -94,7 +95,7 @@ export function UploadPill() {
       <Modal
         open={Boolean(open)}
         onClose={() => setTold(null)}
-        title="It did not go up"
+        title={tr("It did not go up")}
         size="sm"
       >
         {open ? (
@@ -108,7 +109,7 @@ export function UploadPill() {
             {open.words.trim() ? (
               <div className="rounded-[10px] border border-line bg-[color-mix(in_srgb,var(--ink)_3%,transparent)] px-3 py-2">
                 <p className="text-[10.5px] font-semibold text-dim">
-                  What you wrote
+                  {tr("What you wrote")}
                 </p>
                 <p className="mt-1 line-clamp-4 text-[12.5px] leading-[1.45] text-ink">
                   {open.words}
@@ -125,7 +126,7 @@ export function UploadPill() {
                   }}
                   className="inline-flex min-h-9 items-center rounded-full bg-accent px-4 text-[12.5px] font-semibold text-on-accent"
                 >
-                  Try again
+                  {tr("Try again")}
                 </button>
               ) : null}
               <button

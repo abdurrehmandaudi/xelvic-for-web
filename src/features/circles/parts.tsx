@@ -24,6 +24,7 @@ import { cn } from "@/utils/cn";
 import { count } from "@/utils/format";
 import { dropStill } from "@/features/drops/model";
 import type { CircleDay, CircleTask, Drop } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 /**
  * The vocabulary every Circles screen shares — a port of the last block of
@@ -194,7 +195,7 @@ export function TaskLine({ day }: { day: CircleDay }) {
     <div>
       <span className="flex items-center gap-1.5 text-[10.5px] font-extrabold tracking-[0.8px] text-dim">
         <Glyph className="size-3.5" aria-hidden />
-        TODAY
+        {tr("TODAY")}
       </span>
       <p className={cn("mt-1 text-[17px] font-bold leading-[1.3]", task ? "text-ink" : "text-dim")}>
         {task ? task.text : `Your task arrives at ${opensTime(day) ?? "later today"}`}
@@ -212,7 +213,7 @@ export function StatusLine({ day }: { day: CircleDay }) {
     return (
       <span className="flex items-center gap-1.5 text-[12.5px] font-semibold text-accent">
         <CheckCircle2 className="size-[15px]" aria-hidden />
-        You are in today. Nice.
+        {tr("You are in today. Nice.")}
       </span>
     );
   }

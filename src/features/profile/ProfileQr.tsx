@@ -7,6 +7,7 @@ import { usePreferences } from "@/hooks/usePreferences";
 import { useToast } from "@/hooks/useToast";
 import type { UserCard } from "@/types/api";
 import { MdVerified } from "react-icons/md";
+import { tr } from "@/i18n/live";
 
 function bracketPaths(total: number): string[] {
   const frame = total * 0.88;
@@ -113,7 +114,7 @@ export function ProfileQr({
               <MdVerified
                 size={14}
                 className="text-[#1D9BF0]"
-                aria-label="Verified"
+                aria-label={tr("Verified")}
               />
             ) : null}
           </span>

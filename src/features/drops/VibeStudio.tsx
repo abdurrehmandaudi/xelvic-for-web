@@ -1,6 +1,7 @@
 import { AuthedImage } from "@/components/media/Media";
 import { cn } from "@/utils/cn";
 import { count } from "@/utils/format";
+import { tr } from "@/i18n/live";
 
 export interface VibeStudioRates {
   skip: number | null;
@@ -195,13 +196,13 @@ export function StudioSplit({
   unkept: number;
 }) {
   if (watchers <= 0) {
-    return <p className="text-[13px] text-dim">Nobody has watched this in the window.</p>;
+    return <p className="text-[13px] text-dim">{tr("Nobody has watched this in the window.")}</p>;
   }
   const share = kept + unkept > 0 ? Math.max(1, Math.round((kept / (kept + unkept)) * 100)) : 0;
   return (
     <div className="rounded-[16px] border border-line bg-card p-4 md:p-5">
       <div className="flex items-baseline justify-between gap-4">
-        <p className="text-[12px] font-semibold text-dim">Who watched</p>
+        <p className="text-[12px] font-semibold text-dim">{tr("Who watched")}</p>
         <p className="num text-[12px] tabular-nums text-dim">
           {vibeCountText(watchers, "person", "people")}
         </p>
@@ -210,16 +211,16 @@ export function StudioSplit({
         <div className="min-w-0">
           <p className="num text-[30px] font-bold leading-none tabular-nums">{count(kept)}</p>
           <p className="mt-2 truncate text-[12px]">
-            <span className="font-semibold text-accent">With keeps</span>
+            <span className="font-semibold text-accent">{tr("With keeps")}</span>
           </p>
-          <p className="mt-px text-[11px] text-dim">people who follow you</p>
+          <p className="mt-px text-[11px] text-dim">{tr("people who follow you")}</p>
         </div>
         <div className="min-w-0">
           <p className="num text-[30px] font-bold leading-none tabular-nums">{count(unkept)}</p>
           <p className="mt-2 truncate text-[12px]">
-            <span className="font-semibold text-dim">Without keeps</span>
+            <span className="font-semibold text-dim">{tr("Without keeps")}</span>
           </p>
-          <p className="mt-px text-[11px] text-dim">everybody else</p>
+          <p className="mt-px text-[11px] text-dim">{tr("everybody else")}</p>
         </div>
       </div>
       <div
@@ -290,7 +291,7 @@ export function VibeStudioRead({
 
         {chart ? <div className="mt-7">{chart}</div> : null}
 
-        <SectionTitle>Watching</SectionTitle>
+        <SectionTitle>{tr("Watching")}</SectionTitle>
         <StudioFigures
           figures={[
             { label: "Watchers", value: count(item.watchers), note: "people" },
@@ -312,7 +313,7 @@ export function VibeStudioRead({
           ]}
         />
 
-        <SectionTitle>Shown</SectionTitle>
+        <SectionTitle>{tr("Shown")}</SectionTitle>
         <StudioFigures
           figures={[
             { label: "Impressions", value: count(item.impressions), note: "times drawn" },
@@ -324,7 +325,7 @@ export function VibeStudioRead({
       </div>
 
       <div className={columns ? "lg:col-span-5" : undefined}>
-        <SectionTitle first={columns}>Rates</SectionTitle>
+        <SectionTitle first={columns}>{tr("Rates")}</SectionTitle>
         <StudioFigures
           figures={[
             rate("Kept you", item.rates.keep, "of the people who watched"),
@@ -335,7 +336,7 @@ export function VibeStudioRead({
           ]}
         />
 
-        <SectionTitle>On the clip</SectionTitle>
+        <SectionTitle>{tr("On the clip")}</SectionTitle>
         <StudioFigures
           figures={[
             { label: "Views", value: count(item.views), note: "lifetime" },
@@ -373,7 +374,7 @@ export function VibeStudioAudienceChart({ audience }: { audience: VibeStudioAudi
             <div
               className="flex h-full items-end gap-[2px]"
               role="img"
-              aria-label="Looks on each day of the window"
+              aria-label={tr("Looks on each day of the window")}
             >
               {audience.series.map((day) => (
                 <div
@@ -412,7 +413,7 @@ export function VibeStudioAudienceChart({ audience }: { audience: VibeStudioAudi
           </p>
         </>
       ) : (
-        <p className="text-[13px] text-dim">Nothing was watched in this window.</p>
+        <p className="text-[13px] text-dim">{tr("Nothing was watched in this window.")}</p>
       )}
     </div>
   );

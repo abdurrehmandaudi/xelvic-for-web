@@ -20,6 +20,7 @@ import { Button } from "@/components/ui/Button";
 import { useQrSignIn, type QrPhase } from "@/hooks/useQrSignIn";
 import { API_ORIGIN } from "@/config/env";
 import { cn } from "@/utils/cn";
+import { tr } from "@/i18n/live";
 
 function browserClaim() {
   const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
@@ -115,18 +116,17 @@ function QrPanel({
           <Smartphone className="size-7" aria-hidden />
         </span>
         <h3 className="mt-4 text-[18px] font-extrabold tracking-tight">
-          QR sign-in unavailable
+          {tr("QR sign-in unavailable")}
         </h3>
         <p className="mt-2 max-w-[300px] text-[13px] leading-6 text-dim">
-          Server route{" "}
+          {tr("Server route")}{" "}
           <span className="font-mono text-[11px] text-ink">
-            {API_ORIGIN}/api/v1/auth/qr/start/
+            {API_ORIGIN}{tr("/api/v1/auth/qr/start/")}
           </span>{" "}
-          could not be reached.
+          {tr("could not be reached.")}
         </p>
         <div className="mt-4 rounded-xl border border-dashed border-line bg-[color-mix(in_srgb,var(--page)_70%,var(--card))] px-3 py-2 text-[12px] text-dim">
-          "Credential sign-in preview is available below. Mobile confirmation
-          will be connected later."
+          {tr("\"Credential sign-in preview is available below. Mobile confirmation will be connected later.\"")}
         </div>
         <Button
           variant="secondary"
@@ -135,7 +135,7 @@ function QrPanel({
           icon={<RefreshCw className="size-3.5" />}
           onClick={restart}
         >
-          Try again
+          {tr("Try again")}
         </Button>
       </div>
     );
@@ -173,7 +173,7 @@ function QrPanel({
             icon={<RefreshCw className="size-3.5" />}
             onClick={restart}
           >
-            Request new QR code
+            {tr("Request new QR code")}
           </Button>
         ) : null}
       </div>
@@ -188,7 +188,7 @@ function QrPanel({
           <div className="flex size-[240px] flex-col items-center justify-center gap-3 rounded-[12px] bg-surface-2 sm:size-[260px]">
             <span className="size-8 animate-spin rounded-full border-[3px] border-line border-t-[var(--accent)]" />
             <span className="text-[12px] font-bold tracking-wide text-dim">
-              Generating code...
+              {tr("Generating code...")}
             </span>
           </div>
         ) : (
@@ -200,7 +200,7 @@ function QrPanel({
               marginSize={1}
               bgColor="#FFFFFF"
               fgColor="#111B21"
-              title="Xelvic browser sign-in code"
+              title={tr("Xelvic browser sign-in code")}
               className="size-[230px] sm:size-[250px]"
             />
           </div>
@@ -213,10 +213,10 @@ function QrPanel({
               <Check className="size-8" strokeWidth={3} />
             </span>
             <span className="text-[14px] font-extrabold text-ink">
-              Approved on phone
+              {tr("Approved on phone")}
             </span>
             <span className="text-[12px] text-dim">
-              Connecting browser...
+              {tr("Connecting browser...")}
             </span>
           </div>
         ) : null}
@@ -224,7 +224,7 @@ function QrPanel({
         {/* Scanned pill */}
         {phase === "scanned" ? (
           <div className="absolute inset-x-3 bottom-3 flex items-center justify-center gap-2 rounded-full bg-solid/90 px-4 py-2 text-[12px] font-bold text-white shadow-md backdrop-blur">
-            <Smartphone className="size-4" /> Phone scanned — check screen
+            <Smartphone className="size-4" /> {tr("Phone scanned — check screen")}
           </div>
         ) : null}
       </div>
@@ -253,7 +253,7 @@ function QrPanel({
         {match ? (
           <div className="shrink-0 rounded-[12px] border border-line bg-[var(--page)] px-2.5 py-1.5 text-center">
             <p className="text-[8px] font-bold uppercase tracking-[0.14em] text-dim">
-              Match
+              {tr("Match")}
             </p>
             <p className="font-mono text-[16px] font-bold leading-none tracking-[0.12em] text-ink">
               {match}
@@ -276,8 +276,8 @@ function QrPanel({
       <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[11.5px] leading-4 text-dim">
         <LockKeyhole className="size-3.5 shrink-0" aria-hidden />
         <span>
-          Personal messages are{" "}
-          <span className="font-bold text-ink">end-to-end encrypted</span>
+          {tr("Personal messages are")}{" "}
+          <span className="font-bold text-ink">{tr("end-to-end encrypted")}</span>
         </span>
       </p>
     </div>
@@ -328,20 +328,20 @@ function CredentialLogin({ onBack }: { onBack: () => void }) {
         className="inline-flex items-center gap-1 text-[11.5px] font-bold text-dim transition hover:text-ink"
       >
         <ChevronRight className="size-3.5 rotate-180" aria-hidden />
-        Back to QR sign-in
+        {tr("Back to QR sign-in")}
       </button>
       <div className="flex flex-1 items-center justify-center py-4">
         <div className="w-full rounded-2xl border border-line bg-[color-mix(in_srgb,var(--page)_55%,var(--card))] p-5 sm:p-6">
           <div className="flex items-center gap-2 text-lg font-extrabold text-ink">
-            Login with credentials
+            {tr("Login with credentials")}
             <span className="ml-auto rounded-full bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-extrabold uppercase tracking-widest text-accent">
-              Preview
+              {tr("Preview")}
             </span>
           </div>
           {challenge ? (
             <div className="mt-3 space-y-3 text-center" aria-live="polite">
               <p className="text-[11.5px] leading-4 text-dim">
-                Confirm this code in the Xelvic mobile app:
+                {tr("Confirm this code in the Xelvic mobile app:")}
               </p>
               <div
                 className="flex items-center justify-center gap-1.5 sm:gap-2"
@@ -372,8 +372,7 @@ function CredentialLogin({ onBack }: { onBack: () => void }) {
                 ))}
               </div>
               <p className="text-[11.5px] leading-4 text-dim">
-                Frontend preview only — the mobile approval endpoint is not
-                connected yet.
+                {tr("Frontend preview only — the mobile approval endpoint is not connected yet.")}
               </p>
               <Button
                 type="button"
@@ -382,7 +381,7 @@ function CredentialLogin({ onBack }: { onBack: () => void }) {
                 onClick={reset}
                 className="py-1.5 text-lg font-semibold text-ink rounded-lg"
               >
-                Use different credentials
+                {tr("Use different credentials")}
               </Button>
             </div>
           ) : (
@@ -391,7 +390,7 @@ function CredentialLogin({ onBack }: { onBack: () => void }) {
                 className="w-full border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-10 py-2 text-md rounded-lg"
                 value={target}
                 onChange={(event) => setTarget(event.target.value)}
-                placeholder="Email or phone number"
+                placeholder={tr("Email or phone number")}
                 autoComplete="username"
                 required
               />
@@ -400,7 +399,7 @@ function CredentialLogin({ onBack }: { onBack: () => void }) {
                 type="password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                placeholder="Password"
+                placeholder={tr("Password")}
                 autoComplete="current-password"
                 required
               />
@@ -415,7 +414,7 @@ function CredentialLogin({ onBack }: { onBack: () => void }) {
                 loading={busy}
                 className="py-1.5 text-lg font-extrabold text-on-accent rounded-lg"
               >
-                Verify
+                {tr("Verify")}
               </Button>
             </form>
           )}
@@ -482,7 +481,7 @@ export function SignInPage() {
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 rounded-full border border-line bg-card/80 px-3 py-1.5 text-[11px] font-bold text-dim backdrop-blur transition hover:border-accent/40 hover:text-ink"
         >
-          <CircleHelp className="size-3.5" /> Help
+          <CircleHelp className="size-3.5" /> {tr("Help")}
         </a>
       </header>
 
@@ -496,11 +495,11 @@ export function SignInPage() {
                 className="size-2 rounded-full bg-accent shadow-[0_0_0_4px_var(--accent-soft)]"
                 aria-hidden
               />
-              Xelvic Web — linked with phone
+              {tr("Xelvic Web — linked with phone")}
             </p>
             <span className="flex items-center gap-1.5 text-[11px] text-dim">
               <ShieldCheck className="size-3.5 text-accent" />
-              End-to-end encrypted
+              {tr("End-to-end encrypted")}
             </span>
           </div>
 
@@ -509,37 +508,35 @@ export function SignInPage() {
             <div className="relative flex flex-col justify-between p-6 sm:p-7 lg:border-r lg:border-line lg:p-8">
               <div>
                 <h1 className="text-balance text-[26px] font-extrabold leading-tight tracking-[-0.03em] text-ink sm:text-[28px]">
-                  Use Xelvic on your computer
+                  {tr("Use Xelvic on your computer")}
                 </h1>
                 <p className="mt-1.5 text-[13px] leading-6 text-dim">
-                  Scan with your phone app to log in instantly. No password
-                  required.
+                  {tr("Scan with your phone app to log in instantly. No password required.")}
                 </p>
 
                 <ol className="mt-5 space-y-4">
                   <StepRow
                     n={1}
-                    title="Open Xelvic on your phone"
+                    title={tr("Open Xelvic on your phone")}
                     body="Open the Xelvic app on your mobile device."
                   />
                   <StepRow
                     n={2}
-                    title="Open Scanner"
+                    title={tr("Open Scanner")}
                     body={
                       <>
-                        Go to Convo Tab → Click on new convo{"("}
+                        {tr("Go to Convo Tab → Click on new convo")}{"("}
                         <BiSolidUserPlus
                           aria-hidden="true"
                           className="inline-block align-[-0.15em]"
                         />
-                        {")"} → Click on <strong>Scan QR</strong> to open the
-                        scanner.
+                        {")"} {tr("→ Click on")} <strong>{tr("Scan QR")}</strong> {tr("to open the scanner.")}
                       </>
                     }
                   />
                   <StepRow
                     n={3}
-                    title="Scan this QR code"
+                    title={tr("Scan this QR code")}
                     body="Point your phone camera at this screen and confirm connection."
                   />
                 </ol>
@@ -555,11 +552,10 @@ export function SignInPage() {
                 </div>
                 <div className="min-w-0">
                   <p className="text-[12px] font-extrabold tracking-tight">
-                    Phone + Computer Linked
+                    {tr("Phone + Computer Linked")}
                   </p>
                   <p className="mt-0.5 text-[11px] leading-4 text-dim">
-                    QR refreshes every 45s. Compare Match digits to verify
-                    session security.
+                    {tr("QR refreshes every 45s. Compare Match digits to verify session security.")}
                   </p>
                 </div>
               </div>
@@ -569,11 +565,11 @@ export function SignInPage() {
                 <p className="flex items-center gap-1.5">
                   <Laptop className="size-3.5 shrink-0" aria-hidden />
                   <span>
-                    Browser: <strong className="text-ink">{claim}</strong>
+                    {tr("Browser:")} <strong className="text-ink">{claim}</strong>
                   </span>
                   <span className="mx-1">•</span>
                   <LockKeyhole className="size-3.5 shrink-0" aria-hidden />
-                  <span>5m session timeout</span>
+                  <span>{tr("5m session timeout")}</span>
                 </p>
               </div>
             </div>
@@ -596,7 +592,7 @@ export function SignInPage() {
                   <div className="mt-4 flex w-full max-w-[280px] items-center gap-2.5">
                     <span className="h-px flex-1 bg-line" />
                     <span className="text-[10px] font-bold uppercase tracking-widest text-dim">
-                      or
+                      {tr("or")}
                     </span>
                     <span className="h-px flex-1 bg-line" />
                   </div>
@@ -607,7 +603,7 @@ export function SignInPage() {
                     className="mt-3 inline-flex items-center gap-2 rounded-full border border-accent bg-accent px-5 py-2 text-[12.5px] font-extrabold text-on-accent shadow-xs transition hover:brightness-[1.06] active:scale-[0.98]"
                   >
                     <Smartphone className="size-3.5" />
-                    Refresh QR Code
+                    {tr("Refresh QR Code")}
                   </button>
 
                   <button
@@ -615,7 +611,7 @@ export function SignInPage() {
                     onClick={() => setAuthMode("credentials")}
                     className="mt-3 inline-flex items-center justify-center rounded-full border border-line bg-card px-5 py-2 text-[12.5px] font-extrabold text-ink shadow-xs transition hover:border-accent/50 hover:bg-[var(--accent-soft)] active:scale-[0.98]"
                   >
-                    Login with credentials
+                    {tr("Login with credentials")}
                   </button>
                 </>
               ) : (
@@ -623,12 +619,12 @@ export function SignInPage() {
               )}
 
               <p className="mt-3 text-center text-[11px] leading-4 text-dim">
-                {"Don't have an account? Accounts are created in the "}
-                <strong className="text-ink">Xelvic mobile app</strong>.
+                {tr("Don't have an account? Accounts are created in the ")}
+                <strong className="text-ink">{tr("Xelvic mobile app")}</strong>.
               </p>
               {busy ? (
                 <span className="sr-only" aria-live="polite">
-                  Signing in
+                  {tr("Signing in")}
                 </span>
               ) : null}
             </div>
@@ -637,20 +633,20 @@ export function SignInPage() {
 
         {/* Get started */}
         <p className="mt-4 text-center text-[15px] text-dim">
-          Don't have a Xelvic account?{" "}
+          {tr("Don't have a Xelvic account?")}{" "}
           <a
             href="https://xelvic.com/download"
             target="_blank"
             rel="noopener noreferrer"
             className="font-extrabold text-accent hover:underline"
           >
-            Get started
+            {tr("Get started")}
           </a>
         </p>
 
         {/* Footer note */}
         <p className="mt-1 text-center text-[11px] text-dim">
-          Xelvic Web — Phone is primary key · Browser is a linked device
+          {tr("Xelvic Web — Phone is primary key · Browser is a linked device")}
         </p>
       </main>
     </div>

@@ -12,6 +12,7 @@ import { errorMessage } from "@/utils/errors";
 import type { Drop } from "@/types/api";
 import { dropBase, dropIsVibe } from "./model";
 import { VibeStudioRead } from "./VibeStudio";
+import { tr } from "@/i18n/live";
 
 interface Stats {
   views: number;
@@ -101,7 +102,7 @@ export function StatsSheet({
   ) : null;
 
   return (
-    <Modal open={open} onClose={onClose} title="Statistics" size="sm">
+    <Modal open={open} onClose={onClose} title={tr("Statistics")} size="sm">
       {mine ? (
         studioTrouble ? (
           <p className="px-4 py-6 text-[14px] text-dim">{studioTrouble}</p>
@@ -250,7 +251,7 @@ function AudienceList({ drop, open }: { drop: Drop; open: boolean }) {
 
   return (
     <div className="px-4 pt-2.5">
-      <p className="text-[15px] font-bold">Who felt it</p>
+      <p className="text-[15px] font-bold">{tr("Who felt it")}</p>
       <div className="mt-2.5">
         {query.isLoading ? (
           <div className="space-y-2 py-2" aria-hidden>
@@ -264,7 +265,7 @@ function AudienceList({ drop, open }: { drop: Drop; open: boolean }) {
         ) : query.isError ? (
           <p className="py-2.5 text-[12.5px] text-dim">{errorMessage(query.error)}</p>
         ) : !first ? null : first.total === 0 ? (
-          <p className="py-1 text-[12px] font-semibold text-dim">Nobody yet</p>
+          <p className="py-1 text-[12px] font-semibold text-dim">{tr("Nobody yet")}</p>
         ) : (
           <>
             <p className="text-[12px] font-semibold text-dim">
@@ -292,7 +293,7 @@ function AudienceList({ drop, open }: { drop: Drop; open: boolean }) {
             </div>
             {query.hasNextPage ? <div ref={foot} className="h-4" aria-hidden /> : null}
             {query.isFetchingNextPage ? (
-              <div className="py-2 text-center text-[11.5px] text-dim">More…</div>
+              <div className="py-2 text-center text-[11.5px] text-dim">{tr("More…")}</div>
             ) : null}
           </>
         )}

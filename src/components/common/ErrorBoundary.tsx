@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { BrandMark } from "@/components/icons/Brand";
 import { claimRetry, isBrokenTree, retriedRecently } from "./recover";
+import { tr } from "@/i18n/live";
 
 interface Props {
   children: ReactNode;
@@ -35,11 +36,10 @@ export class ErrorBoundary extends Component<Props, State> {
           <BrandMark size={52} />
           <div>
             <h1 className="text-xl font-extrabold tracking-tight">
-              Putting this screen back together
+              {tr("Putting this screen back together")}
             </h1>
             <p className="mt-2 max-w-md text-sm leading-6 text-dim">
-              React lost the thread of this screen, which nothing on the page can repair. Reloading
-              it once for you.
+              {tr("React lost the thread of this screen, which nothing on the page can repair. Reloading it once for you.")}
             </p>
           </div>
         </div>
@@ -50,16 +50,16 @@ export class ErrorBoundary extends Component<Props, State> {
         <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-page px-6 text-center">
           <BrandMark size={52} />
           <div>
-            <h1 className="text-xl font-extrabold tracking-tight">Something broke on this screen</h1>
+            <h1 className="text-xl font-extrabold tracking-tight">{tr("Something broke on this screen")}</h1>
             <p className="mt-2 max-w-md text-sm leading-6 text-dim">
-              The rest of Xelvic is still here. Reload the page and try again.
+              {tr("The rest of Xelvic is still here. Reload the page and try again.")}
             </p>
             <pre className="mt-4 max-w-md overflow-auto rounded-xl bg-black/5 p-3 text-left text-[11px] text-dim">
               {this.state.error.message}
             </pre>
           </div>
           <button type="button" className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-transparent bg-accent text-on-accent hover:[&:not(:disabled)]:brightness-105" onClick={() => window.location.reload()}>
-            Reload
+            {tr("Reload")}
           </button>
         </div>
       );

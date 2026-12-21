@@ -3,6 +3,7 @@ import { ArrowRight, Delete, Star } from "lucide-react";
 import { KID, KidTimer, kidHeading } from "@/features/kids/style";
 import { mathPlan, mathStars, type MathPlan } from "@/features/kids/tuning";
 import type { KidGameProps } from "@/features/kids/games/types";
+import { tr } from "@/i18n/live";
 
 interface MathQuestion {
   text: string;
@@ -233,7 +234,7 @@ function MathBoard({ level, onFinish, onTimeout }: KidGameProps) {
           className="inline-flex items-center rounded-full px-4 py-2"
           style={{ background: KID.card, ...kidHeading(16) }}
         >
-          {score} of {questions.length} right
+          {score} {tr("of")} {questions.length} {tr("right")}
         </span>
       ),
     });
@@ -284,7 +285,7 @@ function MathBoard({ level, onFinish, onTimeout }: KidGameProps) {
       </div>
 
       <p className="mt-3 text-center" style={kidHeading(15, KID.quiet)}>
-        Find the answer
+        {tr("Find the answer")}
       </p>
 
       <div
@@ -339,7 +340,7 @@ function MathBoard({ level, onFinish, onTimeout }: KidGameProps) {
             className="flex h-[52px] w-full shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2"
             style={{ background: KID.blue, ...kidHeading(18, "#FFFFFF") }}
           >
-            Done
+            {tr("Done")}
           </button>
         </div>
       ) : (
@@ -383,7 +384,7 @@ function MathBoard({ level, onFinish, onTimeout }: KidGameProps) {
           style={{ background: KID.blue, ...kidHeading(18, "#FFFFFF") }}
         >
           <ArrowRight size={20} aria-hidden />
-          Next
+          {tr("Next")}
         </button>
       ) : null}
     </div>

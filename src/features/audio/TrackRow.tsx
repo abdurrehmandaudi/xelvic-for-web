@@ -6,6 +6,7 @@ import { count, duration } from "@/utils/format";
 import { usePlayer } from "@/hooks/usePlayer";
 import type { Track } from "@/types/api";
 import { LikeButton, RowLike } from "./rows";
+import { tr } from "@/i18n/live";
 
 function TrackHeart({ track }: { track: Track }) {
   const drop = track.source === "drop" || track.kind === "sound";
@@ -104,10 +105,10 @@ export function TrackRow({
         </span>
       </button>
       <span className="hidden text-[10px] tabular-nums text-dim sm:block">{duration(track.seconds)}</span>
-      {!compact ? <span className="hidden text-[10px] tabular-nums text-dim md:block">{count(track.plays)} plays</span> : null}
+      {!compact ? <span className="hidden text-[10px] tabular-nums text-dim md:block">{count(track.plays)} {tr("plays")}</span> : null}
       <TrackHeart track={track} />
       {onRemove ? (
-        <button type="button" onClick={onRemove} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 active:scale-[0.94] text-dim hover:text-[var(--bad)]" aria-label="Remove from playlist" title="Remove from playlist">
+        <button type="button" onClick={onRemove} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 active:scale-[0.94] text-dim hover:text-[var(--bad)]" aria-label={tr("Remove from playlist")} title={tr("Remove from playlist")}>
           <Trash2 className="size-4" />
         </button>
       ) : null}

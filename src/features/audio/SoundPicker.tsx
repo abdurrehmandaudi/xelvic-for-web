@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/useToast";
 import type { AudioHome, Track } from "@/types/api";
 import { boardUploads, fetchUploads, keptToTrack } from "./audioShelf";
 import { AudioArt, audioClock, audioPlays, readAudioDuration } from "./soundBits";
+import { tr } from "@/i18n/live";
 
 /**
  * The sheet that puts a sound under something — `screens/audio_picker.dart`,
@@ -326,7 +327,7 @@ export function SoundPicker({
 
   async function upload(file: File) {
     if (kindOf(file) !== "audio") {
-      toast({ title: "Pick an audio file.", tone: "error" });
+      toast({ title: tr("Pick an audio file."), tone: "error" });
       return;
     }
     setUploading(true);
@@ -350,7 +351,7 @@ export function SoundPicker({
       });
     } catch (cause) {
       toast({
-        title: "That audio did not upload",
+        title: tr("That audio did not upload"),
         description: errorMessage(cause),
         tone: "error",
       });
@@ -395,19 +396,19 @@ export function SoundPicker({
       <section
         role="dialog"
         aria-modal="true"
-        aria-label="Wave"
+        aria-label={tr("Wave")}
         className="flex max-h-[86%] min-h-[52%] w-full flex-col rounded-t-[28px] bg-card pb-[max(8px,env(safe-area-inset-bottom))] text-ink shadow-lg"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="mx-auto mt-1 h-1.5 w-12 rounded-full bg-[color-mix(in_srgb,var(--ink)_15%,transparent)]" />
         <div className="flex items-center justify-between px-5 pb-1">
-          <h2 className="text-[24px] font-black tracking-tight">Wave</h2>
+          <h2 className="text-[24px] font-black tracking-tight">{tr("Wave")}</h2>
           {allowUpload ? (
             <button
               type="button"
               onClick={() => inputRef.current?.click()}
               className="flex size-10 items-center justify-center rounded-full text-ink hover:bg-surface-2"
-              aria-label="Upload audio" title="Upload audio"
+              aria-label={tr("Upload audio")} title={tr("Upload audio")}
             >
               <Plus className="size-5" />
             </button>
@@ -418,8 +419,8 @@ export function SoundPicker({
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search..."
-            aria-label="Search audio" title="Search audio"
+            placeholder={tr("Search...")}
+            aria-label={tr("Search audio")} title={tr("Search audio")}
             className="h-full min-w-0 flex-1 bg-transparent text-[15px] font-medium outline-none placeholder:text-dim"
           />
         </div>
@@ -598,7 +599,7 @@ export function SoundPicker({
         {uploading ? (
           <div className="flex items-center justify-center gap-2 py-3 text-[11px] font-bold text-dim">
             <Spinner className="size-4 text-accent" />
-            Uploading audio...
+            {tr("Uploading audio...")}
           </div>
         ) : null}
         <input

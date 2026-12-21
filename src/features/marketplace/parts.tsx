@@ -9,6 +9,7 @@ import { cn } from "@/utils/cn";
 import { count, priceOf } from "@/theme/shop";
 import type { ThemeDesign } from "@/theme/catalog";
 import type { CatalogueTheme } from "./types";
+import { tr } from "@/i18n/live";
 
 /**
  * What is in the wallet, as a chip.
@@ -32,7 +33,7 @@ export function SparkPurse({
       className="inline-flex shrink-0 items-center gap-0.5 rounded-full px-2.5 py-[5px] text-[13px] font-extrabold text-[var(--accent)]"
       style={{ background: "var(--accent-soft)" }}
     >
-      {compact ? null : <span className="pr-1 text-[12px] font-bold">Sparks</span>}
+      {compact ? null : <span className="pr-1 text-[12px] font-bold">{tr("Sparks")}</span>}
       <Zap className={compact ? "size-[15px]" : "size-[14px]"} aria-hidden />
       <span className={compact ? "text-[13.5px]" : "text-[13px]"}>{count(balance)}</span>
     </span>

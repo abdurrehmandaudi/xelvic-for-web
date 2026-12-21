@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { cachedWaveform, cacheWaveform, extractWaveform } from "./waveform";
+import { tr } from "@/i18n/live";
 
 /** Decode only on request; long tracks can be cancelled without retaining PCM. */
 export function AudioWaveform({ file, compact = false }: { file: File; compact?: boolean }) {
@@ -48,7 +49,7 @@ export function AudioWaveform({ file, compact = false }: { file: File; compact?:
       {Array.from(peaks, (peak, i) => <line key={i} x1={i + 0.5} x2={i + 0.5} y1={20 - peak * 19} y2={20 + peak * 19} stroke="currentColor" strokeWidth="1" />)}
     </svg> : null}
     {progress === null ? <button type="button" className="text-accent underline" onClick={() => void generate()}>{peaks ? "Regenerate waveform" : "Show waveform"}</button>
-      : <button type="button" className="text-accent underline" onClick={() => active.current?.abort()}>Cancel waveform ({Math.round(progress * 100)}%)</button>}
+      : <button type="button" className="text-accent underline" onClick={() => active.current?.abort()}>{tr("Cancel waveform (")}{Math.round(progress * 100)}%)</button>}
     {error && <p role="status" aria-live="polite">{error}</p>}
   </div>;
 }

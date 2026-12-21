@@ -5,6 +5,7 @@ import { STORAGE_KEYS } from "@/constants/storage";
 import { cn } from "@/utils/cn";
 import { clipAuthor, clipStill, clipTitle } from "./model";
 import type { Drop } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 const MOST = 6;
 const CLIPS = 5;
@@ -296,7 +297,7 @@ export function SearchSuggest({
               setActive(-1);
               field.current?.focus();
             }}
-            aria-label="Clear search" title="Clear search"
+            aria-label={tr("Clear search")} title={tr("Clear search")}
             className="flex size-6 flex-none items-center justify-center rounded-full text-dim transition-colors hover:text-ink"
           >
             <X className="size-4" aria-hidden />
@@ -308,7 +309,7 @@ export function SearchSuggest({
         <div
           id="videos-search-suggestions"
           role="listbox"
-          aria-label="Search suggestions"
+          aria-label={tr("Search suggestions")}
           aria-hidden={!live}
           className={cn(
             "absolute inset-x-0 top-[calc(100%+6px)] z-40 origin-top overflow-hidden rounded-[14px] border border-line bg-card p-1.5 motion-safe:transition motion-safe:duration-150 motion-safe:ease-out",
@@ -375,7 +376,7 @@ export function SearchSuggest({
                 <span className="min-w-0 flex-1 truncate">
                   {item.kind === "ask" ? (
                     <>
-                      Search for <span className="text-ink">“{item.text}”</span>
+                      {tr("Search for")} <span className="text-ink">“{item.text}”</span>
                     </>
                   ) : (
                     item.text
@@ -396,7 +397,7 @@ export function SearchSuggest({
               className="mt-0.5 flex w-full items-center gap-3 rounded-[10px] px-2.5 py-2 text-left text-[13.5px] text-dim transition-colors hover:bg-ink-6 hover:text-ink"
             >
               <Trash2 className="size-[18px] flex-none" aria-hidden />
-              Clear search history
+              {tr("Clear search history")}
             </button>
           ) : null}
         </div>

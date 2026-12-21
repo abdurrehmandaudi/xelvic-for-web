@@ -7,6 +7,7 @@ import { useToast } from "@/hooks/useToast";
 import { dropsService } from "@/services/drops.service";
 import type { Drop, Poll, PollOption } from "@/types/api";
 import { dropBase, dropPollAnswers, dropPollFoot, dropPollShare } from "./model";
+import { tr } from "@/i18n/live";
 
 /**
  * A poll's answers, drawn the way `_poll` in `screens/drops.dart` draws them.
@@ -82,7 +83,7 @@ function ChoicePoll({
     try {
       onPoll?.(await sendVote(drop, { options: Array.from(picks) }));
     } catch (error) {
-      toast({ title: "Your answer did not go through", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("Your answer did not go through"), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -221,7 +222,7 @@ export function PollFoot({ poll, answers }: { poll: Poll; answers: number }) {
       <span className="min-w-0 flex-1 truncate text-[11.5px] font-semibold text-dim">{dropPollFoot(poll, answers)}</span>
       {poll.multiple ? (
         <span className="shrink-0 rounded-full bg-[color-mix(in_srgb,var(--card)_80%,transparent)] px-2 py-0.5 text-[9.5px] font-bold text-dim ring-1 ring-[color-mix(in_srgb,var(--line)_80%,transparent)]">
-          Any number
+          {tr("Any number")}
         </span>
       ) : null}
     </div>
@@ -281,7 +282,7 @@ function ArrangePoll({
     try {
       onPoll?.(await sendVote(drop, { order: order.map((row) => row.id) }));
     } catch (error) {
-      toast({ title: "That order did not go through", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That order did not go through"), description: errorMessage(error), tone: "error" });
     } finally {
       setSending(false);
     }
@@ -290,7 +291,7 @@ function ArrangePoll({
   if (!done) {
     return (
       <div className="px-4 pb-1.5">
-        <p className="pb-2 ps-0.5 text-[11.5px] font-semibold text-dim">Drag into the right order</p>
+        <p className="pb-2 ps-0.5 text-[11.5px] font-semibold text-dim">{tr("Drag into the right order")}</p>
         {order.map((option, index) => (
           <div
             key={option.id}

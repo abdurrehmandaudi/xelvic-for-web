@@ -33,6 +33,7 @@ import { searchService } from "@/services/search.service";
 import { cn } from "@/utils/cn";
 import { count } from "@/utils/format";
 import type { AudioBoard, Drop, Page, Track, UserCard } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 type TabKey =
   | "for-you"
@@ -212,7 +213,7 @@ function PersonRow({ person }: { person: UserCard }) {
             </span>
           ) : null}
           {person.is_private ? (
-            <Lock className="size-3 shrink-0 text-dim" aria-label="Private" />
+            <Lock className="size-3 shrink-0 text-dim" aria-label={tr("Private")} />
           ) : null}
         </span>
       </span>
@@ -359,7 +360,7 @@ function PlaceDrops({ place, onBack }: { place: string; onBack: () => void }) {
           <button
             type="button"
             onClick={onBack}
-            aria-label="Back"
+            aria-label={tr("Back")}
             className="grid size-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]"
           >
             <ArrowLeft className="size-5" />
@@ -450,8 +451,8 @@ function SearchField({
       <input
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
-        placeholder="Search"
-        aria-label="Search"
+        placeholder={tr("Search")}
+        aria-label={tr("Search")}
         className="h-full min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-dim"
         autoFocus={window.matchMedia("(pointer: fine)").matches}
         autoComplete="off"
@@ -464,8 +465,8 @@ function SearchField({
           type="button"
           onClick={() => put("")}
           className="text-dim transition-colors hover:text-ink"
-          aria-label="Clear search"
-          title="Clear search"
+          aria-label={tr("Clear search")}
+          title={tr("Clear search")}
         >
           <X className="size-4" />
         </button>
@@ -780,13 +781,13 @@ export function SearchPage() {
       <div className="pb-10">
         {silent && asked ? (
           <p className="mt-4 rounded-[12px] border border-line bg-card px-3.5 py-2.5 text-[12.5px] leading-5 text-dim">
-            Nothing says “{asked}”. Here is what is going round.
+            {tr("Nothing says “")}{asked}{tr("”. Here is what is going round.")}
           </p>
         ) : null}
 
         {peopleRail.length ? (
           <>
-            <SectionHead title="People" />
+            <SectionHead title={tr("People")} />
             <div className="grid gap-x-3 sm:grid-cols-2 lg:grid-cols-3">
               {peopleRail.map((person) => (
                 <PersonRow key={person.id} person={person} />
@@ -797,7 +798,7 @@ export function SearchPage() {
 
         {wordRail.length ? (
           <>
-            <SectionHead title="Tags" />
+            <SectionHead title={tr("Tags")} />
             <div className="flex flex-wrap gap-2">
               {wordRail.map((row) => {
                 const text = String(row.text ?? "").trim();
@@ -811,7 +812,7 @@ export function SearchPage() {
 
         {mixedPlaces.length ? (
           <>
-            <SectionHead title="Places" />
+            <SectionHead title={tr("Places")} />
             <div className="flex flex-wrap gap-2">
               {mixedPlaces.map((row) => {
                 const name = String(row.place ?? "").trim();
@@ -830,7 +831,7 @@ export function SearchPage() {
 
         {rail.length ? (
           <>
-            <SectionHead title="Sounds" />
+            <SectionHead title={tr("Sounds")} />
             <div className="grid gap-x-3 md:grid-cols-2 xl:grid-cols-3">
               {rail.map((track) => (
                 <TrackRow key={track.id} track={track} queue={rail} />
@@ -841,7 +842,7 @@ export function SearchPage() {
 
         {grid.length ? (
           <>
-            <SectionHead title="Posts" />
+            <SectionHead title={tr("Posts")} />
             <PostsGrid drops={grid} />
           </>
         ) : null}
@@ -916,7 +917,7 @@ export function SearchPage() {
     const head = (
       <div className="flex flex-wrap items-center justify-between gap-3 pb-2 pt-1">
         <h2 className="text-[14.5px] font-semibold text-ink">
-          Trending{place ? ` · ${place}` : ""}
+          {tr("Trending")}{place ? ` · ${place}` : ""}
         </h2>
         <div className="flex items-center gap-1">
           {(
@@ -1024,7 +1025,7 @@ export function SearchPage() {
                   {row.is_new ? (
                     <TrendingUp
                       className="size-4 shrink-0 text-accent"
-                      aria-label="New"
+                      aria-label={tr("New")}
                     />
                   ) : null}
                 </Link>
@@ -1225,7 +1226,7 @@ export function SearchPage() {
             <button
               type="button"
               onClick={goBack}
-              aria-label="Back"
+              aria-label={tr("Back")}
               className="grid size-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]"
             >
               <ArrowLeft className="size-5" />
@@ -1234,7 +1235,7 @@ export function SearchPage() {
           </div>
           <div
             role="tablist"
-            aria-label="Search areas"
+            aria-label={tr("Search areas")}
             className="mt-1 flex gap-4 overflow-x-auto pb-0 [scrollbar-width:none] md:gap-5 [&::-webkit-scrollbar]:hidden"
           >
             {strip.map((key) => {

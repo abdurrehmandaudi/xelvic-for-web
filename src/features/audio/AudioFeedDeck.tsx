@@ -36,6 +36,7 @@ import { savedKindOfSound } from "@/store/saved";
 import { coverTone, seedOf, waveShape } from "./parts";
 import { RowLike, rowQueue, rowTrack } from "./rows";
 import type { AudioRow, Drop, Track, UserCard } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 function DeckArt({ row }: { row: AudioRow }) {
   const src = row.cover?.content_url || row.cover?.thumbnail_url;
@@ -98,8 +99,8 @@ function DeckMute() {
           step={0.01}
           value={player.volume}
           onChange={(event) => player.setVolume(Number(event.target.value))}
-          aria-label="Volume"
-          title="Sound level"
+          aria-label={tr("Volume")}
+          title={tr("Sound level")}
           className="range-theme h-1 w-24 rounded-full"
           style={{
             background: `linear-gradient(to right, var(--accent) ${Math.round(player.volume * 100)}%, color-mix(in srgb, var(--ink) 14%, transparent) ${Math.round(player.volume * 100)}%)`,
@@ -160,7 +161,7 @@ function WaveSeek({
     <div
       ref={box}
       role="slider"
-      aria-label="Seek"
+      aria-label={tr("Seek")}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(ratio * 100)}
@@ -375,8 +376,8 @@ export function AudioFeedDeck({
         if (playingRef.current) player.toggle();
         setTimerMin(0);
         toast({
-          title: "Timer ended",
-          description: "Playback paused.",
+          title: tr("Timer ended"),
+          description: tr("Playback paused."),
           tone: "info",
         });
       }, next * 60_000);
@@ -482,7 +483,7 @@ export function AudioFeedDeck({
       if (answer.drop) setCommentDrop(answer.drop);
     } catch (error) {
       toast({
-        title: "Could not open the comments",
+        title: tr("Could not open the comments"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -571,8 +572,8 @@ export function AudioFeedDeck({
                     <button
                       type="button"
                       onClick={() => onAddToPlaylist?.(track)}
-                      title="Add to a playlist"
-                      aria-label="Add to a playlist"
+                      title={tr("Add to a playlist")}
+                      aria-label={tr("Add to a playlist")}
                       className="flex size-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--page)_40%,transparent)] text-ink backdrop-blur-md transition-colors duration-150 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
                       <Plus className="size-5" aria-hidden />
@@ -580,8 +581,8 @@ export function AudioFeedDeck({
                     <button
                       type="button"
                       onClick={onShowPlayer}
-                      title="Open the queue"
-                      aria-label="Open the queue"
+                      title={tr("Open the queue")}
+                      aria-label={tr("Open the queue")}
                       className="flex size-10 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--page)_40%,transparent)] text-ink backdrop-blur-md transition-colors duration-150 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
                       <ListMusic className="size-[18px]" aria-hidden />
@@ -610,7 +611,7 @@ export function AudioFeedDeck({
                     type="button"
                     onClick={() => scrollTo(index - 1)}
                     disabled={index === 0}
-                    aria-label="Previous" title="Previous"
+                    aria-label={tr("Previous")} title={tr("Previous")}
                     className="flex size-10 items-center justify-center rounded-full text-ink transition-colors border hover:border-accent duration-150 hover:text-accent disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                   >
                     <SkipBack className="size-5 fill-current" aria-hidden />
@@ -621,7 +622,7 @@ export function AudioFeedDeck({
                       if (!live) return;
                       player.seek(Math.max(0, player.time - 10));
                     }}
-                    aria-label="Back 10 seconds" title="Back 10 seconds"
+                    aria-label={tr("Back 10 seconds")} title={tr("Back 10 seconds")}
                     className="relative flex size-10 items-center justify-center rounded-full text-ink transition-colors duration-150 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                   >
                     <RotateCcw className="size-6" aria-hidden />
@@ -653,7 +654,7 @@ export function AudioFeedDeck({
                       const limit = player.duration || track.seconds || 0;
                       player.seek(Math.min(limit, player.time + 10));
                     }}
-                    aria-label="Forward 10 seconds" title="Forward 10 seconds"
+                    aria-label={tr("Forward 10 seconds")} title={tr("Forward 10 seconds")}
                     className="relative flex size-10 items-center justify-center rounded-full text-ink transition-colors duration-150 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                   >
                     <RotateCw className="size-6" aria-hidden />
@@ -665,7 +666,7 @@ export function AudioFeedDeck({
                     type="button"
                     onClick={() => scrollTo(index + 1)}
                     disabled={index === deck.length - 1 && !more}
-                    aria-label="Next" title="Next"
+                    aria-label={tr("Next")} title={tr("Next")}
                     className="flex size-10 items-center justify-center border rounded-full text-ink hover:border-accent transition-colors duration-150 hover:text-accent disabled:opacity-30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                   >
                     <SkipForward className="size-5 fill-current" aria-hidden />
@@ -678,13 +679,13 @@ export function AudioFeedDeck({
                   <DeckAction
                     icon={<RotateCcw className="size-[20px]" aria-hidden />}
                     label="Replay"
-                    title="Replay from the start"
+                    title={tr("Replay from the start")}
                     onClick={() => {
                       if (live) player.replay();
                       else player.play(track, rowQueue(deckRef.current));
                     }}
                   />
-                  <div className="flex w-10 flex-col items-center gap-1" title="Felt">
+                  <div className="flex w-10 flex-col items-center gap-1" title={tr("Felt")}>
                     <span className="flex h-[34px] items-center justify-center">
                       <RowLike
                         key={`${row.id}-${index}`}
@@ -695,7 +696,7 @@ export function AudioFeedDeck({
                       />
                     </span>
                     <span className="text-[10px] font-medium text-dim">
-                      Felt
+                      {tr("Felt")}
                     </span>
                   </div>
                   <div className="flex w-10 flex-col items-center gap-1">
@@ -705,8 +706,8 @@ export function AudioFeedDeck({
                       disabled={
                         row.source !== "drop" || commentBusy === String(row.id)
                       }
-                      aria-label="Comments"
-                      title="Comments"
+                      aria-label={tr("Comments")}
+                      title={tr("Comments")}
                       className="flex size-[34px] items-center justify-center rounded-full text-dim transition-colors duration-150 hover:text-ink disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     >
                       {commentBusy === String(row.id) ? (
@@ -716,33 +717,33 @@ export function AudioFeedDeck({
                       )}
                     </button>
                     <span className="text-[10px] font-medium text-dim">
-                      Comment
+                      {tr("Comment")}
                     </span>
                   </div>
                   <DeckAction
                     icon={<Share2 className="size-[20px]" aria-hidden />}
                     label="Share"
-                    title="Share"
+                    title={tr("Share")}
                     onClick={() => onShare?.(track)}
                   />
                   <DeckAction
                     icon={<Gauge className="size-[20px]" aria-hidden />}
                     label={`${player.speed}×`}
-                    title="Playback speed"
+                    title={tr("Playback speed")}
                     on
                     onClick={player.cycleSpeed}
                   />
                   <DeckAction
                     icon={<Timer className="size-[20px]" aria-hidden />}
                     label={timerMin ? `${timerMin}m` : "Timer"}
-                    title="Sleep timer"
+                    title={tr("Sleep timer")}
                     on={timerMin > 0}
                     onClick={cycleTimer}
                   />
                   <DeckAction
                     icon={<ListVideo className="size-[20px]" aria-hidden />}
                     label="Auto"
-                    title="Auto next"
+                    title={tr("Auto next")}
                     on={player.autoNext}
                     onClick={player.toggleAutoNext}
                   />
@@ -750,11 +751,11 @@ export function AudioFeedDeck({
 
                 {index === deck.length - 1 && !more ? (
                   <p className="mt-2 text-center text-[11.5px] text-dim">
-                    That is the whole deal for now.
+                    {tr("That is the whole deal for now.")}
                   </p>
                 ) : index === 0 && at === 0 && deck.length > 1 ? (
                   <p className="mt-2 text-center text-[11.5px] text-dim">
-                    Swipe up for the next one
+                    {tr("Swipe up for the next one")}
                   </p>
                 ) : null}
               </div>

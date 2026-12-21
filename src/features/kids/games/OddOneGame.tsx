@@ -4,6 +4,7 @@ import { KID, KidSticker, KidTimer, kidHeading } from "@/features/kids/style";
 import { oddPlan, oddStars, type OddPlan } from "@/features/kids/tuning";
 import { KID_DUCK, kidPackAt, kidPackFor, kidPackIndex } from "@/features/kids/art";
 import type { KidGameProps } from "@/features/kids/games/types";
+import { tr } from "@/i18n/live";
 
 interface OddBoard {
   common: string;
@@ -108,7 +109,7 @@ function OddOneBoard({ level, onFinish, onTimeout }: KidGameProps) {
       </div>
 
       <p className="mt-3 text-center" style={kidHeading(25)}>
-        Tap the one that is different
+        {tr("Tap the one that is different")}
       </p>
 
       <div
@@ -170,7 +171,7 @@ function OddOneBoard({ level, onFinish, onTimeout }: KidGameProps) {
           style={{ ...kidHeading(18, "#FFFFFF"), background: KID.blue }}
         >
           <ArrowRight size={20} aria-hidden />
-          Next
+          {tr("Next")}
         </button>
       ) : null}
     </div>

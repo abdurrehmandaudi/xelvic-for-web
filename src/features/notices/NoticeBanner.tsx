@@ -4,6 +4,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { AuthedImage } from "@/components/media/Media";
 import { cn } from "@/utils/cn";
 import { noticeGlyph, noticeRowLine, noticeWho, type Notice } from "./model";
+import { tr } from "@/i18n/live";
 
 /** How far sideways a pointer has to move before a hold becomes a swipe. */
 const SWIPE = 40;
@@ -104,7 +105,7 @@ export function NoticeBanner({ notice, onOpen, onDismiss }: NoticeBannerProps) {
                 {who}
               </span>
               {notice.from.verified ? (
-                <BadgeCheck className="size-4 shrink-0 text-accent" aria-label="Verified"  />
+                <BadgeCheck className="size-4 shrink-0 text-accent" aria-label={tr("Verified")}  />
               ) : null}
             </div>
             {line ? (
@@ -122,7 +123,7 @@ export function NoticeBanner({ notice, onOpen, onDismiss }: NoticeBannerProps) {
               event.stopPropagation();
               onDismiss();
             }}
-            aria-label="Dismiss" title="Dismiss"
+            aria-label={tr("Dismiss")} title={tr("Dismiss")}
             className="inline-flex items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] mt-0.5 size-9 shrink-0 text-dim"
           >
             <X className="size-[19px]" />
@@ -190,7 +191,7 @@ function PostCard({ notice }: { notice: Notice }) {
         ) : null}
         {notice.mention && notice.by ? (
           <div className="mt-1 truncate text-[11.5px] text-dim">
-            {notice.by} mentioned you
+            {notice.by} {tr("mentioned you")}
           </div>
         ) : null}
       </div>

@@ -4,6 +4,7 @@ import { KID_POPCORN, kidPackFor } from "@/features/kids/art";
 import { KID, kidHeading, KidSticker, KidTimer } from "@/features/kids/style";
 import type { KidGameProps } from "@/features/kids/games/types";
 import { countingPlan, countingStars, type CountingPlan } from "@/features/kids/tuning";
+import { tr } from "@/i18n/live";
 
 interface Card {
   target: string;
@@ -188,7 +189,7 @@ export function CountingGame({ level, onFinish, onTimeout }: KidGameProps) {
           </span>
         ) : null}
         <p className="min-w-0 text-center" style={kidHeading(24)}>
-          How many are there?
+          {tr("How many are there?")}
         </p>
       </div>
 
@@ -277,7 +278,7 @@ export function CountingGame({ level, onFinish, onTimeout }: KidGameProps) {
           style={{ background: KID.blue, ...kidHeading(18, "#FFFFFF") }}
         >
           <ArrowRight size={20} aria-hidden />
-          Next
+          {tr("Next")}
         </button>
       ) : null}
     </div>

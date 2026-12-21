@@ -4,6 +4,7 @@ import { KID, kidHeading, KidSticker, KidsBar, KidsShell } from "@/features/kids
 import { kidProgress, useKidProgress } from "@/features/kids/progress";
 import type { KidGame } from "@/features/kids/tuning";
 import { useAuth } from "@/hooks/useAuth";
+import { tr } from "@/i18n/live";
 
 export function KidsPlayPage() {
   const navigate = useNavigate();
@@ -12,7 +13,7 @@ export function KidsPlayPage() {
 
   return (
     <KidsShell>
-      <KidsBar title="Fun Activities" onBack={() => navigate("/app/kids")} />
+      <KidsBar title={tr("Fun Activities")} onBack={() => navigate("/app/kids")} />
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-3.5 md:grid-cols-4 xl:grid-cols-6">
         {KID_ACTIVITIES.map((activity) => {
           const Mark = activity.icon;

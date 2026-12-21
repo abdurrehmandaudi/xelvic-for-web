@@ -48,6 +48,7 @@ import {
 } from "./skin";
 import { threadFace, threadGone, threadTitle } from "./model";
 import { aliasOf, rememberName, useNames } from "./names";
+import { tr } from "@/i18n/live";
 
 type View = "main" | "vanish" | "walls" | "tints";
 type Confirming = "clear" | "trash" | "leave" | "block" | null;
@@ -162,7 +163,7 @@ function SheetHead({
         type="button"
         onClick={onClose}
         className="flex size-10 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink active:scale-95"
-        aria-label="Close convo options" title="Close convo options"
+        aria-label={tr("Close convo options")} title={tr("Close convo options")}
       >
         <X className="size-5" />
       </button>
@@ -305,7 +306,7 @@ export function ConvoSheet({
     if (on && pins >= PIN_MAX) {
       toast({
         title: `You can pin only ${PIN_MAX} convos`,
-        description: "Unpin one of the others first.",
+        description: tr("Unpin one of the others first."),
         tone: "info",
       });
       return;
@@ -362,7 +363,7 @@ export function ConvoSheet({
       });
     } catch (error) {
       toast({
-        title: "Could not change that",
+        title: tr("Could not change that"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -397,7 +398,7 @@ export function ConvoSheet({
       setOverrides((current) => ({ ...current, ...before }));
       onSkin?.(before);
       toast({
-        title: "Could not change that",
+        title: tr("Could not change that"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -418,10 +419,10 @@ export function ConvoSheet({
       onSkin?.(response);
       changed();
       setView("main");
-      toast({ title: "Wallpaper set for both of you.", tone: "success" });
+      toast({ title: tr("Wallpaper set for both of you."), tone: "success" });
     } catch (error) {
       toast({
-        title: "Could not set photo",
+        title: tr("Could not set photo"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -441,10 +442,10 @@ export function ConvoSheet({
       onSkin?.(response);
       changed();
       setView("main");
-      toast({ title: "Wallpaper: None", tone: "success" });
+      toast({ title: tr("Wallpaper: None"), tone: "success" });
     } catch (error) {
       toast({
-        title: "Could not take the photo down",
+        title: tr("Could not take the photo down"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -456,7 +457,7 @@ export function ConvoSheet({
   async function toggleBlock() {
     const person = row?.other;
     if (!person) {
-      toast({ title: "There is nobody here to block.", tone: "info" });
+      toast({ title: tr("There is nobody here to block."), tone: "info" });
       return;
     }
     if (blockedByMe) {
@@ -468,7 +469,7 @@ export function ConvoSheet({
         toast({ title: `${first} is unblocked.`, tone: "success" });
       } catch (error) {
         toast({
-          title: "Could not unblock",
+          title: tr("Could not unblock"),
           description: errorMessage(error),
           tone: "error",
         });
@@ -492,7 +493,7 @@ export function ConvoSheet({
       toast({ title: `${first} is blocked.`, tone: "success" });
     } catch (error) {
       toast({
-        title: "Could not block",
+        title: tr("Could not block"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -509,10 +510,10 @@ export function ConvoSheet({
       setConfirming(null);
       changed();
       onClose();
-      toast({ title: "Convo cleared.", tone: "success" });
+      toast({ title: tr("Convo cleared."), tone: "success" });
     } catch (error) {
       toast({
-        title: "Could not clear this convo",
+        title: tr("Could not clear this convo"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -529,10 +530,10 @@ export function ConvoSheet({
       setConfirming(null);
       onGone?.();
       onClose();
-      toast({ title: "Convo trashed.", tone: "success" });
+      toast({ title: tr("Convo trashed."), tone: "success" });
     } catch (error) {
       toast({
-        title: "Could not trash this convo",
+        title: tr("Could not trash this convo"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -555,7 +556,7 @@ export function ConvoSheet({
       });
     } catch (error) {
       toast({
-        title: "Could not leave the group",
+        title: tr("Could not leave the group"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -575,7 +576,7 @@ export function ConvoSheet({
     rememberName(other.id, other.username, name);
     setPrompting(null);
     changed();
-    toast({ title: "Saved on this device.", tone: "success" });
+    toast({ title: tr("Saved on this device."), tone: "success" });
   }
 
   function forgetAlias() {
@@ -583,7 +584,7 @@ export function ConvoSheet({
     rememberName(other.id, other.username, "");
     setPrompting(null);
     changed();
-    toast({ title: "Back to their own name.", tone: "success" });
+    toast({ title: tr("Back to their own name."), tone: "success" });
   }
 
   const walls = catalogWalls(catalog);
@@ -596,7 +597,7 @@ export function ConvoSheet({
           <SheetHead thread={row} onClose={onClose} />
           <div className="px-1 pb-5">
             <p className="px-3 pb-1.5 pt-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-dim">
-              This convo
+              {tr("This convo")}
             </p>
             {group && onGroupSettings ? (
               <ActionRow
@@ -693,7 +694,7 @@ export function ConvoSheet({
             {kind === "convo" ? (
               <>
                 <p className="mt-0.5 border-t border-line px-3 pb-1.5 pt-2 text-[11px] font-extrabold uppercase tracking-[0.12em] text-dim">
-                  Look & feel
+                  {tr("Look & feel")}
                 </p>
                 <ActionRow
                   icon={<Image className="size-4" />}
@@ -744,7 +745,7 @@ export function ConvoSheet({
             ) : null}
 
             <p className="mt-1.5 border-t border-line px-3 pb-1.5 pt-3 text-[9px] font-extrabold uppercase tracking-[0.14em] text-dim">
-              Careful
+              {tr("Careful")}
             </p>
             <ActionRow
               icon={<Eraser className="size-4" />}
@@ -778,7 +779,7 @@ export function ConvoSheet({
       ) : view === "vanish" ? (
         <>
           <SubHead
-            title="Disappearing convo"
+            title={tr("Disappearing convo")}
             line="Agreed for the whole convo."
             onBack={() => setView("main")}
           />
@@ -812,7 +813,7 @@ export function ConvoSheet({
             <div className="mx-5 my-2 flex items-center gap-3">
               <div className="h-px flex-1 bg-line" />
               <span className="text-[9px] font-bold uppercase tracking-[0.12em] text-dim">
-                After a while
+                {tr("After a while")}
               </span>
               <div className="h-px flex-1 bg-line" />
             </div>
@@ -836,7 +837,7 @@ export function ConvoSheet({
       ) : view === "walls" ? (
         <>
           <SubHead
-            title="Wallpaper"
+            title={tr("Wallpaper")}
             line="Behind this convo, for both of you."
             onBack={() => setView("main")}
           />
@@ -852,7 +853,7 @@ export function ConvoSheet({
                 className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg border border-[color-mix(in_srgb,var(--bad)_30%,var(--line))] bg-[color-mix(in_srgb,var(--bad)_8%,transparent)] px-3 py-2 text-[13px] font-bold text-[var(--bad)] transition hover:brightness-95 disabled:opacity-50"
               >
                 <Eraser className="size-4" />
-                Remove
+                {tr("Remove")}
               </button>
             </div>
           ) : null}
@@ -889,7 +890,7 @@ export function ConvoSheet({
                 <span className="flex size-10 items-center justify-center rounded-full bg-[var(--accent-soft)] text-accent">
                   <Image className="size-5" />
                 </span>
-                <span>Your photo</span>
+                <span>{tr("Your photo")}</span>
               </span>
               {sharedWall ? (
                 <span className="absolute right-1.5 top-1.5 flex size-5 items-center justify-center rounded-full bg-accent text-on-accent">
@@ -925,7 +926,7 @@ export function ConvoSheet({
                     />
                   ) : (
                     <span className="flex h-full w-full items-center justify-center bg-[color-mix(in_srgb,var(--page)_88%,var(--card))] text-[10px] font-bold text-dim">
-                      Default
+                      {tr("Default")}
                     </span>
                   )}
                   <span className="absolute inset-x-0 bottom-0 bg-[rgb(0_0_0_/_0.45)] px-1.5 py-1 text-[9px] font-bold text-white">
@@ -944,7 +945,7 @@ export function ConvoSheet({
       ) : (
         <>
           <SubHead
-            title="Convo theme"
+            title={tr("Convo theme")}
             line="The accent in this convo only. The other side keeps theirs."
             onBack={() => setView("main")}
           />
@@ -1019,7 +1020,7 @@ export function ConvoSheet({
         open={confirming === "clear"}
         onClose={() => setConfirming(null)}
         onConfirm={() => void confirmClear()}
-        title="Clear this convo?"
+        title={tr("Clear this convo?")}
         body={`Everything in it goes from your side. ${group ? "Everybody else" : first} keeps their own copy.`}
         note="The convo itself stays open."
         confirmLabel="Clear"
@@ -1030,7 +1031,7 @@ export function ConvoSheet({
         open={confirming === "trash"}
         onClose={() => setConfirming(null)}
         onConfirm={() => void confirmTrash()}
-        title="Trash this convo?"
+        title={tr("Trash this convo?")}
         body={`It leaves your list with everything in it. Anything new from ${first} brings it back.`}
         note="Nothing goes from their side."
         confirmLabel="Trash"
@@ -1079,7 +1080,7 @@ function SubHead({
         type="button"
         onClick={onBack}
         className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-accent/10 hover:text-ink active:scale-[0.94] -ml-2 shrink-0"
-        aria-label="Back" title="Back"
+        aria-label={tr("Back")} title={tr("Back")}
       >
         <ChevronLeft className="size-5" />
       </button>

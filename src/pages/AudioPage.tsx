@@ -79,6 +79,7 @@ import type {
   Playlist,
   Track,
 } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 function linkToken(value: string) {
   const text = value.trim();
@@ -267,7 +268,7 @@ function SeekWave({
     <div
       ref={bar}
       role="slider"
-      aria-label="Seek"
+      aria-label={tr("Seek")}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(progress * 100)}
@@ -741,10 +742,10 @@ function NewPlaylistTile({ onClick }: { onClick: () => void }) {
         </span>
       </span>
       <span className="mt-2.5 block truncate text-[13px] font-medium transition-colors duration-150 group-hover:text-accent">
-        New playlist
+        {tr("New playlist")}
       </span>
       <span className="block truncate text-[11.5px] text-dim">
-        Name it and pick a picture
+        {tr("Name it and pick a picture")}
       </span>
     </button>
   );
@@ -937,7 +938,7 @@ function CategoryShelf({
           onClick={onClose}
           className="shrink-0 rounded-full border border-line px-3 py-1.5 text-[12px] font-medium text-dim transition-colors duration-150 hover:border-accent/40 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
         >
-          Show all
+          {tr("Show all")}
         </button>
       </div>
 
@@ -978,7 +979,7 @@ function CategoryShelf({
         <div className="mt-4 rounded-[16px] border border-line bg-card">
           <EmptyState
             icon={<Headphones className="size-6" />}
-            title="Nothing here yet"
+            title={tr("Nothing here yet")}
             body={
               insufficient && (first?.why || first?.outcome)
                 ? first?.why || first?.outcome
@@ -1014,7 +1015,7 @@ function CategoryShelf({
             <div className="h-6" />
           ) : (
             <p className="py-5 text-center text-[12px] text-dim">
-              That is everything on this shelf.
+              {tr("That is everything on this shelf.")}
             </p>
           )}
         </>
@@ -1267,7 +1268,7 @@ export function AudioPage() {
 
   async function createPlaylist() {
     if (!name.trim()) {
-      toast({ title: "Give the playlist a name", tone: "error" });
+      toast({ title: tr("Give the playlist a name"), tone: "error" });
       return;
     }
     setSaving(true);
@@ -1309,11 +1310,11 @@ export function AudioPage() {
         );
         return;
       }
-      toast({ title: "Playlist made", tone: "success" });
+      toast({ title: tr("Playlist made"), tone: "success" });
       navigate(`/app/audio/${made.playlist.id}`);
     } catch (error) {
       toast({
-        title: "Could not make that playlist",
+        title: tr("Could not make that playlist"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -1332,11 +1333,11 @@ export function AudioPage() {
         pickTrack.source === "drop",
       );
       await invalidate();
-      toast({ title: "Added to the playlist", tone: "success" });
+      toast({ title: tr("Added to the playlist"), tone: "success" });
       setPickTrack(null);
     } catch (error) {
       toast({
-        title: "Could not add that track",
+        title: tr("Could not add that track"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -1348,7 +1349,7 @@ export function AudioPage() {
   function openLink() {
     const token = linkToken(linkValue);
     if (!token) {
-      toast({ title: "That is not a link.", tone: "error" });
+      toast({ title: tr("That is not a link."), tone: "error" });
       return;
     }
     setLinkOpen(false);
@@ -1514,18 +1515,18 @@ export function AudioPage() {
         ) : null}
         {!words && !entries.length ? (
           <p className="px-3 py-6 text-center text-[12.5px] text-dim">
-            Type to search songs, shows and people.
+            {tr("Type to search songs, shows and people.")}
           </p>
         ) : null}
         {words && !search.isLoading && !entries.length ? (
           <p className="px-3 py-6 text-center text-[12.5px] text-dim">
-            Nothing for “{words}”.
+            {tr("Nothing for “")}{words}{tr("”.")}
           </p>
         ) : null}
       </div>
       <div className="flex items-center justify-between border-t border-line px-3 py-2 text-[10.5px] text-dim">
-        <span>↑↓ to move</span>
-        <span>Enter to open · Esc to close</span>
+        <span>{tr("↑↓ to move")}</span>
+        <span>{tr("Enter to open · Esc to close")}</span>
       </div>
     </div>
   ) : null;
@@ -1536,13 +1537,13 @@ export function AudioPage() {
         <div className="mx-auto flex h-14 w-full max-w-[1600px] items-center gap-3 px-4 sm:px-6 lg:px-8">
           <Link
             to={user ? `/app/u/${user.username}` : "/app"}
-            aria-label="Your profile" title="Your profile"
+            aria-label={tr("Your profile")} title={tr("Your profile")}
             className="hidden shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 sm:block"
           >
             <Avatar user={user} name={user?.name} size={36} />
           </Link>
           <h1 className="hidden min-w-0 shrink-0 truncate text-[22px] font-semibold tracking-[-0.02em] sm:block">
-            Wave
+            {tr("Wave")}
           </h1>
           <div className="ml-auto flex min-w-0 flex-1 items-center justify-end gap-2 sm:gap-3">
             <div
@@ -1560,11 +1561,11 @@ export function AudioPage() {
                   }}
                   onFocus={() => setSearchOpen(true)}
                   onKeyDown={onSearchKey}
-                  placeholder="Search songs, shows, people"
+                  placeholder={tr("Search songs, shows, people")}
                   className="h-full min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-dim"
                   autoComplete="off"
                   spellCheck={false}
-                  aria-label="Search the catalogue" title="Search the catalogue"
+                  aria-label={tr("Search the catalogue")} title={tr("Search the catalogue")}
                   aria-expanded={searchOpen}
                 />
                 {typed ? (
@@ -1576,7 +1577,7 @@ export function AudioPage() {
                       setActive(-1);
                     }}
                     className="flex size-6 shrink-0 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:text-ink"
-                    aria-label="Clear search" title="Clear search"
+                    aria-label={tr("Clear search")} title={tr("Clear search")}
                   >
                     <X className="size-4" />
                   </button>
@@ -1588,7 +1589,7 @@ export function AudioPage() {
               <Link
                 to="/app/audio/studio"
                 className="hidden size-10 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink lg:flex"
-                aria-label="Your studio" title="Your studio"
+                aria-label={tr("Your studio")} title={tr("Your studio")}
               >
                 <BarChart3 className="size-[19px]" />
               </Link>
@@ -1596,7 +1597,7 @@ export function AudioPage() {
                 type="button"
                 onClick={() => setLinkOpen(true)}
                 className="hidden size-10 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink lg:flex"
-                aria-label="Open a playlist link" title="Open a playlist link"
+                aria-label={tr("Open a playlist link")} title={tr("Open a playlist link")}
               >
                 <Link2 className="size-[19px]" />
               </button>
@@ -1604,8 +1605,8 @@ export function AudioPage() {
                 type="button"
                 onClick={() => setPanel({ kind: "downloads" })}
                 className="relative flex size-10 shrink-0 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                aria-label="Downloaded"
-                title="Downloaded"
+                aria-label={tr("Downloaded")}
+                title={tr("Downloaded")}
               >
                 <Download className="size-[19px]" aria-hidden />
                 {downloads.length ? (
@@ -1619,9 +1620,9 @@ export function AudioPage() {
                 className="h-10 w-10 min-h-10 shrink-0 rounded-full px-0 sm:w-auto sm:px-2.5"
                 onClick={() => setPostOpen(true)}
                 icon={<Plus className="size-[18px]" aria-hidden />}
-                aria-label="Add post" title="Add post"
+                aria-label={tr("Add post")} title={tr("Add post")}
               >
-                <span className="hidden text-[13.5px] sm:inline">Add Post</span>
+                <span className="hidden text-[13.5px] sm:inline">{tr("Add Post")}</span>
               </Button>
             </div>
           </div>
@@ -1731,7 +1732,7 @@ export function AudioPage() {
                               type="button"
                               onClick={() => player.previous()}
                               className="flex size-10 items-center justify-center rounded-full border border-line text-ink transition-colors duration-150 hover:border-accent/40 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                              aria-label="Previous" title="Previous"
+                              aria-label={tr("Previous")} title={tr("Previous")}
                             >
                               <SkipBack
                                 className="size-4 fill-current"
@@ -1768,7 +1769,7 @@ export function AudioPage() {
                               type="button"
                               onClick={() => player.next()}
                               className="flex size-10 items-center justify-center rounded-full border border-line text-ink transition-colors duration-150 hover:border-accent/40 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
-                              aria-label="Next" title="Next"
+                              aria-label={tr("Next")} title={tr("Next")}
                             >
                               <SkipForward
                                 className="size-4 fill-current"
@@ -1820,7 +1821,7 @@ export function AudioPage() {
                       {nextUp.length && !panel ? (
                         <div className="hidden min-w-0 lg:block">
                           <p className="text-[11.5px] font-medium text-dim">
-                            Up next
+                            {tr("Up next")}
                           </p>
                           <div className="mt-2">
                             {nextUp.map((one) => (
@@ -1889,7 +1890,7 @@ export function AudioPage() {
                   <div className="mt-6 rounded-[20px] border border-line bg-card">
                     <EmptyState
                       icon={<Headphones className="size-6" />}
-                      title="Nothing on the shelves"
+                      title={tr("Nothing on the shelves")}
                       body="The catalogue is empty. Look again in a moment."
                       action={
                         <Button
@@ -1897,7 +1898,7 @@ export function AudioPage() {
                           size="sm"
                           onClick={() => void home.refetch()}
                         >
-                          Look again
+                          {tr("Look again")}
                         </Button>
                       }
                     />
@@ -1910,7 +1911,7 @@ export function AudioPage() {
                           action="See all"
                           onAction={() => navigate("/app/audio/board")}
                         >
-                          Trending now
+                          {tr("Trending now")}
                         </Heading>
                         <div
                           className={cn(
@@ -1934,7 +1935,7 @@ export function AudioPage() {
 
                     {recoRows.length ? (
                       <section className="mt-5">
-                        <Heading>Wave drops</Heading>
+                        <Heading>{tr("Wave drops")}</Heading>
                         <div className="grid grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
                           {recoRows.map((row) => (
                             <ShelfCard
@@ -1949,7 +1950,7 @@ export function AudioPage() {
 
                     {user ? (
                       <section className="mt-5">
-                        <Heading>Your playlists</Heading>
+                        <Heading>{tr("Your playlists")}</Heading>
                         <div className="grid grid-cols-2 gap-x-2 gap-y-4 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
                           <NewPlaylistTile
                             onClick={() => setCreateOpen(true)}
@@ -1967,7 +1968,7 @@ export function AudioPage() {
 
                     {given.length ? (
                       <section className="mt-5">
-                        <Heading>Shared with you</Heading>
+                        <Heading>{tr("Shared with you")}</Heading>
                         <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
                           {given.map((playlist) => (
                             <PlaylistTile
@@ -1982,7 +1983,7 @@ export function AudioPage() {
 
                     {theirs.length ? (
                       <section className="mt-5">
-                        <Heading>Playlists</Heading>
+                        <Heading>{tr("Playlists")}</Heading>
                         <div className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
                           {theirs.map((playlist) => (
                             <PlaylistTile
@@ -2024,7 +2025,7 @@ export function AudioPage() {
 
                     {podcasts.length ? (
                       <section className="mt-5">
-                        <Heading>Podcasts</Heading>
+                        <Heading>{tr("Podcasts")}</Heading>
                         <div className="grid gap-x-10 lg:grid-cols-2">
                           {podcasts.map((track) => (
                             <TrackRow
@@ -2043,7 +2044,7 @@ export function AudioPage() {
 
                     {artists.length ? (
                       <section className="mt-5">
-                        <Heading>Artists</Heading>
+                        <Heading>{tr("Artists")}</Heading>
                         <div className="grid grid-cols-4 gap-4 sm:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8">
                           {artists.map((artist, index) =>
                             artist.slug ? (
@@ -2110,15 +2111,15 @@ export function AudioPage() {
           setCreateOpen(false);
           newShelfFor.current = null;
         }}
-        title="New playlist"
+        title={tr("New playlist")}
         description="A name and, if you like, a cover."
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setCreateOpen(false)}>
-              Cancel
+              {tr("Cancel")}
             </Button>
             <Button onClick={() => void createPlaylist()} loading={saving}>
-              Make it
+              {tr("Make it")}
             </Button>
           </div>
         }
@@ -2126,19 +2127,19 @@ export function AudioPage() {
         <div className="space-y-4 px-5 py-4">
           <label className="block">
             <span className="mb-1.5 block text-[11px] font-semibold text-dim">
-              Name
+              {tr("Name")}
             </span>
             <input
               value={name}
               onChange={(event) => setName(event.target.value)}
               maxLength={400}
-              placeholder="Late night"
+              placeholder={tr("Late night")}
               className="min-h-10 w-full rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
             />
           </label>
           <div>
             <span className="mb-1.5 block text-[11px] font-semibold text-dim">
-              Cover
+              {tr("Cover")}
             </span>
             <button
               type="button"
@@ -2153,7 +2154,7 @@ export function AudioPage() {
                   {cover ? cover.name : "Choose a picture"}
                 </span>
                 <span className="block text-[10px] text-dim">
-                  Optional · up to 16 MB
+                  {tr("Optional · up to 16 MB")}
                 </span>
               </span>
             </button>
@@ -2171,14 +2172,14 @@ export function AudioPage() {
       <Modal
         open={linkOpen}
         onClose={() => setLinkOpen(false)}
-        title="A playlist link"
+        title={tr("A playlist link")}
         description="Paste the whole link. A link somebody sent works without an account."
         footer={
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={() => setLinkOpen(false)}>
-              Cancel
+              {tr("Cancel")}
             </Button>
-            <Button onClick={openLink}>Open</Button>
+            <Button onClick={openLink}>{tr("Open")}</Button>
           </div>
         }
       >
@@ -2191,7 +2192,7 @@ export function AudioPage() {
             }}
             autoFocus
             maxLength={300}
-            placeholder="https://.../s/..."
+            placeholder={tr("https://.../s/...")}
             className="min-h-10 w-full rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
             autoComplete="off"
             spellCheck={false}
@@ -2229,10 +2230,10 @@ export function AudioPage() {
               <ListMusic className="size-[18px] text-dim" />
               <span>
                 <span className="block text-[13px] font-semibold">
-                  Add to a playlist
+                  {tr("Add to a playlist")}
                 </span>
                 <span className="block text-[11.5px] text-dim">
-                  Yours, or a new one named here.
+                  {tr("Yours, or a new one named here.")}
                 </span>
               </span>
             </button>
@@ -2244,7 +2245,7 @@ export function AudioPage() {
               >
                 <UserRound className="size-[18px] text-dim" />
                 <span className="text-[13px] font-semibold">
-                  More from {moreRow.artist}
+                  {tr("More from")} {moreRow.artist}
                 </span>
               </button>
             ) : null}
@@ -2255,7 +2256,7 @@ export function AudioPage() {
       <Modal
         open={Boolean(pickTrack)}
         onClose={() => setPickTrack(null)}
-        title="Add to a playlist"
+        title={tr("Add to a playlist")}
         description={
           pickTrack
             ? `Where should “${pickTrack.title ?? pickTrack.name}” go?`
@@ -2313,19 +2314,19 @@ export function AudioPage() {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] font-semibold">
-                    New playlist
+                    {tr("New playlist")}
                   </span>
                   <span className="block text-[11px] text-dim">
-                    Named here, and this track goes on it.
+                    {tr("Named here, and this track goes on it.")}
                   </span>
                 </span>
               </button>
             </>
           ) : (
             <div className="px-3 py-6 text-center">
-              <p className="text-[13px] font-semibold">No playlists yet</p>
+              <p className="text-[13px] font-semibold">{tr("No playlists yet")}</p>
               <p className="mt-1 text-[11.5px] text-dim">
-                Make one, then this track has somewhere to go.
+                {tr("Make one, then this track has somewhere to go.")}
               </p>
               <Button
                 size="sm"
@@ -2336,7 +2337,7 @@ export function AudioPage() {
                   setCreateOpen(true);
                 }}
               >
-                Make a playlist
+                {tr("Make a playlist")}
               </Button>
             </div>
           )}

@@ -5,6 +5,7 @@ import { AudioSurface, VideoSurface, playInside } from "@/features/media/surface
 import { cn } from "@/utils/cn";
 import type { SpacePerson } from "@/types/api";
 import type { RoomSound } from "./useRoomStage";
+import { tr } from "@/i18n/live";
 
 /**
  * The room, as it is heard.
@@ -155,7 +156,7 @@ export function RoomSoundView({
               onClick={listen}
               className="flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[10px] font-extrabold text-accent"
             >
-              <Volume2 className="size-3" /> Tap to hear the room
+              <Volume2 className="size-3" /> {tr("Tap to hear the room")}
             </button>
           ) : state.live || state.hearOnly ? (
             <span className="flex items-center gap-1 text-[10px] font-bold text-[var(--good)]">
@@ -163,7 +164,7 @@ export function RoomSoundView({
               {state.hearOnly ? "Hearing the room" : "Your microphone is open"}
             </span>
           ) : (
-            <span className="text-[10px] text-dim">Waiting for the microphone</span>
+            <span className="text-[10px] text-dim">{tr("Waiting for the microphone")}</span>
           )}
           {/* Only a stream room on a phone has a second lens to turn to. */}
           {video && !state.hearOnly && onFlip ? (
@@ -172,7 +173,7 @@ export function RoomSoundView({
               onClick={onFlip}
               className="flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] px-2 py-1 text-[10px] font-bold text-dim transition hover:text-ink"
             >
-              <SwitchCamera className="size-3" /> Flip
+              <SwitchCamera className="size-3" /> {tr("Flip")}
             </button>
           ) : null}
           {/* The mirror, which is about the pictures arriving here and not
@@ -198,14 +199,14 @@ export function RoomSoundView({
                   : "bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] text-dim hover:text-ink",
               )}
             >
-              <FlipHorizontal2 className="size-3" /> Mirror
+              <FlipHorizontal2 className="size-3" /> {tr("Mirror")}
             </button>
           ) : null}
         </div>
       </div>
       {alone ? (
         <p className="rounded-[16px] border border-dashed border-line bg-card px-4 py-6 text-center text-[11px] text-dim">
-          You are the only one on the stage.
+          {tr("You are the only one on the stage.")}
         </p>
       ) : (
         <div

@@ -9,6 +9,7 @@ import { uploadAsset } from "@/utils/upload";
 import { useToast } from "@/hooks/useToast";
 import { momentsService } from "@/services/moments.service";
 import type { Memory, Moment, MomentItem } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 /**
  * Keeping a day, or a picture of one, on the shelf that outlives it.
@@ -125,11 +126,11 @@ export function AddToMemories({
     const name = title.trim();
     if (busy) return;
     if (!name) {
-      toast({ title: "Give it a name", description: "A shelf needs one word to be found by.", tone: "info" });
+      toast({ title: tr("Give it a name"), description: tr("A shelf needs one word to be found by."), tone: "info" });
       return;
     }
     if (!picks.length) {
-      toast({ title: "Nothing to keep", description: "Pick at least one picture first.", tone: "info" });
+      toast({ title: tr("Nothing to keep"), description: tr("Pick at least one picture first."), tone: "info" });
       return;
     }
     setBusy(true);
@@ -147,10 +148,10 @@ export function AddToMemories({
         ...(coverUpload ? { cover_upload: coverUpload } : coverItem ? { cover: coverItem } : {}),
       });
       refreshShelf();
-      toast({ title: "Kept", description: `“${name}” is on your profile now.`, tone: "success" });
+      toast({ title: tr("Kept"), description: `“${name}” is on your profile now.`, tone: "success" });
       onClose();
     } catch (error) {
-      toast({ title: "That was not kept", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That was not kept"), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(false);
       setStage("");
@@ -167,7 +168,7 @@ export function AddToMemories({
       toast({ title: `Added to “${memory.title}”`, tone: "success" });
       onClose();
     } catch (error) {
-      toast({ title: "That was not added", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That was not added"), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -201,7 +202,7 @@ export function AddToMemories({
                 disabled={!picks.length || busy}
                 onClick={() => void addTo(into)}
               >
-                {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : null} Add
+                {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : null} {tr("Add")}
               </button>
             ) : (
               <button
@@ -210,7 +211,7 @@ export function AddToMemories({
                 disabled={!picks.length}
                 onClick={() => setStep("where")}
               >
-                Next
+                {tr("Next")}
               </button>
             )}
           </div>
@@ -220,7 +221,7 @@ export function AddToMemories({
               {stage || `${picks.length} ${picks.length === 1 ? "picture" : "pictures"}`}
             </span>
             <button type="button" className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-transparent bg-accent text-on-accent hover:[&:not(:disabled)]:brightness-105" onClick={() => void makeNew()} disabled={busy}>
-              {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : null} Keep
+              {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : null} {tr("Keep")}
             </button>
           </div>
         ) : (
@@ -277,7 +278,7 @@ export function AddToMemories({
             </div>
           ) : (
             <p className="px-2 py-10 text-center text-[12.5px] text-dim">
-              Nothing has run out its day yet. What is up now will be here when it does.
+              {tr("Nothing has run out its day yet. What is up now will be here when it does.")}
             </p>
           )}
         </div>
@@ -300,8 +301,8 @@ export function AddToMemories({
                   <Plus className="size-[18px]" aria-hidden />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[13.5px] font-extrabold">New Memory</span>
-                  <span className="block text-[11px] text-dim">Give it a name and a picture</span>
+                  <span className="block text-[13.5px] font-extrabold">{tr("New Memory")}</span>
+                  <span className="block text-[11px] text-dim">{tr("Give it a name and a picture")}</span>
                 </span>
               </button>
               {memories.map((memory) => {
@@ -324,7 +325,7 @@ export function AddToMemories({
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[13.5px] font-bold">{memory.title}</span>
                       <span className="block text-[11px] text-dim">
-                        {memory.count ?? memory.items?.length ?? 0} kept
+                        {memory.count ?? memory.items?.length ?? 0} {tr("kept")}
                       </span>
                     </span>
                   </button>
@@ -343,12 +344,12 @@ export function AddToMemories({
             onChange={(event) => setTitle(event.target.value)}
             maxLength={24}
             autoFocus
-            placeholder="What do you call it?"
+            placeholder={tr("What do you call it?")}
             className="w-full min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
-            aria-label="Memory name" title="Memory name"
+            aria-label={tr("Memory name")} title={tr("Memory name")}
           />
           <div>
-            <p className="mb-2 text-[12px] text-dim">The picture on the shelf</p>
+            <p className="mb-2 text-[12px] text-dim">{tr("The picture on the shelf")}</p>
             <div className="no-scrollbar flex gap-2 overflow-x-auto">
               {coverFile && previews ? (
                 <button
@@ -386,7 +387,7 @@ export function AddToMemories({
                 type="button"
                 onClick={() => input.current?.click()}
                 className="flex size-[72px] shrink-0 items-center justify-center rounded-[12px] border border-line text-dim transition hover:border-accent hover:text-accent"
-                aria-label="Choose a cover from this device" title="Choose a cover from this device"
+                aria-label={tr("Choose a cover from this device")} title={tr("Choose a cover from this device")}
               >
                 <ImagePlus className="size-5" aria-hidden />
               </button>
@@ -406,7 +407,7 @@ export function AddToMemories({
               }}
             />
             <p className="mt-2 text-[10.5px] leading-4 text-dim">
-              Leave it and the first picture kept stands for the shelf.
+              {tr("Leave it and the first picture kept stands for the shelf.")}
             </p>
           </div>
         </div>

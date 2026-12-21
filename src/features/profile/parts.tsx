@@ -19,6 +19,7 @@ import { PosedBio } from "@/features/profile/PosedBio";
 import { socialService } from "@/services/social.service";
 import { toneNamed } from "@/theme/shelf";
 import type { UserCard } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 /**
  * The pieces both profiles are made of.
@@ -125,7 +126,7 @@ export function ProfileSkeleton() {
     <div
       className="relative isolate min-h-dvh bg-page pb-24 sm:pb-[calc(26px+env(safe-area-inset-bottom,0px))]"
       aria-busy="true"
-      aria-label="Loading profile"
+      aria-label={tr("Loading profile")}
     >
       <div className="overflow-hidden bg-page">
         <div className="relative h-[160px] overflow-hidden rounded-b-[32px] bg-[color-mix(in_srgb,var(--accent)_12%,var(--line))] sm:h-[208px] sm:rounded-b-[72px]">

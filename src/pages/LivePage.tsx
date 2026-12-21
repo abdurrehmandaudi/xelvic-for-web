@@ -12,6 +12,7 @@ import { ApiError } from "@/utils/errors";
 import { LivePublisher } from "@/features/live/publish";
 import { GoLive, type GoLiveInfo } from "@/features/live/GoLive";
 import { ControlRoom } from "@/features/live/ControlRoom";
+import { tr } from "@/i18n/live";
 
 interface Broadcast {
   publisher: LivePublisher;
@@ -32,7 +33,7 @@ function LiveCard({ live }: { live: LiveRow }) {
         <Avatar user={owner} size={56} />
         <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-accent px-2 py-0.5 text-[9px] font-black tracking-[0.6px] text-on-accent">
           <span className="size-1.5 rounded-full bg-[var(--on-accent)] motion-safe:animate-pulse-live" />
-          LIVE
+          {tr("LIVE")}
         </span>
         <span className="absolute right-3 top-3 flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--solid)_25%,transparent)] px-2 py-0.5 text-[10px] font-bold text-on-accent backdrop-blur">
           <Eye className="size-3" /> {count(viewers)}
@@ -42,8 +43,8 @@ function LiveCard({ live }: { live: LiveRow }) {
         <h3 className="truncate text-[15px] font-extrabold tracking-tight">{live.title || "Live"}</h3>
         <p className="mt-0.5 truncate text-[11px] font-semibold text-dim">{name}</p>
         <div className="mt-2 flex items-center gap-2 text-[10px] font-bold text-accent">
-          <span>Watch</span>
-          {live.started_at ? <span className="text-dim">· started {relativeTime(live.started_at)}</span> : null}
+          <span>{tr("Watch")}</span>
+          {live.started_at ? <span className="text-dim">{tr("· started")} {relativeTime(live.started_at)}</span> : null}
         </div>
       </div>
     </Link>
@@ -126,7 +127,7 @@ export function LivePage() {
   return (
     <div className="pb-[calc(100px+env(safe-area-inset-bottom,0px))] md:pb-28">
       <PageHeader
-        title="Live"
+        title={tr("Live")}
         subtitle="Broadcasts that are on right now"
         actions={
           <button
@@ -135,7 +136,7 @@ export function LivePage() {
             className="inline-flex items-center gap-1.5 rounded-full bg-accent px-3.5 py-2 text-[13px] font-bold text-on-accent transition hover:brightness-105 active:scale-[0.98]"
           >
             <Radio className="size-4" />
-            Go live
+            {tr("Go live")}
           </button>
         }
       />
@@ -147,7 +148,7 @@ export function LivePage() {
           <div className="rounded-control border border-line bg-card">
             <EmptyState
               icon={<Radio className="size-6" />}
-              title="Broadcasts are not on this server"
+              title={tr("Broadcasts are not on this server")}
               body="The live API is not deployed here yet, so there is nothing to watch."
             />
           </div>
@@ -159,7 +160,7 @@ export function LivePage() {
           <div className="rounded-control border border-line bg-card">
             <EmptyState
               icon={<Radio className="size-6" />}
-              title="Nobody is live right now"
+              title={tr("Nobody is live right now")}
               body="When somebody goes live, their broadcast shows up here."
             />
           </div>

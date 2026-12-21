@@ -9,6 +9,7 @@ import {
 import { composeImage } from "@/features/camera/editorCanvas";
 import { useToast } from "@/hooks/useToast";
 import { errorMessage } from "@/utils/errors";
+import { tr } from "@/i18n/live";
 
 export function MomentEditor({
   files,
@@ -75,7 +76,7 @@ export function MomentEditor({
         onDone(next);
       }
     } catch (error) {
-      toast({ title: "That edit did not save", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That edit did not save"), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -102,13 +103,13 @@ export function MomentEditor({
       />
       {files.length > 1 ? (
         <p className="pointer-events-none absolute inset-x-0 bottom-3 z-[110] text-center text-[11px] font-bold text-dim">
-          Picture {index + 1} of {files.length}
+          {tr("Picture")} {index + 1} {tr("of")} {files.length}
         </p>
       ) : null}
       {busy ? (
         <div className="pointer-events-none absolute inset-0 z-[110] flex items-center justify-center bg-[color-mix(in_srgb,var(--ink)_35%,transparent)]">
           <span className="rounded-full bg-card px-4 py-2 text-[12px] font-bold text-ink">
-            Saving...
+            {tr("Saving...")}
           </span>
         </div>
       ) : null}

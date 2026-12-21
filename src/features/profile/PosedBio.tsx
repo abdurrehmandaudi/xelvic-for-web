@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BUNDLED_POSES,
   figurePoses,
+  themePoses,
   CLASSIC_FIGURE,
   type FigureArt,
 } from "@/features/marketplace/model";
@@ -32,26 +33,6 @@ import { cn } from "@/utils/cn";
  * there is only ever one figure on the page — the app had two stacked once and
  * the owner reported the double image on 2026-10-03.
  */
-const THEME_FIGURES = new Set([
-  "pink",
-  "catgirl",
-  "kitsune",
-  "shojo",
-  "idol",
-  "mecha",
-  "ronin",
-  "shinobi",
-  "toon",
-  "bubblegum",
-  "dino",
-  "windup",
-  "cutlass",
-  "astro",
-  "teddy",
-  "animeblue",
-  "alone",
-]);
-
 export function usePosedFigure(
   character?: string | null,
   show?: boolean | null,
@@ -73,24 +54,7 @@ export function usePosedFigure(
   const themed = useMemo<FigureArt | null>(() => {
     if (!themeKey) return null;
     const row = catalogue.data?.themes?.find((entry) => entry.key === themeKey);
-    if (row) {
-      const wait = row.character_wait;
-      const typing = row.character_typing;
-      const bio = row.character_bio;
-      if (wait || typing || bio) {
-        return {
-          wait: wait ?? typing ?? bio,
-          typing: typing ?? wait ?? bio,
-          bio: bio ?? wait ?? typing,
-        };
-      }
-    }
-    if (!THEME_FIGURES.has(themeKey)) return null;
-    return {
-      wait: `/themes/${themeKey}/wait.png`,
-      typing: `/themes/${themeKey}/typing.png`,
-      bio: `/themes/${themeKey}/wait.png`,
-    };
+    return themePoses(themeKey, row);
   }, [themeKey, catalogue.data]);
 
   const art = useMemo<FigureArt>(() => {

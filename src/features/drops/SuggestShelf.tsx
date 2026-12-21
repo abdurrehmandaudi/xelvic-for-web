@@ -8,6 +8,7 @@ import { errorMessage } from "@/utils/errors";
 import { useToast } from "@/hooks/useToast";
 import { socialService, type Suggestion } from "@/services/social.service";
 import { fetchSuggestions, suggestOrder, SUGGEST_WORDS, type SuggestKind } from "./suggest";
+import { tr } from "@/i18n/live";
 
 const SHIMMER =
   "relative overflow-hidden bg-line-58 after:absolute after:inset-0 after:-translate-x-full after:animate-shimmer after:bg-skeleton after:content-['']";
@@ -109,7 +110,7 @@ export function SuggestShelf({
         void queryClient.invalidateQueries({ queryKey: ["profile", person.username] });
       }
     } catch (error) {
-      toast({ title: "That did not work", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That did not work"), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy((current) => {
         const next = new Set(current);
@@ -121,15 +122,15 @@ export function SuggestShelf({
 
   if (wide) {
     return (
-      <section className={className} aria-label="People you may know">
+      <section className={className} aria-label={tr("People you may know")}>
         <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
-          <h2 className="text-[15px] font-semibold tracking-[-0.2px]">People you may know</h2>
+          <h2 className="text-[15px] font-semibold tracking-[-0.2px]">{tr("People you may know")}</h2>
           <button
             type="button"
             onClick={() => navigate("/app/search")}
             className="group -me-1 flex items-center gap-1 rounded-full py-1 ps-2 text-[12.5px] font-semibold text-dim transition hover:text-ink"
           >
-            See more
+            {tr("See more")}
             <ChevronRight className="size-4 transition-transform duration-200 ease-out-soft group-hover:translate-x-0.5" aria-hidden />
           </button>
         </div>
@@ -160,7 +161,7 @@ export function SuggestShelf({
                 }}
                 className="font-semibold text-accent transition hover:underline"
               >
-                Try again
+                {tr("Try again")}
               </button>
             ) : null}
           </p>
@@ -242,15 +243,15 @@ export function SuggestShelf({
         "pb-4 pt-3.5",
         className,
       )}
-      aria-label="People you may know"
+      aria-label={tr("People you may know")}
     >
       <div className="flex items-center justify-between">
-        <h2 className="text-[15px] font-extrabold tracking-[-0.2px]">People you may know</h2>
+        <h2 className="text-[15px] font-extrabold tracking-[-0.2px]">{tr("People you may know")}</h2>
         <button
           type="button"
           onClick={onClose}
           className="flex size-9 items-center justify-center rounded-full text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_6%,transparent)] hover:text-ink"
-          aria-label="Close" title="Close"
+          aria-label={tr("Close")} title={tr("Close")}
         >
           <X className="size-[18px]" />
         </button>

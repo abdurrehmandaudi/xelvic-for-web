@@ -8,6 +8,7 @@ import { errorMessage } from "@/utils/errors";
 import { useToast } from "@/hooks/useToast";
 import { setAlertFlags } from "@/store/alerts";
 import type { AlertsPageData } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 export function AlertsManageModal({
   open,
@@ -42,14 +43,14 @@ export function AlertsManageModal({
         });
       }
     } catch (error) {
-      toast({ title: "That did not change", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That did not change"), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(null);
     }
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Notifications" size="sm">
+    <Modal open={open} onClose={onClose} title={tr("Notifications")} size="sm">
       <div className="space-y-0.5 p-2 pb-3">
         <button
           type="button"

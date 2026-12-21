@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
 import {
   Link,
   NavLink,
@@ -30,7 +36,7 @@ import {
 import { Avatar } from "@/components/ui/Avatar";
 import { Backdrop } from "@/components/layout/Backdrop";
 import { BrandMark } from "@/components/icons/Brand";
-import { MoreSheet } from "@/components/layout/MoreSheet";
+import { MorePanel, MoreSheet } from "@/components/layout/MoreSheet";
 import { PlayerBar } from "@/components/layout/PlayerBar";
 import { UploadPill } from "@/features/uploads/UploadPill";
 import { useWarmConvos } from "@/features/convo/warm";
@@ -39,8 +45,11 @@ import { cn } from "@/utils/cn";
 import { useAuth } from "@/hooks/useAuth";
 import { useIdlePrefetch, useRoutePrefetch } from "@/hooks/useRoutePrefetch";
 import { useTheme } from "@/hooks/useTheme";
+import { usePreferences } from "@/hooks/usePreferences";
+import { useWideScreen } from "@/hooks/useWideScreen";
 import { SHELL_ROUTES } from "@/routes/lazyPages";
 import type { ShellPage } from "@/theme/catalog";
+import { tr } from "@/i18n/live";
 
 /**
  * The shell's own links, with their page's code fetched a beat early.
@@ -193,7 +202,7 @@ function ProfileMenu({ compact = false }: { compact?: boolean }) {
               navigate(`/app/u/${user.username}`);
             }}
           >
-            <UserRound className="size-4 text-dim" /> Your profile
+            <UserRound className="size-4 text-dim" /> {tr("Your profile")}
           </button>
           <button
             type="button"
@@ -204,7 +213,7 @@ function ProfileMenu({ compact = false }: { compact?: boolean }) {
               navigate("/app/qr");
             }}
           >
-            <QrCode className="size-4 text-dim" /> My QR code
+            <QrCode className="size-4 text-dim" /> {tr("My QR code")}
           </button>
           <button
             type="button"
@@ -215,7 +224,7 @@ function ProfileMenu({ compact = false }: { compact?: boolean }) {
               navigate("/app/settings");
             }}
           >
-            <Settings className="size-4 text-dim" /> Settings
+            <Settings className="size-4 text-dim" /> {tr("Settings")}
           </button>
           <button
             type="button"
@@ -226,7 +235,7 @@ function ProfileMenu({ compact = false }: { compact?: boolean }) {
               void logout();
             }}
           >
-            <LogOut className="size-4" /> Sign out
+            <LogOut className="size-4" /> {tr("Sign out")}
           </button>
         </div>
       ) : null}
@@ -235,6 +244,7 @@ function ProfileMenu({ compact = false }: { compact?: boolean }) {
 }
 
 export function AppShell() {
+  const { t } = usePreferences();
   const location = useLocation();
   const { backdropFor, design } = useTheme();
   const { user } = useAuth();
@@ -242,7 +252,26 @@ export function AppShell() {
   const backdrop = backdropFor(page);
   const art = backdrop?.art ?? null;
   const inChat = location.pathname.startsWith("/app/convo");
+  const wide = useWideScreen("(min-width: 768px)");
   const [moreOpen, setMoreOpen] = useState(false);
+  const pageRef = useRef<HTMLElement | null>(null);
+  const fromMore = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!fromMore.current) return;
+    fromMore.current = false;
+    const node = pageRef.current;
+    if (!node) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const anim = node.animate(
+      [
+        { opacity: 0, transform: "translate3d(-40px, 0, 0)" },
+        { opacity: 1, transform: "translate3d(0, 0, 0)" },
+      ],
+      { duration: 420, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
+    return () => anim.cancel();
+  }, [location.key]);
 
   // The five tabs behind the bottom bar are the pages a signed-in reader moves
   // between most, so their code is fetched in the first quiet moment after the
@@ -260,11 +289,12 @@ export function AppShell() {
         href="#main-content"
         className="fixed left-3 top-3 z-[100] -translate-y-20 rounded-[12px] bg-card px-4 py-3 font-bold text-ink shadow-lg focus:translate-y-0"
       >
-        Skip to main content
+        {tr("Skip to main content")}
       </a>
       <Backdrop backdrop={backdrop} />
 
       <aside
+        data-app-rail
         className={cn(
           "fixed inset-y-0 left-0 z-40 hidden flex-col border-r border-line bg-[color-mix(in_srgb,var(--card)_86%,transparent)] py-4 backdrop-blur-xl transition-[width,padding] duration-300 md:flex",
           inChat ? "w-[76px] px-3" : "w-[88px] px-3 lg:w-[240px] lg:px-4",
@@ -278,7 +308,7 @@ export function AppShell() {
               ? "justify-center"
               : "justify-center lg:justify-start lg:px-3",
           )}
-          aria-label="Xelvic home" title="Xelvic home"
+          aria-label={tr("Xelvic home")} title={tr("Xelvic home")}
         >
           <BrandMark size={36} />
           <span
@@ -287,17 +317,17 @@ export function AppShell() {
               inChat ? "hidden" : "hidden lg:block",
             )}
           >
-            Xelvic
+            {tr("Xelvic")}
           </span>
         </PrefetchLink>
 
         <div className="scroll-thin -mx-1 min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1 [mask-image:linear-gradient(to_bottom,black_calc(100%_-_18px),transparent)]">
-          <nav className="space-y-0.5" aria-label="Main" >
+          <nav className="space-y-0.5" aria-label={t("Main")} >
             {primary.map((item) => (
               <PrefetchNavLink
                 key={item.to}
                 to={item.to}
-                title={item.label}
+                title={t(item.label)}
                 className={({ isActive }) =>
                   cn(
                     "flex items-center gap-2.5 rounded-[10px] py-2 text-[14px] font-medium transition-colors",
@@ -316,7 +346,7 @@ export function AppShell() {
                   aria-hidden
                 />
                 <span className={cn(inChat ? "hidden" : "hidden lg:block")}>
-                  {item.label}
+                  {t(item.label)}
                 </span>
               </PrefetchNavLink>
             ))}
@@ -324,12 +354,12 @@ export function AppShell() {
 
           <div className="my-2 h-px bg-line" />
 
-          <nav className="space-y-0.5" aria-label="More" >
+          <nav className="space-y-0.5" aria-label={t("More")} >
             {secondary.map((item) => (
               <PrefetchNavLink
                 key={item.to}
                 to={item.to}
-                title={item.label}
+                title={t(item.label)}
                 className={({ isActive }) =>
                   cn(
                     "flex items-center gap-2.5 rounded-[10px] py-2 text-[13px] font-medium transition-colors",
@@ -348,7 +378,7 @@ export function AppShell() {
                   aria-hidden
                 />
                 <span className={cn(inChat ? "hidden" : "hidden lg:block")}>
-                  {item.label}
+                  {t(item.label)}
                 </span>
               </PrefetchNavLink>
             ))}
@@ -356,10 +386,15 @@ export function AppShell() {
 
           <button
             type="button"
-            onClick={() => setMoreOpen(true)}
-            title="More"
+            onClick={() => setMoreOpen((value) => !value)}
+            title={tr("More")}
+            aria-expanded={moreOpen}
+            aria-haspopup="dialog"
             className={cn(
-              "flex w-full items-center gap-2.5 rounded-[10px] py-2 text-[13px] font-medium text-dim transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink",
+              "flex w-full items-center gap-2.5 rounded-[10px] py-2 text-[13px] font-medium transition-colors",
+              moreOpen
+                ? "bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] text-accent"
+                : "text-dim hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink",
               inChat
                 ? "justify-center px-0"
                 : "justify-center px-0 lg:justify-start lg:px-3",
@@ -371,7 +406,7 @@ export function AppShell() {
               aria-hidden
             />
             <span className={cn(inChat ? "hidden" : "hidden lg:block")}>
-              More
+              {tr("More")}
             </span>
           </button>
         </div>
@@ -380,7 +415,7 @@ export function AppShell() {
           <PrefetchLink
             to="/app/drops?compose=1"
             className="flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-accent px-3 text-[13.5px] font-semibold text-on-accent transition-[filter,transform] duration-150 hover:brightness-105 active:scale-[.98]"
-            title="Create a drop"
+            title={tr("Create a drop")}
           >
             <Plus
               className="size-[18px] shrink-0"
@@ -388,7 +423,7 @@ export function AppShell() {
               aria-hidden
             />
             <span className={cn(inChat ? "hidden" : "hidden lg:block")}>
-              New drop
+              {tr("New drop")}
             </span>
           </PrefetchLink>
           <PrefetchLink
@@ -397,7 +432,7 @@ export function AppShell() {
               "flex min-h-9 items-center justify-center gap-2.5 rounded-[10px] border border-line bg-card px-3 text-dim transition-colors hover:text-ink",
               !inChat && "lg:justify-start",
             )}
-            title="Themes and appearance"
+            title={tr("Themes and appearance")}
           >
             <Palette
               className="size-[18px] shrink-0"
@@ -420,18 +455,24 @@ export function AppShell() {
       <div
         className={cn(
           "transition-[padding] duration-300",
-          inChat ? "md:pl-[76px]" : "md:pl-[88px] lg:pl-[240px]",
+          inChat
+            ? moreOpen
+              ? "md:pl-[396px]"
+              : "md:pl-[76px]"
+            : moreOpen
+              ? "md:pl-[408px] lg:pl-[560px]"
+              : "md:pl-[88px] lg:pl-[240px]",
         )}
       >
         <header className="flex items-center gap-3 border-b border-line bg-[color-mix(in_srgb,var(--page)_88%,transparent)] px-4 py-3 backdrop-blur-xl md:hidden">
           <PrefetchLink
             to="/app/convo"
             className="flex items-center gap-2"
-            aria-label="Xelvic home" title="Xelvic home"
+            aria-label={tr("Xelvic home")} title={tr("Xelvic home")}
           >
             <BrandMark size={30} />
             <span className="text-[15px] font-extrabold tracking-[-0.04em]">
-              Xelvic
+              {tr("Xelvic")}
             </span>
           </PrefetchLink>
           <div className="ml-auto flex items-center gap-0.5">
@@ -439,35 +480,35 @@ export function AppShell() {
               type="button"
               onClick={() => setMoreOpen(true)}
               className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
-              aria-label="More" title="More"
+              aria-label={tr("More")} title={tr("More")}
             >
               <LayoutGrid className="size-[18px]" />
             </button>
             <PrefetchLink
               to="/app/search"
               className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
-              aria-label="Search" title="Search"
+              aria-label={tr("Search")} title={tr("Search")}
             >
               <Search className="size-[18px]" />
             </PrefetchLink>
             <PrefetchLink
               to="/app/alerts"
               className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
-              aria-label="Notifications" title="Notifications"
+              aria-label={tr("Notifications")} title={tr("Notifications")}
             >
               <Bell className="size-[18px]" />
             </PrefetchLink>
             <PrefetchLink
               to="/app/sparks"
               className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
-              aria-label="Rewards and themes" title="Rewards and themes"
+              aria-label={tr("Rewards and themes")} title={tr("Rewards and themes")}
             >
               <Sparkles className="size-[18px]" />
             </PrefetchLink>
             {user ? (
               <PrefetchLink
                 to={`/app/u/${user.username}`}
-                aria-label="Your profile" title="Your profile"
+                aria-label={tr("Your profile")} title={tr("Your profile")}
                 className="ml-1"
               >
                 <Avatar user={user} size={32} />
@@ -477,6 +518,7 @@ export function AppShell() {
         </header>
 
         <main
+          ref={pageRef}
           id="main-content"
           tabIndex={-1}
           className={cn(
@@ -492,12 +534,26 @@ export function AppShell() {
       <PlayerBar offset="mobile" />
       <VideoMini />
       <UploadPill />
-      <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
+      <MorePanel
+        open={moreOpen && wide}
+        onClose={() => setMoreOpen(false)}
+        onNavigate={() => {
+          fromMore.current = true;
+        }}
+        rail={inChat}
+      />
+      <MoreSheet
+        open={moreOpen && !wide}
+        onClose={() => setMoreOpen(false)}
+        onNavigate={() => {
+          fromMore.current = true;
+        }}
+      />
 
       {!inChat ? (
         <nav
           className="fixed inset-x-2 bottom-2 z-50 md:hidden"
-          aria-label="Main navigation"
+          aria-label={t("Main navigation")}
           style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
         >
           <div className="border border-nav-edge-38 bg-nav-glass shadow-[0_1px_2px_rgb(var(--nav)/0.08),0_18px_48px_rgb(var(--nav)/0.22)] backdrop-blur-[22px] backdrop-saturate-[1.4] flex items-center justify-around rounded-[22px] px-1.5 py-1.5">
@@ -520,7 +576,7 @@ export function AppShell() {
                       className={cn("size-[20px]", isActive && "stroke-[2.5]")}
                       aria-hidden
                     />
-                    <span>{item.label}</span>
+                    <span>{t(item.label)}</span>
                   </>
                 )}
               </PrefetchNavLink>

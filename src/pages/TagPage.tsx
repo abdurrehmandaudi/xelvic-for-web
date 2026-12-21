@@ -7,6 +7,7 @@ import { ErrorState } from "@/components/ui/States";
 import { Square } from "@/features/profile/ProfileShelf";
 import { apiPathFrom } from "@/config/urls";
 import { dropsService } from "@/services/drops.service";
+import { tr } from "@/i18n/live";
 
 const GRID =
   "grid grid-cols-3 gap-1.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-8";
@@ -104,7 +105,7 @@ export function TagPage() {
             onClick={() =>
               window.history.length > 1 ? navigate(-1) : navigate("/app")
             }
-            aria-label="Back"
+            aria-label={tr("Back")}
             className="grid size-10 shrink-0 place-items-center rounded-full text-ink transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)]"
           >
             <ArrowLeft className="size-5" />

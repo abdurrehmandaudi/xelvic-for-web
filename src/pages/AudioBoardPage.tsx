@@ -9,6 +9,7 @@ import { count } from "@/utils/format";
 import { errorMessage } from "@/utils/errors";
 import { AudioRowTile, BoardStripCard, PlaylistCard, SectionTitle, weekSpan } from "@/features/audio/rows";
 import type { AudioRow } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 /**
  * The weekly board, as a page of its own — `screens/audio_board.dart`.
@@ -49,7 +50,7 @@ export function AudioBoardPage() {
 
   return (
     <div className="min-h-dvh pb-[calc(100px+env(safe-area-inset-bottom,0px))] md:pb-28">
-      <PageHeader title="Trending" back />
+      <PageHeader title={tr("Trending")} back />
 
       {board.isLoading ? (
         <div className="flex items-center justify-center py-20">
@@ -58,18 +59,18 @@ export function AudioBoardPage() {
       ) : board.isError ? (
         <Blank
           icon={<CloudOff className="size-[46px]" />}
-          title="No answer"
+          title={tr("No answer")}
           line={errorMessage(board.error)}
           action={
             <button type="button" className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-line bg-card text-ink hover:[&:not(:disabled)]:border-accent-30 hover:[&:not(:disabled)]:bg-accent-5 mt-4" onClick={() => void board.refetch()}>
-              Try again
+              {tr("Try again")}
             </button>
           }
         />
       ) : !any ? (
         <Blank
           icon={<Trophy className="size-[46px]" />}
-          title="Nothing on the board yet"
+          title={tr("Nothing on the board yet")}
           line="The board is what has been played this week. Play something and it will be here."
         />
       ) : (
@@ -77,7 +78,7 @@ export function AudioBoardPage() {
           {week ? (
             <div className="flex items-center gap-1.5 px-4 pt-4 text-[12.5px] font-semibold text-dim">
               <CalendarDays className="size-[13px]" aria-hidden />
-              Week of {week}
+              {tr("Week of")} {week}
             </div>
           ) : null}
 
@@ -126,7 +127,7 @@ export function AudioBoardPage() {
 
           {board.data?.creators?.length ? (
             <>
-              <SectionTitle>Most played makers</SectionTitle>
+              <SectionTitle>{tr("Most played makers")}</SectionTitle>
               <div className="no-scrollbar flex gap-4 overflow-x-auto px-4 pb-2">
                 {board.data.creators.map((person) => (
                   <Link key={person.id} to={`/app/u/${person.username}`} className="w-[84px] shrink-0 text-center">

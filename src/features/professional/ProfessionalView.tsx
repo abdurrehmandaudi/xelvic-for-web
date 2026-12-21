@@ -34,6 +34,7 @@ import {
 } from "./model";
 import { ProfessionalLead, ProfessionalPill } from "./parts";
 import { SettingsShell } from "@/features/settings/parts";
+import { tr } from "@/i18n/live";
 
 /**
  * Professional details — the extra a professional profile puts under its name:
@@ -422,7 +423,7 @@ export function ProfessionalView({ onBack }: { onBack: () => void }) {
                           ),
                         )
                       }
-                      placeholder="example.com/you"
+                      placeholder={tr("example.com/you")}
                       aria-label={t("Link")} title={t("Link")}
                       className="min-h-10 rounded-control border border-line bg-card px-4 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none w-full py-1.5 text-[13px]"
                     />

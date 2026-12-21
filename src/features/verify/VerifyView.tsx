@@ -32,6 +32,7 @@ import { ApiError } from "@/utils/errors";
 import { usePreferences } from "@/hooks/usePreferences";
 import { useToast } from "@/hooks/useToast";
 import type { VerifyStatus } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 /**
  * Get verified — the one settings page that asks a person of the staff rather
@@ -647,7 +648,7 @@ function Form({
                 // A hint that is the shape of a link and not a word, so it is
                 // written the same in every language — the app marks its own
                 // copy l10n-free for that reason.
-                placeholder="https://"
+                placeholder={tr("https://")}
                 className="w-full min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-w-0 flex-1"
               />
               <button

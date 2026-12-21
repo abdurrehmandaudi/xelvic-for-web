@@ -65,6 +65,7 @@ import { useToast } from "@/hooks/useToast";
 import { useWideScreen } from "@/hooks/useWideScreen";
 import { dropsService } from "@/services/drops.service";
 import type { Drop, Page, UserCard } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 type Around = { person: UserCard; what: string };
 
@@ -143,7 +144,7 @@ function Aside({ people }: { people: Around[] }) {
       }
     } catch (error) {
       toast({
-        title: "That did not work",
+        title: tr("That did not work"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -169,8 +170,8 @@ function Aside({ people }: { people: Around[] }) {
               aria-hidden
             />
             <span className="min-w-0 flex-1 truncate">
-              <span className="font-semibold text-ink">{pending} waiting</span>{" "}
-              in your requests
+              <span className="font-semibold text-ink">{pending} {tr("waiting")}</span>{" "}
+              {tr("in your requests")}
             </span>
             <ArrowRight className="size-3.5 shrink-0" />
           </Link>
@@ -182,7 +183,7 @@ function Aside({ people }: { people: Around[] }) {
               id="drops-aside-around"
               className="mb-2 text-[14px] font-semibold tracking-[-0.01em]"
             >
-              Around now
+              {tr("Around now")}
             </h2>
             <div className="flex gap-2">
               {people.slice(0, 4).map(({ person, what }) => {
@@ -215,13 +216,13 @@ function Aside({ people }: { people: Around[] }) {
               id="drops-aside-convos"
               className="text-[14px] font-semibold tracking-[-0.01em]"
             >
-              Recent conversations
+              {tr("Recent conversations")}
             </h2>
             <Link
               to="/app/convo"
               className="text-[12px] text-dim transition-colors hover:text-ink"
             >
-              All
+              {tr("All")}
             </Link>
           </div>
           {threads.isLoading ? (
@@ -290,13 +291,13 @@ function Aside({ people }: { people: Around[] }) {
           ) : (
             <div className="px-4 pb-4">
               <p className="text-[12.5px] leading-5 text-dim">
-                No conversations yet.
+                {tr("No conversations yet.")}
               </p>
               <Link
                 to="/app/search"
                 className="mt-1 inline-block text-[12.5px] font-semibold text-accent hover:underline"
               >
-                Find people
+                {tr("Find people")}
               </Link>
             </div>
           )}
@@ -312,14 +313,14 @@ function Aside({ people }: { people: Around[] }) {
                 id="drops-aside-keep"
                 className="text-[14px] font-semibold tracking-[-0.01em]"
               >
-                People to keep
+                {tr("People to keep")}
               </h2>
               <button
                 type="button"
                 onClick={() => navigate("/app/search")}
                 className="text-[12px] text-dim transition-colors hover:text-ink"
               >
-                See more
+                {tr("See more")}
               </button>
             </div>
             <ul className="pb-1">
@@ -458,7 +459,7 @@ function VibeCard({ vibe, onOpen }: { vibe: Drop; onOpen: () => void }) {
             <span className="block size-full" />
           ) : (
             <span className="flex size-full items-center justify-center p-2 text-center text-[10.5px] font-semibold text-dim">
-              It is gone
+              {tr("It is gone")}
             </span>
           )}
         </SensitiveVeil>
@@ -660,7 +661,7 @@ export function DropsPage() {
         setVibeIndex(0);
       })
       .catch(() => {
-        toast({ title: "That is not there any more.", tone: "error" });
+        toast({ title: tr("That is not there any more."), tone: "error" });
       });
   }, [vibeParam, shelf, vibes.isLoading, toast]);
 
@@ -915,7 +916,7 @@ export function DropsPage() {
   return (
     <div className="pb-[calc(88px+env(safe-area-inset-bottom,0px))] md:pb-28">
       <PageHeader
-        title="Drops"
+        title={tr("Drops")}
         subtitle="The room you keep"
         width="max-w-[1240px] md:ps-[50px]"
         actions={
@@ -923,8 +924,8 @@ export function DropsPage() {
             <Link
               to="/app/alerts"
               className="inline-flex size-10 flex-none items-center justify-center rounded-full text-dim transition-colors hover:bg-ink-6 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              aria-label="Notices"
-              title="Notices"
+              aria-label={tr("Notices")}
+              title={tr("Notices")}
             >
               <Bell className="size-5" />
             </Link>
@@ -935,14 +936,14 @@ export function DropsPage() {
               className="min-h-9"
               aria-haspopup="dialog"
             >
-              Create
+              {tr("Create")}
             </Button>
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
               className="inline-flex size-10 flex-none items-center justify-center rounded-full text-dim transition-colors hover:bg-ink-6 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-              aria-label="More"
-              title="More"
+              aria-label={tr("More")}
+              title={tr("More")}
             >
               <MoreVertical className="size-5" />
             </button>
@@ -957,7 +958,7 @@ export function DropsPage() {
               <section aria-labelledby="drops-vibe-heading" className="mb-2">
                 <SectionHead
                   id="drops-vibe-heading"
-                  title="Vibes"
+                  title={tr("Vibes")}
                   action={rail[0] ? "See all" : undefined}
                   onAction={rail[0] ? () => openVibe(rail[0]) : undefined}
                 />
@@ -1016,14 +1017,14 @@ export function DropsPage() {
                   action={
                     <div className="flex gap-2">
                       <Button onClick={() => navigate("/app/search")}>
-                        Find people
+                        {tr("Find people")}
                       </Button>
                       <Button
                         variant="secondary"
                         icon={<Plus className="size-4" />}
                         onClick={() => openComposer("drop")}
                       >
-                        Post something
+                        {tr("Post something")}
                       </Button>
                     </div>
                   }
@@ -1061,13 +1062,13 @@ export function DropsPage() {
                         {vibes.isFetchingNextPage ? (
                           <span
                             className="size-5 animate-spin rounded-full border-2 border-accent border-t-transparent"
-                            aria-label="Loading more clips"
+                            aria-label={tr("Loading more clips")}
                           />
                         ) : null}
                       </div>
                     ) : (
                       <p className="py-6 text-center text-[12px] text-dim">
-                        That is everything for now
+                        {tr("That is everything for now")}
                       </p>
                     )
                   ) : feed.hasNextPage ? (
@@ -1075,13 +1076,13 @@ export function DropsPage() {
                       {feed.isFetchingNextPage ? (
                         <span
                           className="size-5 animate-spin rounded-full border-2 border-accent border-t-transparent"
-                          aria-label="Loading more drops"
+                          aria-label={tr("Loading more drops")}
                         />
                       ) : null}
                     </div>
                   ) : (
                     <p className="py-6 text-center text-[12px] text-dim">
-                      You have seen the whole feed
+                      {tr("You have seen the whole feed")}
                     </p>
                   )}
                 </div>
@@ -1095,7 +1096,7 @@ export function DropsPage() {
       <Modal
         open={createOpen}
         onClose={() => setCreateOpen(false)}
-        title="Create"
+        title={tr("Create")}
         description="Put something up."
         size="sm"
       >
@@ -1169,7 +1170,7 @@ export function DropsPage() {
       <Modal
         open={menuOpen}
         onClose={() => setMenuOpen(false)}
-        title="More"
+        title={tr("More")}
         size="sm"
       >
         <div className="pb-2">

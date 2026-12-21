@@ -31,6 +31,7 @@ import { ago, count } from "@/utils/format";
 import { cn } from "@/utils/cn";
 import { errorMessage } from "@/utils/errors";
 import type { Comment, Drop } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 export function WatchComments({ drop }: { drop: Drop }) {
   const base = dropBase(drop);
@@ -159,7 +160,7 @@ export function WatchComments({ drop }: { drop: Drop }) {
       await queryClient.invalidateQueries({ queryKey: key });
     } catch (error) {
       toast({
-        title: "That reply did not send",
+        title: tr("That reply did not send"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -178,7 +179,7 @@ export function WatchComments({ drop }: { drop: Drop }) {
       await queryClient.invalidateQueries({ queryKey: key });
     } catch (error) {
       toast({
-        title: "That comment did not send",
+        title: tr("That comment did not send"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -201,7 +202,7 @@ export function WatchComments({ drop }: { drop: Drop }) {
       await queryClient.invalidateQueries({ queryKey: key });
     } catch (error) {
       toast({
-        title: "That did not save",
+        title: tr("That did not save"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -219,7 +220,7 @@ export function WatchComments({ drop }: { drop: Drop }) {
       await queryClient.invalidateQueries({ queryKey: key });
     } catch (error) {
       toast({
-        title: "That did not come down",
+        title: tr("That did not come down"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -231,7 +232,7 @@ export function WatchComments({ drop }: { drop: Drop }) {
   const total = drop.comments ?? threads.length;
 
   return (
-    <section aria-label="Comments" className="mt-6 border-t border-line pt-4">
+    <section aria-label={tr("Comments")} className="mt-6 border-t border-line pt-4">
       <h2 className="text-[16px] font-semibold tabular-nums">
         {count(total)} {total === 1 ? "comment" : "comments"}
       </h2>
@@ -249,9 +250,9 @@ export function WatchComments({ drop }: { drop: Drop }) {
             ref={field}
             value={body}
             onChange={(event) => setBody(event.target.value)}
-            placeholder="Add a comment"
-            aria-label="Add a comment"
-            title="Add a comment"
+            placeholder={tr("Add a comment")}
+            aria-label={tr("Add a comment")}
+            title={tr("Add a comment")}
             className="h-10 w-full border-b border-line bg-transparent text-[14px] text-ink outline-none transition-colors placeholder:text-dim focus:border-ink"
           />
           {body.trim() ? (
@@ -264,14 +265,14 @@ export function WatchComments({ drop }: { drop: Drop }) {
                 }}
                 className="h-8 rounded-full px-3 text-[13px] font-medium text-dim transition-colors hover:bg-ink-6 hover:text-ink"
               >
-                <span className="relative -top-[1px]">Cancel</span>
+                <span className="relative -top-[1px]">{tr("Cancel")}</span>
               </button>
               <button
                 type="submit"
                 disabled={sending}
                 className="h-8 rounded-full bg-accent px-3.5 text-[13px] font-semibold text-on-accent transition-[filter] hover:brightness-105 disabled:opacity-50"
               >
-                <span className="relative -top-[1px]">Comment</span>
+                <span className="relative -top-[1px]">{tr("Comment")}</span>
               </button>
             </div>
           ) : null}
@@ -292,18 +293,18 @@ export function WatchComments({ drop }: { drop: Drop }) {
         </div>
       ) : list.isError ? (
         <p className="mt-6 text-[13px] text-dim">
-          Comments could not be loaded.{" "}
+          {tr("Comments could not be loaded.")}{" "}
           <button
             type="button"
             onClick={() => void list.refetch()}
             className="font-medium text-accent"
           >
-            Try again
+            {tr("Try again")}
           </button>
         </p>
       ) : !threads.length ? (
         <p className="mt-5 text-[13px] text-dim">
-          No comments yet. Start the conversation.
+          {tr("No comments yet. Start the conversation.")}
         </p>
       ) : (
         <div className="mt-5 space-y-1">
@@ -341,7 +342,7 @@ export function WatchComments({ drop }: { drop: Drop }) {
                           onClick={stopReplying}
                           className="h-8 rounded-full px-3 text-[13px] font-medium text-dim transition-colors hover:bg-ink-6 hover:text-ink"
                         >
-                          <span className="relative -top-[1px]">Cancel</span>
+                          <span className="relative -top-[1px]">{tr("Cancel")}</span>
                         </button>
                         <button
                           type="submit"
@@ -369,13 +370,13 @@ export function WatchComments({ drop }: { drop: Drop }) {
                 type="button"
                 className="absolute inset-0 bg-transparent"
                 onClick={closeMenu}
-                aria-label="Close"
-                title="Close"
+                aria-label={tr("Close")}
+                title={tr("Close")}
                 tabIndex={-1}
               />
               <div
                 role="menu"
-                aria-label="Comment options"
+                aria-label={tr("Comment options")}
                 style={{
                   top: menuPos.top,
                   left: menuPos.left,
@@ -396,7 +397,7 @@ export function WatchComments({ drop }: { drop: Drop }) {
                       className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-[13px] font-medium text-ink transition-colors hover:bg-ink-6"
                     >
                       <Pencil className="size-4 text-dim" aria-hidden />
-                      Edit
+                      {tr("Edit")}
                     </button>
                     <button
                       type="button"
@@ -408,7 +409,7 @@ export function WatchComments({ drop }: { drop: Drop }) {
                       className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-[13px] font-medium text-ink transition-colors hover:bg-ink-6"
                     >
                       <Delete className="size-4 text-dim" aria-hidden />
-                      Remove
+                      {tr("Remove")}
                     </button>
                   </>
                 ) : (
@@ -423,7 +424,7 @@ export function WatchComments({ drop }: { drop: Drop }) {
                       className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 text-left text-[13px] font-medium text-ink transition-colors hover:bg-ink-6"
                     >
                       <UserRound className="size-4 text-dim" aria-hidden />
-                      About this account
+                      {tr("About this account")}
                     </button>
                     <button
                       type="button"
@@ -437,7 +438,7 @@ export function WatchComments({ drop }: { drop: Drop }) {
                       <Flag className="mt-0.5 size-4 shrink-0 text-dim" aria-hidden />
                       <span className="min-w-0 flex-1">
                         <span className="block text-[13px] font-medium text-ink">
-                          Report this comment
+                          {tr("Report this comment")}
                         </span>
                         <span className="mt-0.5 block text-[11px] leading-[1.3] text-dim">
                           {`A moderator looks at it. ${menuFor.author.name?.split(" ")[0] || menuFor.author.username} is not told.`}
@@ -468,7 +469,7 @@ export function WatchComments({ drop }: { drop: Drop }) {
       <Modal
         open={Boolean(editing)}
         onClose={() => setEditing(null)}
-        title="Edit"
+        title={tr("Edit")}
         size="sm"
         footer={
           <div className="flex justify-end gap-2">
@@ -477,7 +478,7 @@ export function WatchComments({ drop }: { drop: Drop }) {
               className="inline-flex min-h-9 items-center justify-center rounded-lg border border-line bg-card px-4 text-[13.5px] font-bold text-ink transition hover:bg-ink-5"
               onClick={() => setEditing(null)}
             >
-              <span className="relative -top-[1px]">Cancel</span>
+              <span className="relative -top-[1px]">{tr("Cancel")}</span>
             </button>
             <button
               type="button"
@@ -499,9 +500,9 @@ export function WatchComments({ drop }: { drop: Drop }) {
             maxLength={1000}
             rows={3}
             className="min-h-[96px] w-full resize-y rounded-control border border-line bg-card px-4 py-3 text-[14px] text-ink outline-none transition-[border-color,box-shadow] placeholder:text-dim focus:border-accent focus:outline-none"
-            aria-label="Reword your comment"
-            title="Reword your comment"
-            placeholder="Say something"
+            aria-label={tr("Reword your comment")}
+            title={tr("Reword your comment")}
+            placeholder={tr("Say something")}
           />
         </div>
       </Modal>
@@ -510,7 +511,7 @@ export function WatchComments({ drop }: { drop: Drop }) {
         open={Boolean(removing)}
         onClose={() => setRemoving(null)}
         onConfirm={() => void removeComment()}
-        title="Remove this comment?"
+        title={tr("Remove this comment?")}
         body="It goes away for everybody."
         confirmLabel="Remove"
         destructive
@@ -594,8 +595,8 @@ function CommentLine({
             type="button"
             onClick={() => void tap()}
             aria-pressed={liked}
-            aria-label="Felt"
-            title="Felt"
+            aria-label={tr("Felt")}
+            title={tr("Felt")}
             className={cn(
               "inline-flex h-7 items-center gap-1.5 rounded-full px-2 text-[12px] tabular-nums text-dim transition-colors hover:bg-ink-6 hover:text-ink",
               liked && "text-accent hover:text-accent",
@@ -612,13 +613,13 @@ function CommentLine({
             className="inline-flex h-7 items-center gap-1.5 rounded-full px-2 text-[12px] text-dim transition-colors hover:bg-ink-6 hover:text-ink"
           >
             <Reply className="size-4" aria-hidden />
-            <span className="relative">Reply</span>
+            <span className="relative">{tr("Reply")}</span>
           </button>
           <button
             type="button"
             onClick={onMenu}
-            aria-label="Comment options"
-            title="Comment options"
+            aria-label={tr("Comment options")}
+            title={tr("Comment options")}
             className="inline-flex size-7 items-center justify-center rounded-full text-dim transition-colors hover:bg-ink-6 hover:text-ink"
           >
             <MoreVertical className="size-4" aria-hidden />

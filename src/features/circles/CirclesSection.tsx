@@ -20,6 +20,7 @@ import {
   StatusLine,
   TaskLine,
 } from "./parts";
+import { tr } from "@/i18n/live";
 
 /**
  * Circles — the section under the Moments rail.
@@ -90,7 +91,7 @@ export function CirclesSection() {
   return (
     <section className="mt-3">
       <div className="flex items-center gap-2.5 pb-3 pl-[18px] pr-3">
-        <h2 className="text-[19px] font-extrabold">Circles</h2>
+        <h2 className="text-[19px] font-extrabold">{tr("Circles")}</h2>
         {circles.length === 0 ? (
           // The month, not the run, while nothing is picked: "October" is what
           // the choosing is for, and a flame beside an empty section is a flame
@@ -108,8 +109,8 @@ export function CirclesSection() {
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            title="Pick another interest"
-            aria-label="Pick another interest"
+            title={tr("Pick another interest")}
+            aria-label={tr("Pick another interest")}
             className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
           >
             <Plus className="size-[18px]" />
@@ -126,18 +127,17 @@ export function CirclesSection() {
           <div className="rounded-[20px] border border-line bg-card p-4 pt-[18px]">
             <p className="flex items-center gap-2.5 text-[16.5px] font-extrabold">
               <UsersRound className="size-[22px] text-accent" aria-hidden />
-              Find your people
+              {tr("Find your people")}
             </p>
             <p className="mt-2 text-[13.5px] leading-[1.35] text-dim">
-              Pick what you are into. You land in a circle of fifty who chose the same thing, and
-              every day it gets one small task to answer. Best take goes to the top.
+              {tr("Pick what you are into. You land in a circle of fifty who chose the same thing, and every day it gets one small task to answer. Best take goes to the top.")}
             </p>
             <button
               type="button"
               onClick={() => setPickerOpen(true)}
               className="inline-flex select-none items-center justify-center gap-2 px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-transparent bg-accent text-on-accent hover:[&:not(:disabled)]:brightness-105 mt-3.5 min-h-[46px] w-full rounded-[14px] text-[13px]"
             >
-              Pick your interests
+              {tr("Pick your interests")}
             </button>
             {mine.isError ? (
               <p className="mt-2.5 text-[12.5px] text-dim">{errorMessage(mine.error)}</p>
@@ -259,7 +259,7 @@ function CircleCard({
             ))}
             {day.count > peek.length ? (
               <p className="px-4 pb-3 pt-0.5 text-[12.5px] font-bold text-accent">
-                See all {count(day.count)} takes
+                {tr("See all")} {count(day.count)} {tr("takes")}
               </p>
             ) : (
               <span className="block h-2.5" />
@@ -331,7 +331,7 @@ function InterestPicker({
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Your interests" size="md">
+    <Modal open={open} onClose={onClose} title={tr("Your interests")} size="md">
       <div className="px-4 pb-4">
         <p className="text-[13.5px] leading-[1.35] text-dim">
           {picked >= maxPicks

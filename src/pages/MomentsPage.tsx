@@ -40,6 +40,7 @@ import { useToast } from "@/hooks/useToast";
 import { momentsService } from "@/services/moments.service";
 import { Modal } from "@/components/overlays/Modal";
 import type { Moment, TrayMoment, UserCard } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 const HOLD_MS = 480;
 
@@ -80,8 +81,8 @@ function MinePanel({
       <button
         type="button"
         onClick={onAdd}
-        aria-label="Add your moment"
-        title="Add your moment"
+        aria-label={tr("Add your moment")}
+        title={tr("Add your moment")}
         className="group relative flex h-full w-full flex-col items-center justify-center gap-5 overflow-hidden rounded-[16px] border border-dashed border-[color-mix(in_srgb,var(--accent)_30%,transparent)] bg-[color-mix(in_srgb,var(--accent)_2.5%,var(--card))] px-5 text-center transition-[background-color,transform] duration-300 ease-out-soft hover:bg-[color-mix(in_srgb,var(--accent)_5%,var(--card))] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       >
         <span
@@ -199,11 +200,11 @@ function MinePanel({
         </span>
         <span className="relative flex flex-col items-center gap-1.5">
           <span className="text-[18px] font-bold tracking-[-0.3px] text-ink">
-            Add your moment
+            {tr("Add your moment")}
           </span>
           <span className="flex flex-col text-[12.5px] leading-[1.5] text-dim">
-            <span>A picture, a clip or a note.</span>
-            <span>It stays up for a day.</span>
+            <span>{tr("A picture, a clip or a note.")}</span>
+            <span>{tr("It stays up for a day.")}</span>
           </span>
         </span>
       </button>
@@ -213,7 +214,7 @@ function MinePanel({
           onClick={onOpen}
           className="absolute right-3.5 top-3.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] px-3 py-1.5 text-[11.5px] font-semibold tabular-nums text-ink backdrop-blur-sm transition hover:bg-[color-mix(in_srgb,var(--ink)_12%,transparent)]"
         >
-          View yours · {count}
+          {tr("View yours ·")} {count}
         </button>
       ) : null}
     </div>
@@ -405,7 +406,7 @@ function MomentRail({
   return (
     <section className="pt-3">
       <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1 mb-2">
-        <h2 className="text-[15px] font-semibold tracking-[-0.2px]">Up now</h2>
+        <h2 className="text-[15px] font-semibold tracking-[-0.2px]">{tr("Up now")}</h2>
         {others.length ? (
           <p className="text-[12px] tabular-nums text-dim">
             {unseen
@@ -519,7 +520,7 @@ export function MomentsPage() {
         );
         if (!memory) {
           toast({
-            title: "That Memory is no longer on your shelf",
+            title: tr("That Memory is no longer on your shelf"),
             tone: "info",
           });
           return;
@@ -533,14 +534,14 @@ export function MomentsPage() {
         }
         if (memory.sensitive && !memory.openable) {
           toast({
-            title: "This is sensitive content you cannot open.",
+            title: tr("This is sensitive content you cannot open."),
             tone: "error",
           });
           return;
         }
         if (!(memory.items ?? []).length) {
           toast({
-            title: "There is nothing left on this shelf.",
+            title: tr("There is nothing left on this shelf."),
             tone: "info",
           });
           return;
@@ -553,7 +554,7 @@ export function MomentsPage() {
       })
       .catch((error) => {
         toast({
-          title: "Could not open that Memory",
+          title: tr("Could not open that Memory"),
           description: errorMessage(error),
           tone: "error",
         });
@@ -617,14 +618,14 @@ export function MomentsPage() {
     try {
       const response = await momentsService.byUser(username);
       if (!response.moments?.length) {
-        toast({ title: "That moment has already gone", tone: "info" });
+        toast({ title: tr("That moment has already gone"), tone: "info" });
         void tray.refetch();
         return;
       }
       setViewer({ moments: response.moments, startId: row.id });
     } catch (error) {
       toast({
-        title: "Could not open that moment",
+        title: tr("Could not open that moment"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -649,7 +650,7 @@ export function MomentsPage() {
       refreshMoments();
     } catch (error) {
       toast({
-        title: "Could not reach that",
+        title: tr("Could not reach that"),
         description: errorMessage(error),
         tone: "error",
       });
@@ -690,7 +691,7 @@ export function MomentsPage() {
       })
       .catch((error) => {
         toast({
-          title: "That moment is not there any more",
+          title: tr("That moment is not there any more"),
           description: errorMessage(error),
           tone: "error",
         });
@@ -722,11 +723,11 @@ export function MomentsPage() {
       .then((response) => {
         if (response.moments?.length)
           setViewer({ moments: response.moments, startId: row?.id });
-        else toast({ title: "Nothing is up right now", tone: "info" });
+        else toast({ title: tr("Nothing is up right now"), tone: "info" });
       })
       .catch((error) => {
         toast({
-          title: "Could not open those moments",
+          title: tr("Could not open those moments"),
           description: errorMessage(error),
           tone: "error",
         });
@@ -737,15 +738,15 @@ export function MomentsPage() {
   return (
     <div className="pb-[calc(92px+env(safe-area-inset-bottom,0px))] md:pb-24">
       <PageHeader
-        title="Moments"
+        title={tr("Moments")}
         actions={
           <>
             <button
               type="button"
               className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
               onClick={() => setPollOpen(true)}
-              title="Ask a poll"
-              aria-label="Ask a poll"
+              title={tr("Ask a poll")}
+              aria-label={tr("Ask a poll")}
             >
               <BarChart3 className="size-[18px]" />
             </button>
@@ -753,8 +754,8 @@ export function MomentsPage() {
               type="button"
               className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
               onClick={() => setTextOpen(true)}
-              title="Write a note"
-              aria-label="Write a note"
+              title={tr("Write a note")}
+              aria-label={tr("Write a note")}
             >
               <PenLine className="size-[18px]" />
             </button>
@@ -762,8 +763,8 @@ export function MomentsPage() {
               type="button"
               className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
               onClick={openAdd}
-              title="Add to your moments"
-              aria-label="Add to your moments"
+              title={tr("Add to your moments")}
+              aria-label={tr("Add to your moments")}
             >
               <ImagePlus className="size-[18px]" />
             </button>
@@ -808,7 +809,7 @@ export function MomentsPage() {
                   variant="secondary"
                   onClick={() => void tray.refetch()}
                 >
-                  Try again
+                  {tr("Try again")}
                 </Button>
               ) : (
                 <Button
@@ -816,7 +817,7 @@ export function MomentsPage() {
                   icon={<Plus className="size-4" aria-hidden />}
                   onClick={openAdd}
                 >
-                  Add to your moments
+                  {tr("Add to your moments")}
                 </Button>
               )}
             </div>

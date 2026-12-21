@@ -12,6 +12,7 @@ import { usePlayer } from "@/hooks/usePlayer";
 import { useToast } from "@/hooks/useToast";
 import type { AudioCreator, AudioRow, Drop, Playlist, Track } from "@/types/api";
 import { CoverArt, coverTone, seedOf, trackIsPodcast, trackLine, trackUnder } from "./parts";
+import { tr } from "@/i18n/live";
 
 /**
  * The pieces every Wave surface draws, ported from the phone's
@@ -135,7 +136,7 @@ export function LikeButton({
     } catch (error) {
       setLiked(before);
       toast({
-        title: "That could not be saved",
+        title: tr("That could not be saved"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -391,8 +392,8 @@ export function NewPlaylistCard({ onClick }: { onClick: () => void }) {
       <span className="flex h-[132px] w-[132px] items-center justify-center rounded-[26px] border border-[color-mix(in_srgb,var(--ink)_16%,transparent)] bg-[color-mix(in_srgb,var(--ink)_6%,transparent)]">
         <Plus className="size-10" aria-hidden />
       </span>
-      <span className="mt-2 block truncate text-[13px] font-bold">New playlist</span>
-      <span className="block truncate text-[11px] text-dim">Name it and pick a picture</span>
+      <span className="mt-2 block truncate text-[13px] font-bold">{tr("New playlist")}</span>
+      <span className="block truncate text-[11px] text-dim">{tr("Name it and pick a picture")}</span>
     </button>
   );
 }

@@ -1,5 +1,6 @@
 import { BadgeCheck } from "lucide-react";
 import { cn } from "@/utils/cn";
+import { tr } from "@/i18n/live";
 
 /**
  * The verified mark, in one place.
@@ -21,7 +22,7 @@ export function VerifiedTick({ size = 14, className }: { size?: number; classNam
     <BadgeCheck
       className={cn("shrink-0 text-[#1D9BF0]", className)}
       style={{ width: size, height: size }}
-      aria-label="Verified"
+      aria-label={tr("Verified")}
     />
   );
 }

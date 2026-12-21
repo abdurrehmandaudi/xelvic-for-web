@@ -7,6 +7,7 @@ import { SensitiveVeil } from "@/features/drops/SensitiveVeil";
 import { useMediaUrl } from "@/hooks/useMediaUrl";
 import { useAuth } from "@/hooks/useAuth";
 import type { Asset, DropPreview } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 /**
  * Somebody else's post, drawn on their moment as the way in it is.
@@ -148,7 +149,7 @@ export function MomentDropCard({
                 <span className="block truncate text-[11px] text-dim">@{drop.author?.username}</span>
                 {drop.collab ? (
                   <span className="block truncate text-[11px] text-dim">
-                    with {(drop.collab.people ?? []).map((person) => person.name || person.username).join(", ")}
+                    {tr("with")} {(drop.collab.people ?? []).map((person) => person.name || person.username).join(", ")}
                   </span>
                 ) : null}
               </span>

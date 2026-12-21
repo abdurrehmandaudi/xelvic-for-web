@@ -19,7 +19,6 @@
 // "what have I got", which is the question every aisle is about to ask — and it
 // is one read of `/sparks/wallet/`, so the header and the tiles cannot disagree.
 
-import { useState } from "react";
 import { cn } from "@/utils/cn";
 import { DripView } from "./DripView";
 import { LogoShopView } from "./LogoShopView";
@@ -27,6 +26,7 @@ import { RewardsView } from "./RewardsView";
 import { SparkPurse } from "./parts";
 import { useMarketWallet } from "@/hooks/useMarketplace";
 import { ThemeShopView } from "./ThemeShopView";
+import { tr } from "@/i18n/live";
 
 /** Which of the four aisles the page opens on. See `ShopTab`. */
 export type MarketTab = "drip" | "themes" | "logos" | "rewards";
@@ -53,61 +53,57 @@ export function MarketPurse() {
 }
 
 /**
- * The strip itself. See the app's `TabBar`: the label is the indicator's width,
- * so the accent line sits under the word rather than across the whole third of
- * the page — and the words are 13.5 at w700 in both states, because a selected
- * tab that grew would move the strip under the thumb that chose it.
+ * The four aisles, as the header's own links.
+ *
+ * The same strip the app draws under the title — each label is the indicator's
+ * width, so the accent line sits under the word rather than across a quarter of
+ * the page — but drawn inside the page header rather than as a second bar
+ * beneath it.
  */
-export function MarketStrip({ tab, onTab }: { tab: MarketTab; onTab: (next: MarketTab) => void }) {
+export function MarketNav({ tab, onTab }: { tab: MarketTab; onTab: (next: MarketTab) => void }) {
   return (
-    <div className="sticky top-[64px] z-20 border-b border-line bg-[color-mix(in_srgb,var(--page)_92%,transparent)] backdrop-blur-xl">
-      <div className="flex justify-center">
-        {MARKET_TABS.map((aisle) => {
-          const on = tab === aisle.key;
-          return (
-            <button
-              key={aisle.key}
-              type="button"
-              onClick={() => onTab(aisle.key)}
-              aria-current={on ? "page" : undefined}
+    <nav aria-label={tr("Marketplace")} className="flex justify-center gap-0 md:gap-1">
+      {MARKET_TABS.map((aisle) => {
+        const on = tab === aisle.key;
+        return (
+          <button
+            key={aisle.key}
+            type="button"
+            onClick={() => onTab(aisle.key)}
+            aria-current={on ? "page" : undefined}
+            className={cn(
+              "relative px-4 py-2.5 text-[13.5px] font-semibold transition-colors duration-200 md:py-3",
+              on ? "text-ink" : "text-dim hover:text-ink",
+            )}
+          >
+            {aisle.label}
+            <span
               className={cn(
-                "relative px-4 py-3 text-[13.5px] font-bold transition",
-                on ? "text-ink" : "text-dim hover:text-ink",
+                "absolute inset-x-2 bottom-1 h-[2px] origin-center rounded-full bg-accent transition-transform duration-200 ease-out",
+                on ? "scale-x-100" : "scale-x-0",
               )}
-            >
-              {aisle.label}
-              {on ? <span className="absolute inset-x-1 bottom-0 h-[2px] rounded-full bg-accent" aria-hidden /> : null}
-            </button>
-          );
-        })}
-      </div>
-    </div>
+              aria-hidden
+            />
+          </button>
+        );
+      })}
+    </nav>
   );
 }
 
 /**
- * The page: the strip, and whichever aisle is under it.
+ * The page: whichever aisle is chosen under the header's links.
  *
- * `initialTab` is how a link that already names one thing — a logo, a theme, a
- * figure — lands on that shelf rather than on Drip: making somebody swipe is
- * asking them to find the thing the link was already about.
+ * The tab lives in `SettingsPage`, because the links that choose it are drawn
+ * in the page header rather than in a bar under it.
  */
-export function MarketplaceView({ initialTab = "drip" }: { initialTab?: MarketTab }) {
-  const [tab, setTab] = useState<MarketTab>(initialTab);
+export function MarketplaceView({ tab, item }: { tab: MarketTab; item?: string | null }) {
   return (
-    <div>
-      <MarketStrip tab={tab} onTab={setTab} />
-      <div className="px-4 py-4">
-        {/* One aisle at a time, and each mounts its own read of its own shelf
-            when it opens — the app's `TabBarView` keeps all three alive, but
-            there is nothing here worth keeping alive: a shelf is a fetch the
-            query cache already holds, and a tab switch is not a reason to
-            redraw two pages nobody is looking at. */}
-        {tab === "drip" ? <DripView /> : null}
-        {tab === "themes" ? <ThemeShopView /> : null}
-        {tab === "logos" ? <LogoShopView /> : null}
-        {tab === "rewards" ? <RewardsView /> : null}
-      </div>
+    <div key={tab} className="market-rise px-4 py-4 md:px-6">
+      {tab === "drip" ? <DripView /> : null}
+      {tab === "themes" ? <ThemeShopView key={item} initialKey={item} /> : null}
+      {tab === "logos" ? <LogoShopView key={item} initialKey={item} /> : null}
+      {tab === "rewards" ? <RewardsView /> : null}
     </div>
   );
 }

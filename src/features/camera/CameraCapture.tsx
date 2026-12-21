@@ -68,6 +68,7 @@ import {
   frameForMode,
   type EditorDoc,
 } from "./editorTypes";
+import { tr } from "@/i18n/live";
 
 const MAX_MS = 30_000;
 const LOOK_ORDER = [
@@ -773,7 +774,7 @@ export function CameraCapture({
   async function capturePhoto() {
     const element = videoRef.current;
     if (!element || !element.videoWidth || !element.videoHeight) {
-      toast({ title: "That picture could not be taken.", tone: "error" });
+      toast({ title: tr("That picture could not be taken."), tone: "error" });
       return;
     }
     if (
@@ -820,7 +821,7 @@ export function CameraCapture({
       canvas.height = height;
       const context = canvas.getContext("2d");
       if (!context) {
-        toast({ title: "That picture could not be taken.", tone: "error" });
+        toast({ title: tr("That picture could not be taken."), tone: "error" });
         return;
       }
       const filtered = canvasFilterSupported();
@@ -849,7 +850,7 @@ export function CameraCapture({
         canvas.toBlob(resolve, "image/jpeg", 0.92),
       );
       if (!blob) {
-        toast({ title: "That picture could not be taken.", tone: "error" });
+        toast({ title: tr("That picture could not be taken."), tone: "error" });
         return;
       }
       if (!aliveRef.current) return;
@@ -924,7 +925,7 @@ export function CameraCapture({
     if (!stream) return;
     if (!canRecord) {
       toast({
-        title: "This browser cannot record a video here.",
+        title: tr("This browser cannot record a video here."),
         tone: "error",
       });
       return;
@@ -982,7 +983,7 @@ export function CameraCapture({
         if (!context) {
           cleanup();
           toast({
-            title: "This browser cannot record a video here.",
+            title: tr("This browser cannot record a video here."),
             tone: "error",
           });
           return;
@@ -1020,14 +1021,14 @@ export function CameraCapture({
           outputStream = stream;
         } catch {
           toast({
-            title: "This browser cannot record a video here.",
+            title: tr("This browser cannot record a video here."),
             tone: "error",
           });
           return;
         }
       } else {
         toast({
-          title: "This browser cannot record a video here.",
+          title: tr("This browser cannot record a video here."),
           tone: "error",
         });
         return;
@@ -1057,7 +1058,7 @@ export function CameraCapture({
       setRecording(false);
       setElapsed(0);
       if (!blob.size) {
-        toast({ title: "That video could not be recorded.", tone: "error" });
+        toast({ title: tr("That video could not be recorded."), tone: "error" });
         return;
       }
       setFailure(null);
@@ -1142,7 +1143,7 @@ export function CameraCapture({
       cleanup();
       recorderRef.current = null;
       toast({
-        title: "This browser cannot record a video here.",
+        title: tr("This browser cannot record a video here."),
         tone: "error",
       });
       return;
@@ -1289,7 +1290,7 @@ export function CameraCapture({
     } catch (cause) {
       if (!aliveRef.current) return;
       toast({
-        title: "Could not find where you are",
+        title: tr("Could not find where you are"),
         description: errorMessage(cause),
         tone: "error",
       });
@@ -1817,7 +1818,7 @@ export function CameraCapture({
       editedFileRef.current = null;
       editedDocRef.current = null;
       toast({
-        title: "That edit did not save",
+        title: tr("That edit did not save"),
         description: errorMessage(cause),
         tone: "error",
       });
@@ -1841,10 +1842,10 @@ export function CameraCapture({
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast({ title: "Saved", tone: "success" });
+      toast({ title: tr("Saved"), tone: "success" });
     } catch (cause) {
       toast({
-        title: "That could not be saved",
+        title: tr("That could not be saved"),
         description: errorMessage(cause),
         tone: "error",
       });
@@ -1903,7 +1904,7 @@ export function CameraCapture({
       if (shot.kind === "video") item.muted = Boolean(doc?.audio) || muted;
       await momentsService.post({ items: [item] });
       if (!aliveRef.current) return;
-      toast({ title: "Your moment is up", tone: "success" });
+      toast({ title: tr("Your moment is up"), tone: "success" });
       onPosted?.();
       setEditorMode(null);
       setEditorDoc(null);
@@ -1915,7 +1916,7 @@ export function CameraCapture({
         : errorMessage(cause);
       setFailure(message);
       toast({
-        title: "That moment did not post",
+        title: tr("That moment did not post"),
         description: message,
         tone: "error",
       });
@@ -2023,7 +2024,7 @@ export function CameraCapture({
           );
           toast({
             title: `Sent to ${count} ${count === 1 ? "person" : "people"}.`,
-            description: "Some could not be reached.",
+            description: tr("Some could not be reached."),
             tone: "error",
           });
         }
@@ -2042,7 +2043,7 @@ export function CameraCapture({
         : errorMessage(cause);
       setFailure(message);
       toast({
-        title: "That spark did not send",
+        title: tr("That spark did not send"),
         description: message,
         tone: "error",
       });
@@ -2076,7 +2077,7 @@ export function CameraCapture({
     if (!file) return;
     const kind = kindOf(file);
     if (kind !== "image" && kind !== "video") {
-      toast({ title: "Pick a photo or a video.", tone: "error" });
+      toast({ title: tr("Pick a photo or a video."), tone: "error" });
       return;
     }
     setImporting(true);
@@ -2095,7 +2096,7 @@ export function CameraCapture({
       });
     } catch {
       if (aliveRef.current) {
-        toast({ title: "That file could not be opened.", tone: "error" });
+        toast({ title: tr("That file could not be opened."), tone: "error" });
       }
     } finally {
       if (aliveRef.current) setImporting(false);
@@ -2174,7 +2175,7 @@ export function CameraCapture({
             top: `${overlayPositions.time.y * 100}%`,
             transform: "translate(-50%, -50%)",
           }}
-          aria-label="Drag time" title="Drag time"
+          aria-label={tr("Drag time")} title={tr("Drag time")}
         >
           {timeSticker}
         </button>
@@ -2193,7 +2194,7 @@ export function CameraCapture({
             top: `${overlayPositions.place.y * 100}%`,
             transform: "translate(-50%, -50%)",
           }}
-          aria-label="Drag place" title="Drag place"
+          aria-label={tr("Drag place")} title={tr("Drag place")}
         >
           <MapPin className="size-4 shrink-0 text-accent" />
           <span className="truncate">{place}</span>
@@ -2224,7 +2225,7 @@ export function CameraCapture({
             color: textColor,
             fontFamily: activeFont.css,
           }}
-          aria-label="Drag text" title="Drag text"
+          aria-label={tr("Drag text")} title={tr("Drag text")}
         >
           {text}
         </button>
@@ -2246,7 +2247,7 @@ export function CameraCapture({
             top: `${overlayPositions.prompt.y * 100}%`,
             transform: "translate(-50%, -50%)",
           }}
-          aria-label="Drag prompt" title="Drag prompt"
+          aria-label={tr("Drag prompt")} title={tr("Drag prompt")}
         >
           <span className="absolute left-1/2 top-4 -translate-x-1/2 text-[17px] text-white">
             ♥
@@ -2322,7 +2323,7 @@ export function CameraCapture({
               type="button"
               onClick={close}
               className="pointer-events-auto flex size-10 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-md transition hover:bg-black/60"
-              aria-label="Close camera" title="Close camera"
+              aria-label={tr("Close camera")} title={tr("Close camera")}
             >
               <X className="size-5" />
             </button>
@@ -2419,7 +2420,7 @@ export function CameraCapture({
 
           <aside
             role="group"
-            aria-label="Timer"
+            aria-label={tr("Timer")}
             className="absolute left-1 top-[12%] z-30 flex flex-col items-center gap-1 rounded-[22px] bg-black/40 p-1 backdrop-blur-md"
           >
             <span className="flex size-8 items-center justify-center text-white/60" aria-hidden>
@@ -2451,7 +2452,7 @@ export function CameraCapture({
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3 bg-black/60">
             <Spinner className="size-8 text-white" />
             <p className="text-[11px] font-semibold text-white/60">
-              Opening the camera...
+              {tr("Opening the camera...")}
             </p>
           </div>
         ) : null}
@@ -2462,7 +2463,7 @@ export function CameraCapture({
               <CameraOff className="size-6 text-white/70" />
             </span>
             <p className="text-[14px] font-extrabold">
-              Could not open the camera
+              {tr("Could not open the camera")}
             </p>
             <p className="max-w-[280px] text-[11px] leading-5 text-white/60">
               {cameraError}
@@ -2473,14 +2474,14 @@ export function CameraCapture({
                 onClick={close}
                 className="rounded-full border border-white/20 px-4 py-2 text-[11px] font-bold text-white/80"
               >
-                Go back
+                {tr("Go back")}
               </button>
               <button
                 type="button"
                 onClick={retry}
                 className="rounded-full bg-white px-4 py-2 text-[11px] font-extrabold text-black"
               >
-                Try again
+                {tr("Try again")}
               </button>
             </div>
           </div>
@@ -2493,7 +2494,7 @@ export function CameraCapture({
           >
             <span className="size-2 animate-pulse rounded-full bg-red-500" />
             <span className="text-[10px] font-extrabold tracking-wide text-white/90">
-              REC
+              {tr("REC")}
             </span>
             <span className="text-[10px] font-bold tabular-nums text-white/70">
               {formatDuration(elapsed)} / {formatDuration(MAX_MS)}
@@ -2592,8 +2593,8 @@ export function CameraCapture({
                       !ready || recording || capturing || uploading || importing
                     }
                     className="flex size-12 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur transition hover:bg-white/20 disabled:opacity-40"
-                    aria-label="Open gallery"
-                    title="Gallery"
+                    aria-label={tr("Open gallery")}
+                    title={tr("Gallery")}
                   >
                     <ImageIcon className="size-5" />
                   </button>
@@ -2652,8 +2653,8 @@ export function CameraCapture({
                       !ready || recording || capturing || uploading || importing
                     }
                     className="flex size-12 items-center justify-center rounded-full border border-white/20 bg-white/10 text-white backdrop-blur transition hover:bg-white/20 disabled:opacity-40"
-                    aria-label="Switch camera"
-                    title="Flip"
+                    aria-label={tr("Switch camera")}
+                    title={tr("Flip")}
                   >
                     <SwitchCamera className="size-5" />
                   </button>
@@ -2677,7 +2678,7 @@ export function CameraCapture({
             aria-live="polite"
           >
             <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-white/70">
-              Get ready
+              {tr("Get ready")}
             </p>
             <p className="flex size-28 items-center justify-center rounded-full border-4 border-white/30 text-[64px] font-extrabold tabular-nums text-white">
               {countdown}
@@ -2687,7 +2688,7 @@ export function CameraCapture({
               onClick={cancelCountdown}
               className="rounded-full border border-white/25 px-4 py-2 text-[11px] font-bold text-white/80 transition hover:bg-white/10"
             >
-              Cancel
+              {tr("Cancel")}
             </button>
           </div>
         ) : null}
@@ -2703,7 +2704,7 @@ export function CameraCapture({
                   playsInline
                   muted={muted}
                   className="absolute inset-0 size-full object-cover"
-                  aria-label="Your video"
+                  aria-label={tr("Your video")}
                 />
               ) : (
                 <img
@@ -2722,7 +2723,7 @@ export function CameraCapture({
               type="button"
               onClick={discard}
               className="absolute left-4 top-[max(12px,env(safe-area-inset-top))] z-40 flex size-12 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur"
-              aria-label="Retake" title="Retake"
+              aria-label={tr("Retake")} title={tr("Retake")}
             >
               <ArrowLeft className="size-6" />
             </button>
@@ -2762,7 +2763,7 @@ export function CameraCapture({
                 onClick={() => void openSendSheet()}
                 disabled={uploading || rendering}
                 className="flex flex-col items-center gap-1.5 text-[10px] font-extrabold text-white disabled:opacity-40"
-                aria-label="Send spark" title="Send spark"
+                aria-label={tr("Send spark")} title={tr("Send spark")}
               >
                 <span className="flex size-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg">
                   <ArrowUp className="size-7" />
@@ -2774,7 +2775,7 @@ export function CameraCapture({
               <div className="absolute inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/55 text-white backdrop-blur-sm">
                 <Spinner className="size-8 text-white" />
                 <p className="text-[12px] font-extrabold">
-                  Finishing your edit
+                  {tr("Finishing your edit")}
                 </p>
               </div>
             ) : null}
@@ -2831,7 +2832,7 @@ export function CameraCapture({
                   setToolSheet(null);
                 }}
                 className="pointer-events-auto absolute right-4 top-[max(12px,env(safe-area-inset-top))] flex size-11 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur"
-                aria-label="Remove prompt" title="Remove prompt"
+                aria-label={tr("Remove prompt")} title={tr("Remove prompt")}
               >
                 <Trash2 className="size-6" />
               </button>
@@ -2844,13 +2845,13 @@ export function CameraCapture({
                 <div className="mb-5 flex items-center justify-between">
                   <h2 className="flex items-center gap-2 text-[19px] font-black">
                     <MapPin className="size-5 text-accent" />
-                    Place
+                    {tr("Place")}
                   </h2>
                   <button
                     type="button"
                     onClick={() => setToolSheet(null)}
                     className="flex size-9 items-center justify-center rounded-full text-dim hover:bg-surface-2"
-                    aria-label="Close" title="Close"
+                    aria-label={tr("Close")} title={tr("Close")}
                   >
                     <X className="size-6" />
                   </button>
@@ -2860,7 +2861,7 @@ export function CameraCapture({
                   <input
                     value={placeDraft}
                     onChange={(event) => setPlaceDraft(event.target.value)}
-                    placeholder="Search a hotel, a street, a city…"
+                    placeholder={tr("Search a hotel, a street, a city…")}
                     className="h-12 min-w-0 flex-1 bg-transparent text-[15px] font-semibold text-ink outline-none placeholder:text-dim"
                     autoFocus
                   />
@@ -2869,7 +2870,7 @@ export function CameraCapture({
                   {findingPlace ? (
                     <p className="flex items-center gap-3 px-1 py-3 text-[14px] font-extrabold">
                       <Spinner className="size-5 text-accent" />
-                      Finding where you are…
+                      {tr("Finding where you are…")}
                     </p>
                   ) : null}
                   {!findingPlace && currentPlace ? (
@@ -2886,7 +2887,7 @@ export function CameraCapture({
                           {currentPlace.label}
                         </span>
                         <span className="block truncate text-[11px] text-dim">
-                          Current location
+                          {tr("Current location")}
                         </span>
                       </span>
                     </button>
@@ -2894,7 +2895,7 @@ export function CameraCapture({
                   {placeSearching ? (
                     <p className="flex items-center gap-3 px-2 py-3 text-[12px] font-bold text-dim">
                       <Spinner className="size-4 text-accent" />
-                      Searching places…
+                      {tr("Searching places…")}
                     </p>
                   ) : null}
                   {!placeSearching &&
@@ -2927,7 +2928,7 @@ export function CameraCapture({
                       className="flex w-full items-center gap-3 rounded-2xl px-2 py-3 text-left font-extrabold hover:bg-surface-2"
                     >
                       <MapPin className="size-5 text-accent" />
-                      Use “{placeDraft.trim()}”
+                      {tr("Use “")}{placeDraft.trim()}”
                     </button>
                   ) : null}
                   {!findingPlace && !currentPlace ? (
@@ -2937,7 +2938,7 @@ export function CameraCapture({
                       className="flex w-full items-center gap-3 rounded-2xl px-2 py-3 text-left text-[13px] font-extrabold"
                     >
                       <MapPin className="size-5 text-accent" />
-                      Try current location again
+                      {tr("Try current location again")}
                     </button>
                   ) : null}
                   {place ? (
@@ -2950,7 +2951,7 @@ export function CameraCapture({
                       }}
                       className="w-full py-2.5 text-[12px] font-bold text-red-600 hover:bg-red-100 rounded-lg text-center hover:border-red-400 hover:border"
                     >
-                      Remove place
+                      {tr("Remove place")}
                     </button>
                   ) : null}
                 </div>
@@ -2962,7 +2963,7 @@ export function CameraCapture({
               >
                 {toolSheet === "prompt" ? (
                   <div className="mb-3 flex items-center gap-3">
-                    <h2 className="text-[16px] font-black">Prompt</h2>
+                    <h2 className="text-[16px] font-black">{tr("Prompt")}</h2>
                     <button
                       type="button"
                       onClick={nextPrompt}
@@ -2974,7 +2975,7 @@ export function CameraCapture({
                       type="button"
                       onClick={() => setToolSheet(null)}
                       className="ml-auto flex size-9 items-center justify-center rounded-full text-dim hover:bg-surface-2"
-                      aria-label="Close" title="Close"
+                      aria-label={tr("Close")} title={tr("Close")}
                     >
                       <X className="size-5" />
                     </button>
@@ -2983,12 +2984,12 @@ export function CameraCapture({
                 {toolSheet === "text" ? (
                   <>
                     <div className="mb-3 flex items-center gap-3">
-                      <h2 className="text-[16px] font-black">Text</h2>
+                      <h2 className="text-[16px] font-black">{tr("Text")}</h2>
                       <button
                         type="button"
                         onClick={() => setToolSheet(null)}
                         className="ml-auto flex size-9 items-center justify-center rounded-full text-dim hover:bg-surface-2"
-                        aria-label="Close text" title="Close text"
+                        aria-label={tr("Close text")} title={tr("Close text")}
                       >
                         <X className="size-5" />
                       </button>
@@ -2999,7 +3000,7 @@ export function CameraCapture({
                         setTextDraft(event.target.value);
                         setText(event.target.value.trim());
                       }}
-                      placeholder="Say something on it"
+                      placeholder={tr("Say something on it")}
                       maxLength={120}
                       rows={2}
                       className={cn(
@@ -3083,7 +3084,7 @@ export function CameraCapture({
                           )}
                           style={{ color: style.color, fontFamily: style.font }}
                         >
-                          Aa
+                          {tr("Aa")}
                         </button>
                       ))}
                     </div>
@@ -3113,17 +3114,17 @@ export function CameraCapture({
                     id="send-spark-title"
                     className="text-[19px] font-black leading-tight tracking-tight"
                   >
-                    Send spark
+                    {tr("Send spark")}
                   </h2>
                   <p className="mt-0.5 text-[11px] font-semibold text-dim">
-                    Once opened, it disappears.
+                    {tr("Once opened, it disappears.")}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSendOpen(false)}
                   className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-dim transition hover:text-ink active:scale-95"
-                  aria-label="Close" title="Close"
+                  aria-label={tr("Close")} title={tr("Close")}
                 >
                   <X className="size-5" />
                 </button>
@@ -3133,8 +3134,8 @@ export function CameraCapture({
                 <input
                   value={threadSearch}
                   onChange={(event) => setThreadSearch(event.target.value)}
-                  placeholder="Search people"
-                  aria-label="Search people" title="Search people"
+                  placeholder={tr("Search people")}
+                  aria-label={tr("Search people")} title={tr("Search people")}
                   className="min-w-0 flex-1 bg-transparent text-[13px] font-semibold text-ink outline-none placeholder:text-dim"
                   autoFocus
                 />
@@ -3143,7 +3144,7 @@ export function CameraCapture({
                     type="button"
                     onClick={() => setThreadSearch("")}
                     className="flex size-7 shrink-0 items-center justify-center rounded-full text-dim transition hover:bg-surface-3 hover:text-ink active:scale-95"
-                    aria-label="Clear search" title="Clear search"
+                    aria-label={tr("Clear search")} title={tr("Clear search")}
                   >
                     <X className="size-4" />
                   </button>
@@ -3153,14 +3154,14 @@ export function CameraCapture({
                 <div className="mx-5 mb-3 flex shrink-0 items-center justify-between">
                   <span className="flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-2.5 py-1 text-[10px] font-extrabold text-accent">
                     <FaCheck className="size-2.5" />
-                    {selectedThreads.size} selected
+                    {selectedThreads.size} {tr("selected")}
                   </span>
                   <button
                     type="button"
                     onClick={() => setSelectedThreads(new Set())}
                     className="text-[10px] font-extrabold text-dim transition hover:text-ink"
                   >
-                    Clear
+                    {tr("Clear")}
                   </button>
                 </div>
               ) : null}
@@ -3181,7 +3182,7 @@ export function CameraCapture({
                       <Search className="size-5" aria-hidden />
                     </span>
                     <p className="text-[12px] font-bold text-dim">
-                      No convos yet.
+                      {tr("No convos yet.")}
                     </p>
                   </div>
                 ) : null}
@@ -3189,7 +3190,7 @@ export function CameraCapture({
                   <>
                     <div className="mb-2 flex items-center justify-between">
                       <p className="text-[11px] font-extrabold text-dim">
-                        Recents
+                        {tr("Recents")}
                       </p>
                       <span className="text-[10px] font-bold text-dim">
                         {filteredThreads.length}
@@ -3290,7 +3291,7 @@ export function CameraCapture({
                 onClick={() => abortRef.current?.abort()}
                 className="rounded-full border border-white/25 px-4 py-1.5 text-[10.5px] font-bold text-white/80"
               >
-                Cancel upload
+                {tr("Cancel upload")}
               </button>
             ) : null}
           </div>

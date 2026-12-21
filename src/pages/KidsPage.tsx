@@ -50,6 +50,7 @@ import { SearchSuggest } from "@/features/videos/SearchSuggest";
 import { VibeViewer } from "@/features/drops/VibeViewer";
 import { Puzzle } from "lucide-react";
 import type { Drop } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 const VISITED_KEY = "xelvic.kids.visited";
 
@@ -431,7 +432,7 @@ export function KidsPage() {
                       openKid(drop);
                     }}
                     recentKey={STORAGE_KEYS.kidsSearches}
-                    placeholder="Search Kids"
+                    placeholder={tr("Search Kids")}
                     label="Search Kids"
                     titleOf={searchTitle}
                     authorOf={searchAuthor}
@@ -458,7 +459,7 @@ export function KidsPage() {
               ) : searchTrouble ? (
                 <KidsNote
                   icon={CloudOff}
-                  title="Could not reach the server."
+                  title={tr("Could not reach the server.")}
                   line={errorMessage(searchShelf.error ?? searchVibes.error)}
                 />
               ) : foundRows.length ? (
@@ -474,7 +475,7 @@ export function KidsPage() {
               ) : (
                 <KidsNote
                   icon={Search}
-                  title="Nothing matched that."
+                  title={tr("Nothing matched that.")}
                   line="Try another word."
                 />
               )}
@@ -501,20 +502,20 @@ export function KidsPage() {
               ) : allFailed ? (
                 <KidsNote
                   icon={CloudOff}
-                  title="Could not reach the server."
+                  title={tr("Could not reach the server.")}
                   line={errorMessage(shortsDrops.error ?? longDrops.error)}
                 />
               ) : allEmpty ? (
                 <KidsNote
                   icon={Smile}
-                  title="Nothing in Kids yet"
+                  title={tr("Nothing in Kids yet")}
                   line="Posts marked for kids show up here once they are rated all-ages"
                 />
               ) : (
                 <>
                   <section className="pt-5">
                     <KidsSectionHead
-                      title="Short Videos"
+                      title={tr("Short Videos")}
                       wash={LOOK.lemon}
                       mark={Zap}
                       onSeeAll={() => setShelf("shorts")}
@@ -539,14 +540,14 @@ export function KidsPage() {
                           color: LOOK.dim,
                         }}
                       >
-                        Nothing here yet. Try another shelf.
+                        {tr("Nothing here yet. Try another shelf.")}
                       </p>
                     )}
                   </section>
 
                   <section className="pt-5">
                     <KidsSectionHead
-                      title="Long Videos"
+                      title={tr("Long Videos")}
                       wash={LOOK.lilac}
                       mark={Tv}
                       onSeeAll={() => setShelf("long")}
@@ -570,7 +571,7 @@ export function KidsPage() {
                           color: LOOK.dim,
                         }}
                       >
-                        Nothing here yet. Try another shelf.
+                        {tr("Nothing here yet. Try another shelf.")}
                       </p>
                     )}
                   </section>
@@ -579,7 +580,7 @@ export function KidsPage() {
 
               <section className="pt-5">
                 <KidsSectionHead
-                  title="Fun Activities"
+                  title={tr("Fun Activities")}
                   wash={LOOK.mint}
                   mark={Puzzle}
                 />
@@ -605,7 +606,7 @@ export function KidsPage() {
                       className="mt-1 hidden text-[12.5px] font-semibold sm:block"
                       style={{ color: LOOK.dim }}
                     >
-                      Twelve games and a hundred levels to climb.
+                      {tr("Twelve games and a hundred levels to climb.")}
                     </p>
                   </div>
                   <div className="hidden shrink-0 sm:block">
@@ -614,7 +615,7 @@ export function KidsPage() {
                       background={LOOK.pink}
                       foreground={LOOK.card}
                     >
-                      Explore More
+                      {tr("Explore More")}
                     </KidsPillButton>
                   </div>
                 </div>
@@ -624,7 +625,7 @@ export function KidsPage() {
                     background={LOOK.pink}
                     foreground={LOOK.card}
                   >
-                    Explore More
+                    {tr("Explore More")}
                   </KidsPillButton>
                 </div>
               </section>
@@ -647,13 +648,13 @@ export function KidsPage() {
                 ) : shelfFailed ? (
                   <KidsNote
                     icon={CloudOff}
-                    title="Could not reach the server."
+                    title={tr("Could not reach the server.")}
                     line={errorMessage(drops.error ?? vibes.error)}
                   />
                 ) : shelfEmpty ? (
                   <KidsNote
                     icon={Smile}
-                    title="Nothing here yet. Try another shelf."
+                    title={tr("Nothing here yet. Try another shelf.")}
                   />
                 ) : (
                   <>
@@ -684,7 +685,7 @@ export function KidsPage() {
       <Modal
         open={bell}
         onClose={() => setBell(false)}
-        title="New in Kids"
+        title={tr("New in Kids")}
         size="sm"
       >
         <div className="max-h-[52vh] overflow-y-auto">
@@ -729,7 +730,7 @@ export function KidsPage() {
               className="py-8 text-center text-[13.5px]"
               style={{ color: LOOK.dim }}
             >
-              Nothing new since your last visit.
+              {tr("Nothing new since your last visit.")}
             </p>
           )}
         </div>

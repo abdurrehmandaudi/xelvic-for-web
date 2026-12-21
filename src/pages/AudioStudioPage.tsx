@@ -15,6 +15,7 @@ import {
   scoreText,
 } from "@/features/audio/studio";
 import { cn } from "@/utils/cn";
+import { tr } from "@/i18n/live";
 
 /**
  * The creator's own numbers — the app's `AudioStudioScreen`.
@@ -40,7 +41,7 @@ export function AudioStudioPage() {
     <button
       type="button"
       onClick={() => void studio.refetch()}
-      aria-label="Refresh" title="Refresh"
+      aria-label={tr("Refresh")} title={tr("Refresh")}
       className="inline-flex size-9 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
     >
       <RefreshCw
@@ -53,7 +54,7 @@ export function AudioStudioPage() {
   return (
     <div className="min-h-dvh pb-[calc(100px+env(safe-area-inset-bottom,0px))] md:pb-28">
       <PageHeader
-        title="Studio"
+        title={tr("Studio")}
         subtitle="The numbers on the Wave you made"
         back
         actions={refresh}
@@ -65,7 +66,7 @@ export function AudioStudioPage() {
         ) : studio.isError ? (
           <Blank
             icon={<CloudOff className="size-[46px]" />}
-            title="No answer"
+            title={tr("No answer")}
             line={errorMessage(studio.error)}
             action={
               <button
@@ -73,28 +74,28 @@ export function AudioStudioPage() {
                 className="mt-4 inline-flex h-10 items-center justify-center rounded-full border border-line bg-card px-4 text-[13px] font-semibold text-ink transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_4%,transparent)]"
                 onClick={() => void studio.refetch()}
               >
-                Try again
+                {tr("Try again")}
               </button>
             }
           />
         ) : !items.length ? (
           <Blank
             icon={<ChartLine className="size-[46px]" />}
-            title="Nothing of yours yet"
+            title={tr("Nothing of yours yet")}
             line="Put a sound up, or have a track of yours released, and its numbers are read here."
             action={
               <Link
                 to="/app/audio"
                 className="mt-4 inline-flex h-10 items-center justify-center rounded-full bg-accent px-4 text-[13px] font-semibold text-on-accent transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98]"
               >
-                Open Wave
+                {tr("Open Wave")}
               </Link>
             }
           />
         ) : (
           <>
             <div className="mt-3 flex items-baseline justify-between px-1">
-              <h2 className="text-[18px] font-semibold">Your Wave</h2>
+              <h2 className="text-[18px] font-semibold">{tr("Your Wave")}</h2>
               <span className="text-[12px] tabular-nums text-dim">
                 {items.length} {items.length === 1 ? "item" : "items"}
               </span>

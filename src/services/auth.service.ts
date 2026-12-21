@@ -48,6 +48,11 @@ export const authService = {
     return response.data;
   },
 
+  setPreviews: async (on: boolean): Promise<{ on: boolean }> => {
+    const response = await api.patch<{ on: boolean }>("/auth/me/previews/", { on });
+    return response.data;
+  },
+
   verifyContact: async (contact: string, password: string, code: string): Promise<Me> => {
     const response = await api.post<Me>("/auth/me/contact/verify/", {
       contact,

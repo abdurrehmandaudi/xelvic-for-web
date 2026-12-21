@@ -51,6 +51,7 @@ import {
 } from "./model";
 import { AddPeople, CallMore } from "./CallSheets";
 import { clampSpot, dockEdge, homeSpot, type Spot } from "./minibar";
+import { tr } from "@/i18n/live";
 
 const DRAG_SLOP = 6;
 
@@ -397,8 +398,8 @@ export function CallOverlay() {
           <button
             type="button"
             onClick={() => setDock(null)}
-            aria-label="Back to the call"
-            title="Back to the call"
+            aria-label={tr("Back to the call")}
+            title={tr("Back to the call")}
             style={{ top: leant.top }}
             className={cn(
               "fixed z-[95] flex h-16 w-7 items-center justify-center bg-[#080b11]/95 text-white/70 shadow-2xl ring-1 ring-white/15 backdrop-blur transition hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40",
@@ -425,7 +426,7 @@ export function CallOverlay() {
         <div
           ref={miniRef}
           role="group"
-          aria-label="Call in progress"
+          aria-label={tr("Call in progress")}
           onPointerDown={startMiniDrag}
           onPointerMove={moveMiniDrag}
           onPointerUp={endMiniDrag}
@@ -442,7 +443,7 @@ export function CallOverlay() {
           <span
             className="grid h-9 w-4 shrink-0 place-items-center text-white/25"
             aria-hidden
-            title="Drag to move"
+            title={tr("Drag to move")}
           >
             <GripVertical className="size-4" />
           </span>
@@ -450,7 +451,7 @@ export function CallOverlay() {
             type="button"
             onClick={() => setMinimized(false)}
             className="flex min-w-0 flex-1 items-center gap-2 rounded-xl p-1 text-left transition hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-            aria-label="Back to the call" title="Back to the call"
+            aria-label={tr("Back to the call")} title={tr("Back to the call")}
           >
             <span className="relative grid size-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-white/10">
               {picture ? (
@@ -527,8 +528,8 @@ export function CallOverlay() {
     if (!element || typeof element.requestPictureInPicture !== "function") return;
     void element.requestPictureInPicture().catch(() => {
       toast({
-        title: "The picture would not come out of the page.",
-        description: "This browser refused the corner window.",
+        title: tr("The picture would not come out of the page."),
+        description: tr("This browser refused the corner window."),
         tone: "error",
       });
     });
@@ -537,7 +538,7 @@ export function CallOverlay() {
   function accept() {
     call.engine.pickUp().catch((error: unknown) => {
       toast({
-        title: "That call could not be answered.",
+        title: tr("That call could not be answered."),
         description: errorMessage(error),
         tone: "error",
       });
@@ -553,8 +554,8 @@ export function CallOverlay() {
     }
     if (answer === "blocked") {
       toast({
-        title: "Call notifications are turned off for this site.",
-        description: "Your browser will not ask again — the switch is in its site settings.",
+        title: tr("Call notifications are turned off for this site."),
+        description: tr("Your browser will not ask again — the switch is in its site settings."),
         tone: "error",
       });
     }
@@ -564,7 +565,7 @@ export function CallOverlay() {
     setAdding(false);
     void call.engine.bringIn(person.id).catch((error: unknown) => {
       toast({
-        title: "Could not add them.",
+        title: tr("Could not add them."),
         description: errorMessage(error),
         tone: "error",
       });
@@ -834,7 +835,7 @@ export function CallOverlay() {
           className="mx-4 mb-2 flex items-center justify-center gap-2 rounded-2xl bg-amber-400/15 px-4 py-2.5 text-[12.5px] font-semibold text-amber-200 ring-1 ring-amber-300/30 transition hover:bg-amber-400/25"
         >
           <Bell className="size-4" aria-hidden />
-          Your browser blocked the ring — tap to hear it
+          {tr("Your browser blocked the ring — tap to hear it")}
         </button>
       ) : null}
 
@@ -848,7 +849,7 @@ export function CallOverlay() {
           className="mx-4 mb-2 flex items-center justify-center gap-2 rounded-2xl bg-white/10 px-4 py-2.5 text-[12.5px] font-semibold text-white/85 ring-1 ring-white/15 transition hover:bg-white/15"
         >
           <Bell className="size-4" aria-hidden />
-          Show calls as notifications so you can answer from anywhere
+          {tr("Show calls as notifications so you can answer from anywhere")}
         </button>
       ) : null}
 
@@ -861,7 +862,7 @@ export function CallOverlay() {
       >
         {live && call.sharing ? (
           <p className="mx-auto mb-2 max-w-[420px] rounded-2xl bg-sky-400/15 px-4 py-2 text-center text-[12.5px] font-semibold text-sky-200 ring-1 ring-sky-300/25">
-            You are sharing your screen
+            {tr("You are sharing your screen")}
           </p>
         ) : null}
 
@@ -882,7 +883,7 @@ export function CallOverlay() {
           onCamera={(id) =>
             void call.engine.useCamera(id).catch((error: unknown) => {
               toast({
-                title: "That camera would not open.",
+                title: tr("That camera would not open."),
                 description: errorMessage(error),
                 tone: "error",
               });
@@ -891,7 +892,7 @@ export function CallOverlay() {
           onMic={(id) =>
             void call.engine.useMicrophone(id).catch((error: unknown) => {
               toast({
-                title: "That microphone would not open.",
+                title: tr("That microphone would not open."),
                 description: errorMessage(error),
                 tone: "error",
               });
@@ -1026,27 +1027,27 @@ export function CallOverlay() {
               <button
                 type="button"
                 onClick={() => void call.engine.turnDown()}
-                aria-label="Decline"
-                title="Decline"
+                aria-label={tr("Decline")}
+                title={tr("Decline")}
                 className="group flex items-center gap-2.5 rounded-full py-1 pe-3.5 ps-1 transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
               >
                 <span className="grid size-12 place-items-center rounded-full bg-[var(--bad)] text-white shadow-[0_6px_18px_-6px_var(--bad)] transition-transform duration-150 group-active:scale-95">
                   <PhoneOff className="size-5" aria-hidden />
                 </span>
-                <span className="text-[14px] font-bold">Decline</span>
+                <span className="text-[14px] font-bold">{tr("Decline")}</span>
               </button>
               <span className="h-8 w-px bg-white/15" aria-hidden />
               <button
                 type="button"
                 onClick={accept}
-                aria-label="Accept"
-                title="Accept"
+                aria-label={tr("Accept")}
+                title={tr("Accept")}
                 className="group flex items-center gap-2.5 rounded-full bg-[var(--good)] py-1 pe-4 ps-1 shadow-[0_10px_28px_-10px_var(--good)] transition-[filter,transform] duration-150 hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
               >
                 <span className="grid size-12 place-items-center rounded-full bg-white text-[var(--good)] transition-transform duration-150 group-active:scale-95">
                   <Phone className="size-5" aria-hidden />
                 </span>
-                <span className="text-[14px] font-bold text-white">Accept</span>
+                <span className="text-[14px] font-bold text-white">{tr("Accept")}</span>
               </button>
             </div>
           ) : call.phase === "dialling" ? (
@@ -1605,12 +1606,12 @@ function DevicePanel({
       <div className="mb-2 flex items-center justify-between">
         <p className="flex items-center gap-2 text-[15px] font-bold text-white">
           <Settings2 className="size-[18px] text-white/70" aria-hidden />
-          Devices
+          {tr("Devices")}
         </p>
         <button
           type="button"
           onClick={onClose}
-          aria-label="Close" title="Close"
+          aria-label={tr("Close")} title={tr("Close")}
           className="grid size-8 place-items-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
         >
           <X className="size-4" aria-hidden />
@@ -1641,8 +1642,7 @@ function DevicePanel({
       </div>
       {cameras.length === 0 && mics.length === 0 ? (
         <p className="mt-2 text-[11.5px] font-medium text-white/50">
-          Your browser is not showing any devices yet — it does that until the
-          microphone has been allowed once.
+          {tr("Your browser is not showing any devices yet — it does that until the microphone has been allowed once.")}
         </p>
       ) : null}
     </div>
@@ -1678,10 +1678,10 @@ function DeviceChoice({
           className="h-10 w-full appearance-none rounded-[8px] border border-white/15 bg-white/10 pl-3 pr-8 text-[12.5px] font-medium text-white outline-none transition-colors hover:bg-white/15 focus-visible:border-white/30 focus-visible:ring-2 focus-visible:ring-white/25 disabled:cursor-not-allowed disabled:opacity-50 [&>option]:bg-[var(--solid)] [&>option]:text-white"
         >
           {devices.length === 0 ? (
-            <option value="">None found</option>
+            <option value="">{tr("None found")}</option>
           ) : (
             <>
-              <option value="">Default</option>
+              <option value="">{tr("Default")}</option>
               {devices.map((device) => (
                 <option key={device.id} value={device.id}>
                   {device.label}

@@ -7,6 +7,7 @@ import {
   type Ringtone,
 } from "@/hooks/usePreferences";
 import { ChoiceModal, SettingsRow, SettingsRows, SettingsSwitch } from "./parts";
+import { tr } from "@/i18n/live";
 
 /**
  * The notification choices, given a page of their own.
@@ -78,8 +79,8 @@ export function NotificationsView() {
     if (typeof Notification === "undefined") {
       preferences.setNotifications(true);
       toast({
-        title: "Notifications are on",
-        description: "This browser cannot show system notifications. The app's own sounds still play.",
+        title: tr("Notifications are on"),
+        description: tr("This browser cannot show system notifications. The app's own sounds still play."),
         tone: "info",
       });
       return;
@@ -98,7 +99,7 @@ export function NotificationsView() {
     }
     preferences.setNotifications(false);
     toast({
-      title: "Notifications stay off",
+      title: tr("Notifications stay off"),
       description:
         answer === "denied"
           ? "This browser has blocked them. Allow notifications for this site to turn them on."

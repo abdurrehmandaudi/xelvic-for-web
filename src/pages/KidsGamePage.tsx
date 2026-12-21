@@ -29,6 +29,7 @@ import { ColoringGame } from "@/features/kids/games/ColoringGame";
 import { DrawingGame } from "@/features/kids/games/DrawingGame";
 import { useAuth } from "@/hooks/useAuth";
 import { NotFoundPage } from "@/routes/ProtectedRoute";
+import { tr } from "@/i18n/live";
 
 const BOARDS: Record<KidGame, (props: KidGameProps) => ReactElement | null> = {
   memory: MemoryGame,
@@ -98,7 +99,7 @@ export function KidsGamePage() {
               className="rounded-full px-3 py-1.5"
               style={{ ...kidHeading(14, KID.blue), background: KID.card }}
             >
-              Level {at}
+              {tr("Level")} {at}
             </span>
           }
         />
@@ -125,7 +126,7 @@ export function KidsGamePage() {
                 {activity.label}
               </p>
               <p className="mt-0.5" style={kidHeading(13, KID.quiet)}>
-                Level {at} of {KID_LAST_LEVEL}
+                {tr("Level")} {at} {tr("of")} {KID_LAST_LEVEL}
               </p>
               <div className="mt-2">
                 <KidsStars stars={kidProgress.stars(picked, at)} size={22} empty="#C7D6EE" />
@@ -136,7 +137,7 @@ export function KidsGamePage() {
                 className="mt-4 w-full rounded-full px-4 py-2.5 text-[12.5px] font-extrabold focus-visible:outline-none focus-visible:ring-2"
                 style={{ background: KID.card, color: KID.blue }}
               >
-                All levels
+                {tr("All levels")}
               </button>
             </aside>
           </div>

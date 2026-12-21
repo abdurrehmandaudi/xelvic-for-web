@@ -14,6 +14,7 @@ import {
   isHome,
 } from "@/features/convo/PreviewBody";
 import { cn } from "@/utils/cn";
+import { tr } from "@/i18n/live";
 
 const ROUTES: Record<string, string> = {
   u: "/app/u",
@@ -209,7 +210,7 @@ export function LinkDraft({
         type="button"
         onClick={onDrop}
         className="absolute right-2 top-2 z-10 inline-flex size-6 items-center justify-center rounded-full bg-[rgb(8_8_12_/_0.55)] text-white backdrop-blur-sm transition hover:bg-[rgb(8_8_12_/_0.72)] active:scale-90"
-        aria-label="Remove the link preview" title="Remove the link preview"
+        aria-label={tr("Remove the link preview")} title={tr("Remove the link preview")}
       >
         <X className="size-3.5" />
       </button>

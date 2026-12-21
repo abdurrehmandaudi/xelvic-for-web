@@ -28,6 +28,7 @@ import {
 } from "./model";
 import { LOOK, lookHeading } from "@/features/kids/style";
 import { KID_ACTIVITIES } from "@/features/kids/activity";
+import { tr } from "@/i18n/live";
 
 const MARKS = {
   all: LayoutGrid,
@@ -44,15 +45,15 @@ function authorOf(drop: Drop): string {
 
 export function KidsWordmark() {
   return (
-    <span className="flex min-w-0 items-baseline gap-1.5" aria-label="Kids World">
+    <span className="flex min-w-0 items-baseline gap-1.5" aria-label={tr("Kids World")}>
       <span aria-hidden className="text-[11px]" style={{ color: LOOK.yellow }}>
         ✦
       </span>
       <span className="truncate" style={lookHeading(24, LOOK.blue)}>
-        Kids
+        {tr("Kids")}
       </span>
       <span className="truncate" style={lookHeading(24, LOOK.pink)}>
-        World
+        {tr("World")}
       </span>
       <span aria-hidden className="text-[9px]" style={{ color: LOOK.pink }}>
         ✦
@@ -258,7 +259,7 @@ export function KidsChips({
     <div
       className="no-scrollbar flex gap-2 overflow-x-auto py-1 sm:grid sm:grid-cols-6 sm:gap-2.5 sm:overflow-visible"
       role="group"
-      aria-label="Kids shelves"
+      aria-label={tr("Kids shelves")}
     >
       {KIDS_SHELVES.map((shelf) => {
         const Mark = MARKS[shelf.key];
@@ -323,7 +324,7 @@ export function KidsSectionHead({
           className="flex shrink-0 items-center gap-0.5 rounded-lg px-1 py-1 text-[12px] font-extrabold focus-visible:outline-none focus-visible:ring-2"
           style={{ color: LOOK.pink }}
         >
-          See all
+          {tr("See all")}
           <ChevronRight size={15} aria-hidden />
         </button>
       ) : null}
@@ -397,7 +398,7 @@ export function KidsPillButton({
 export function KidsHero({ onStart, start }: { onStart: () => void; start: boolean }) {
   return (
     <div className="relative mt-2">
-      <h1 className="sr-only">Kids Zone — Let’s Explore Kids World!</h1>
+      <h1 className="sr-only">{tr("Kids Zone — Let’s Explore Kids World!")}</h1>
       <img
         src="/kids/kids-world-banner.png"
         alt="Watch, Learn, Play, Enjoy"
@@ -419,7 +420,7 @@ export function KidsHero({ onStart, start }: { onStart: () => void; start: boole
           "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-800",
         )}
       >
-        <span className="sr-only">Start Watching</span>
+        <span className="sr-only">{tr("Start Watching")}</span>
       </button>
     </div>
   );

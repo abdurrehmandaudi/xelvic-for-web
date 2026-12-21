@@ -57,6 +57,7 @@ import {
 import { convoColors, inkOn, type ConvoPalette } from "@/features/convo/skin";
 import type { CatalogueTheme, Crop } from "@/features/marketplace/types";
 import { authService } from "@/services/auth.service";
+import { tr } from "@/i18n/live";
 
 export type ThemeMode = "light" | "dark" | "system";
 
@@ -372,8 +373,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   /** What the web is actually drawing right now: the preview when there is one. */
   const shown: StyledTheme = useMemo(
-    () => (previewed ? styleDesign(previewed, null) : styled),
-    [previewed, styled],
+    () => (previewed ? styleDesign(previewed, rowForKey(rows, previewed.key)) : styled),
+    [previewed, rows, styled],
   );
   const design = shown.design;
   const palette = resolvedDark ? design.dark : design.light;
@@ -517,7 +518,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         setStoredKey(previous);
         if (previous) persist(THEME_KEY, previous);
         toast({
-          title: "That theme was not applied",
+          title: tr("That theme was not applied"),
           description: error instanceof Error ? error.message : "The server refused it.",
           tone: "error",
         });
@@ -532,7 +533,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       const next = designForKey(rows, key) ?? designForName(key) ?? bundledByKey(key);
       if (!next) {
         toast({
-          title: "This build does not have that theme",
+          title: tr("This build does not have that theme"),
           description: `The server named "${key}", which the web shelf does not carry yet.`,
           tone: "error",
         });

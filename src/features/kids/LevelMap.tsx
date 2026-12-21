@@ -12,6 +12,7 @@ import { kidWorldName } from "@/features/kids/activity";
 import { kidProgress, useKidProgress } from "@/features/kids/progress";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/useToast";
+import { tr } from "@/i18n/live";
 
 export function LevelMap({
   game,
@@ -62,7 +63,7 @@ export function LevelMap({
               {done ? "Every level done!" : "Continue"}
             </span>
             <span className="mt-0.5 block" style={kidHeading(15, KID.quiet)}>
-              Level {next}
+              {tr("Level")} {next}
             </span>
           </span>
           {done ? <KidTrophy /> : <KidsStars stars={stars} size={18} />}
@@ -74,17 +75,17 @@ export function LevelMap({
         >
           <span className="min-w-0 flex-1">
             <span className="block" style={kidHeading(18)}>
-              Free play
+              {tr("Free play")}
             </span>
             <span className="block" style={kidHeading(13, KID.quiet)}>
-              Grown-ups: open any level
+              {tr("Grown-ups: open any level")}
             </span>
           </span>
           <button
             type="button"
             role="switch"
             aria-checked={kidProgress.freePlay}
-            aria-label="Free play"
+            aria-label={tr("Free play")}
             onClick={() => {
               kidProgress.setFreePlay(!kidProgress.freePlay);
               bump((at) => at + 1);
@@ -124,7 +125,7 @@ export function LevelMap({
                       background: reached ? KID.blue : "#A9B6D6",
                     }}
                   >
-                    World {world + 1}
+                    {tr("World")} {world + 1}
                   </span>
                   <h2 className="truncate" style={kidHeading(21)}>
                     {kidWorldName(world)}

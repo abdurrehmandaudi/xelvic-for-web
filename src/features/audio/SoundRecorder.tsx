@@ -3,6 +3,7 @@ import { Mic, Square } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/overlays/Modal";
 import { cn } from "@/utils/cn";
+import { tr } from "@/i18n/live";
 
 const BARS = 28;
 
@@ -199,7 +200,7 @@ export function SoundRecorder({
   };
 
   return (
-    <Modal open={open} onClose={onClose} title="Record a sound" size="sm">
+    <Modal open={open} onClose={onClose} title={tr("Record a sound")} size="sm">
       <div className="px-5 pb-5 pt-4">
         <div className="flex items-center justify-between gap-3">
           <span className="flex items-center gap-2 text-[12.5px] font-medium">
@@ -247,18 +248,18 @@ export function SoundRecorder({
 
         {phase === "denied" ? (
           <p className="mt-4 text-[12.5px] leading-[1.45] text-dim">
-            Microphone access is needed to record audio.
+            {tr("Microphone access is needed to record audio.")}
           </p>
         ) : null}
         {phase === "failed" ? (
           <p className="mt-4 text-[12.5px] leading-[1.45] text-dim">
-            Could not finish that recording. Try another take.
+            {tr("Could not finish that recording. Try another take.")}
           </p>
         ) : null}
 
         <div className="mt-6 flex items-center justify-between gap-2">
           <Button variant="ghost" size="sm" onClick={onClose}>
-            Cancel
+            {tr("Cancel")}
           </Button>
           {phase === "denied" || phase === "failed" ? null : (
             <Button
@@ -268,14 +269,14 @@ export function SoundRecorder({
               disabled={phase !== "recording"}
               icon={<Square className="size-3.5 fill-current" aria-hidden />}
             >
-              Stop
+              {tr("Stop")}
             </Button>
           )}
         </div>
 
         <p className="mt-3 flex items-center gap-1.5 text-[11px] text-dim">
           <Mic className="size-3.5" aria-hidden />
-          Your microphone is used only while this is open.
+          {tr("Your microphone is used only while this is open.")}
         </p>
       </div>
     </Modal>

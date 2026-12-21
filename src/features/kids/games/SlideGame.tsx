@@ -4,6 +4,7 @@ import { puzzlePictureAt } from "@/features/kids/art";
 import { slidePlan, slideStars } from "@/features/kids/tuning";
 import { KID, kidHeading } from "@/features/kids/style";
 import type { KidGameProps } from "@/features/kids/games/types";
+import { tr } from "@/i18n/live";
 
 const BOARD_MIN = 150;
 const BOARD_MAX = 480;
@@ -92,7 +93,7 @@ function CounterPill({ moves, par }: { moves: number; par: number }) {
     >
       <Hand size={20} color={KID.blue} aria-hidden />
       <span className="ml-1.5" style={kidHeading(15)}>
-        Moves
+        {tr("Moves")}
       </span>
       <span className="ml-1.5" style={kidHeading(20)}>
         {moves}

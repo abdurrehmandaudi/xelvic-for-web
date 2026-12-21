@@ -59,6 +59,7 @@ import type {
   Track,
   UserCard,
 } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 /**
  * One person's day, walked — the phone's `MomentViewScreen`.
@@ -567,7 +568,7 @@ export function MomentViewer({
     } catch (error) {
       if (turn !== reactSeq.current) return;
       setReactions((current) => ({ ...current, [id]: before ?? undefined }));
-      toast({ title: "That did not land", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That did not land"), description: errorMessage(error), tone: "error" });
     }
   }
 
@@ -584,9 +585,9 @@ export function MomentViewer({
       setReply("");
       setTyping(false);
       setHeld(false);
-      toast({ title: "Ping sent.", tone: "success" });
+      toast({ title: tr("Ping sent."), tone: "success" });
     } catch (error) {
-      toast({ title: "Your reply did not send", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("Your reply did not send"), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -618,7 +619,7 @@ export function MomentViewer({
         aspect: width > 0 && height > 0 ? `${width}/${height}` : "4/5",
       });
     } catch (error) {
-      toast({ title: "That picture would not open", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That picture would not open"), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -631,9 +632,9 @@ export function MomentViewer({
     try {
       await momentsService.carry(moment.id);
       onChanged();
-      toast({ title: "It is on your moment now.", tone: "success" });
+      toast({ title: tr("It is on your moment now."), tone: "success" });
     } catch (error) {
-      toast({ title: "That did not go up", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That did not go up"), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -654,7 +655,7 @@ export function MomentViewer({
     try {
       const blob = await composeImage({ url: seed.url, doc, aspect: aspectValue(seed.aspect) });
       if (!blob) {
-        toast({ title: "That picture would not open", tone: "error" });
+        toast({ title: tr("That picture would not open"), tone: "error" });
         return;
       }
       const asset = await uploadAsset(new File([blob], "moment.jpg", { type: "image/jpeg" }), {
@@ -674,9 +675,9 @@ export function MomentViewer({
       });
       setSeed(null);
       onChanged();
-      toast({ title: "It is on your moment now.", tone: "success" });
+      toast({ title: tr("It is on your moment now."), tone: "success" });
     } catch (error) {
-      toast({ title: "That did not go up", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That did not go up"), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -760,7 +761,7 @@ export function MomentViewer({
         setVotes((current) => ({ ...current, [String(pollItem.id)]: choices.options ?? [] }));
       }
     } catch (error) {
-      toast({ title: "That list did not come", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("That list did not come"), description: errorMessage(error), tone: "error" });
       setWhoOpen(false);
     } finally {
       setWhoLoading(false);
@@ -783,13 +784,13 @@ export function MomentViewer({
         ? await momentsService.memoryShareGate(moment.id)
         : await momentsService.shareGate(moment.id);
       if (gate.allowed === false) {
-        toast({ title: "This moment stays in the app.", tone: "error" });
+        toast({ title: tr("This moment stays in the app."), tone: "error" });
         return;
       }
       setChosen([]);
       setShareOpen(true);
     } catch (error) {
-      toast({ title: "It cannot be shared", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("It cannot be shared"), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(false);
     }
@@ -877,7 +878,7 @@ export function MomentViewer({
         onClose();
       } catch (error) {
         toast({
-          title: "That song would not open",
+          title: tr("That song would not open"),
           description: errorMessage(error),
           tone: "error",
         });
@@ -892,7 +893,7 @@ export function MomentViewer({
       setSource(answer.moment);
     } catch (error) {
       toast({
-        title: "That moment is no longer there.",
+        title: tr("That moment is no longer there."),
         description:
           error instanceof ApiError && error.status === 404 ? undefined : errorMessage(error),
         tone: "error",
@@ -962,7 +963,7 @@ export function MomentViewer({
       className="fixed inset-0 z-[79] bg-black text-white"
       role="dialog"
       aria-modal="true"
-      aria-label="Moments"
+      aria-label={tr("Moments")}
       style={{ "--stage-w": cardWidth } as CSSProperties}
     >
       {/* The story, under the cover when the day is marked. One veil for the
@@ -1201,7 +1202,7 @@ export function MomentViewer({
               <button
                 type="button"
                 onClick={() => void openWho()}
-                aria-label="Who answered" title="Who answered"
+                aria-label={tr("Who answered")} title={tr("Who answered")}
                 className="mb-2 flex flex-wrap items-center gap-2 self-start"
               >
                 {Object.entries(reaction.counts ?? {}).map(([face, number]) => (
@@ -1266,7 +1267,7 @@ export function MomentViewer({
                     }
                     void react(liked ? "" : STORY_LIKE);
                   }}
-                  aria-label="React"
+                  aria-label={tr("React")}
                   title={liked ? "Press again to take it back" : "Long press for other faces"}
                   className="flex size-[42px] items-center justify-center rounded-full text-[18px] leading-none"
                   style={{ backgroundColor: CONTROL_FILL }}
@@ -1287,9 +1288,9 @@ export function MomentViewer({
                   setTyping(false);
                   setHeld(false);
                 }}
-                placeholder="Reply..."
+                placeholder={tr("Reply...")}
                 maxLength={2200}
-                aria-label="Reply" title="Reply"
+                aria-label={tr("Reply")} title={tr("Reply")}
                 className="min-h-[44px] min-w-0 flex-1 rounded-[22px] border border-white/15 px-4 text-[15px] text-white outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-white/50 focus:border-white/45 focus:shadow-[0_0_0_3px_rgba(255,255,255,0.10)]"
                 style={{ backgroundColor: CONTROL_FILL }}
               />
@@ -1311,7 +1312,7 @@ export function MomentViewer({
       <button
         type="button"
         onClick={() => go(index - 1)}
-        aria-label="Previous" title="Previous"
+        aria-label={tr("Previous")} title={tr("Previous")}
         className="absolute top-1/2 z-20 hidden size-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-black/60 md:left-[calc(50%_-_var(--stage-w)/2_-_3rem)] md:flex"
       >
         <ArrowLeft className="size-4" aria-hidden />
@@ -1319,13 +1320,13 @@ export function MomentViewer({
       <button
         type="button"
         onClick={() => go(index + 1)}
-        aria-label="Next" title="Next"
+        aria-label={tr("Next")} title={tr("Next")}
         className="absolute top-1/2 z-20 hidden size-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/35 text-white backdrop-blur-sm transition-colors hover:bg-black/60 md:right-[calc(50%_-_var(--stage-w)/2_-_3rem)] md:flex"
       >
         <ArrowRight className="size-4" aria-hidden />
       </button>
 
-      <Modal open={facesOpen} onClose={() => setFacesOpen(false)} title="Answer with" size="sm">
+      <Modal open={facesOpen} onClose={() => setFacesOpen(false)} title={tr("Answer with")} size="sm">
         <div className="flex items-center justify-evenly px-2 pb-4 pt-1">
           {STORY_FACES.map((face) => (
             <button
@@ -1366,7 +1367,7 @@ export function MomentViewer({
           </div>
         ) : !answerRows.length && !watcherRows.length && !voteGroups.length ? (
           <div className="px-4 py-12 text-center">
-            <p className="text-[13.5px] font-bold">Nobody yet</p>
+            <p className="text-[13.5px] font-bold">{tr("Nobody yet")}</p>
             <p className="mt-1 text-[12.5px] text-dim">
               {memory || pollItem
                 ? "Whoever answers turns up here."
@@ -1392,7 +1393,7 @@ export function MomentViewer({
               <PersonRow key={String(person.id)} person={person} />
             ))}
             {voteGroups.length ? (
-              <p className="px-4 pb-1 pt-3 text-[11.5px] font-bold text-dim">Who chose what</p>
+              <p className="px-4 pb-1 pt-3 text-[11.5px] font-bold text-dim">{tr("Who chose what")}</p>
             ) : null}
             {voteGroups.map((group) => (
               <div key={String(group.id)}>
@@ -1411,7 +1412,7 @@ export function MomentViewer({
       <Modal
         open={optionsOpen}
         onClose={() => setOptionsOpen(false)}
-        title="This moment"
+        title={tr("This moment")}
         description="What can be done with it."
         size="sm"
       >
@@ -1438,7 +1439,7 @@ export function MomentViewer({
       <Modal
         open={shareOpen}
         onClose={() => setShareOpen(false)}
-        title="Share into"
+        title={tr("Share into")}
         description="The moment goes as a way in, not as a copy."
         size="sm"
         footer={
@@ -1453,7 +1454,7 @@ export function MomentViewer({
               onClick={() => void sendInto()}
             >
               {busy ? <LoaderCircle className="size-4 animate-spin" aria-hidden /> : null}
-              Send
+              {tr("Send")}
             </button>
           </div>
         }
@@ -1499,13 +1500,13 @@ export function MomentViewer({
                 >
                   <Avatar user={person} name={title} src={thread.avatar} size={36} />
                   <span className="min-w-0 flex-1 truncate text-[13.5px] font-bold">{title}</span>
-                  {on ? <span className="text-[11px] font-bold text-accent">Picked</span> : null}
+                  {on ? <span className="text-[11px] font-bold text-accent">{tr("Picked")}</span> : null}
                 </button>
               );
             })
           ) : (
             <p className="px-3 py-8 text-center text-[12.5px] text-dim">
-              No convo to share it into.
+              {tr("No convo to share it into.")}
             </p>
           )}
         </div>
@@ -1574,7 +1575,7 @@ function isSongCoverItem(item: MomentItem): boolean {
 function CreditLine({ credit }: { credit: UserCard }) {
   return (
     <span className="block truncate text-[12px] font-semibold text-white/85" style={OVER_MEDIA}>
-      from {credit.name || `@${credit.username}`}
+      {tr("from")} {credit.name || `@${credit.username}`}
     </span>
   );
 }

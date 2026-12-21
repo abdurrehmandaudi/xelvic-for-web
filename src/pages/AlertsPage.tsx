@@ -74,6 +74,7 @@ import { useToast } from "@/hooks/useToast";
 import { alertsService } from "@/services/alerts.service";
 import { socialService } from "@/services/social.service";
 import type { Alert, AlertsPageData, Drop } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 function KindGlyph({
   alert,
@@ -159,7 +160,7 @@ function TryAgain({ onClick }: { onClick: () => void }) {
         RING,
       )}
     >
-      Try again
+      {tr("Try again")}
     </button>
   );
 }
@@ -416,7 +417,7 @@ export function AlertsPage() {
     const at = alertTakenOut(queryClient, alert.id);
     if (at === null) return;
     toast({
-      title: "Notification removed.",
+      title: tr("Notification removed."),
       action: {
         label: "Undo",
         onAction: () => alertPutBack(queryClient, alert, at),
@@ -426,7 +427,7 @@ export function AlertsPage() {
       await removeAlertOnServer(queryClient, alert.id);
     } catch {
       alertPutBack(queryClient, alert, at);
-      toast({ title: "Nothing took. Try again.", tone: "error" });
+      toast({ title: tr("Nothing took. Try again."), tone: "error" });
     }
   }
 
@@ -435,7 +436,7 @@ export function AlertsPage() {
     setClearing(true);
     const before = alertTookAll(queryClient);
     toast({
-      title: "Notifications cleared.",
+      title: tr("Notifications cleared."),
       action: {
         label: "Undo",
         onAction: () => alertPutAllBack(queryClient, before),
@@ -445,7 +446,7 @@ export function AlertsPage() {
       await clearAlertsOnServer(queryClient);
     } catch {
       alertPutAllBack(queryClient, before);
-      toast({ title: "Nothing took. Try again.", tone: "error" });
+      toast({ title: tr("Nothing took. Try again."), tone: "error" });
     } finally {
       setClearing(false);
       setClearOpen(false);
@@ -596,7 +597,7 @@ export function AlertsPage() {
   return (
     <div className="min-h-dvh pb-[calc(92px+env(safe-area-inset-bottom,0px))] md:pb-24">
       <PageHeader
-        title="Notifications"
+        title={tr("Notifications")}
         back
         width="w-full"
         actions={
@@ -607,7 +608,7 @@ export function AlertsPage() {
                 onClick={leaveSelect}
                 className="rounded-full px-3 py-2 text-[14px] font-medium text-dim transition-colors hover:text-ink"
               >
-                Cancel
+                {tr("Cancel")}
               </button>
               <button
                 type="button"
@@ -630,12 +631,12 @@ export function AlertsPage() {
               onClick={() => setClearOpen(true)}
               className="rounded-full px-3 py-2 text-[14px] font-semibold text-accent transition-colors hover:bg-[var(--accent-soft)]"
             >
-              Clear all
+              {tr("Clear all")}
             </button>
           ) : freshCount > 0 ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] px-2.5 py-1 text-[11.5px] font-bold tabular-nums text-accent">
               <span className="size-1.5 rounded-full bg-accent" aria-hidden />
-              {freshCount} new
+              {freshCount} {tr("new")}
             </span>
           ) : null
         }
@@ -644,7 +645,7 @@ export function AlertsPage() {
         {selecting && rows.length ? (
           <div className="flex items-center justify-between pb-1 pt-3">
             <span className="text-[12px] tabular-nums text-dim">
-              {picked.size} selected
+              {picked.size} {tr("selected")}
             </span>
             <button
               type="button"
@@ -676,7 +677,7 @@ export function AlertsPage() {
           <Blank
             top=""
             icon={<CloudOff className="size-[46px]" />}
-            title="Could not load"
+            title={tr("Could not load")}
             line={errorMessage(alerts.error)}
             action={<TryAgain onClick={() => void alerts.refetch()} />}
           />
@@ -684,7 +685,7 @@ export function AlertsPage() {
           <Blank
             top=""
             icon={<Bell className="size-[46px]" />}
-            title="Nothing yet"
+            title={tr("Nothing yet")}
             line="When somebody feels a drop, responds to one, names you or keeps you, it lands here."
           />
         ) : (
@@ -766,7 +767,7 @@ export function AlertsPage() {
           if (!clearing) setClearOpen(false);
         }}
         onConfirm={() => void clearAll()}
-        title="Clear all notifications?"
+        title={tr("Clear all notifications?")}
         body="This removes every notification from your list."
         confirmLabel="Clear all"
         destructive
@@ -784,7 +785,7 @@ export function AlertsPage() {
         >
           <div
             role="menu"
-            aria-label="Notification actions"
+            aria-label={tr("Notification actions")}
             className="absolute overflow-hidden rounded-[12px] border border-line bg-card p-1 shadow-[0_10px_30px_rgba(17,17,26,0.16)]"
             style={{ left: menu.left, top: menu.top, width: 176 }}
             onClick={(event) => event.stopPropagation()}
@@ -796,7 +797,7 @@ export function AlertsPage() {
               onClick={() => startSelect(menu.alert)}
             >
               <ListChecks className="size-4 text-dim" aria-hidden />
-              Select
+              {tr("Select")}
             </button>
             <button
               type="button"
@@ -809,7 +810,7 @@ export function AlertsPage() {
               }}
             >
               <Trash2 className="size-4" aria-hidden />
-              Delete
+              {tr("Delete")}
             </button>
           </div>
         </div>
@@ -1007,7 +1008,7 @@ function AlertBubble({
               {alert.actor?.verified ? (
                 <BadgeCheck
                   className="ml-1 mr-1 inline size-[13px] -translate-y-px text-accent"
-                  aria-label="Verified"
+                  aria-label={tr("Verified")}
                 />
               ) : (
                 " "
@@ -1085,7 +1086,7 @@ function AlertBubble({
                   )}
                   role="button"
                   tabIndex={0}
-                  aria-label="Show sensitive preview"
+                  aria-label={tr("Show sensitive preview")}
                   onClick={(event) => {
                     event.stopPropagation();
                     onOpenCover();
@@ -1098,7 +1099,7 @@ function AlertBubble({
                     }
                   }}
                 >
-                  Sensitive
+                  {tr("Sensitive")}
                 </span>
               )}
             </div>
@@ -1161,8 +1162,8 @@ function AlertBubble({
             "-mr-1 flex size-7 shrink-0 items-center justify-center rounded-full text-dim transition-colors hover:bg-[color-mix(in_srgb,var(--ink)_7%,transparent)] hover:text-ink",
             RING,
           )}
-          aria-label="Notification actions"
-          title="Notification actions"
+          aria-label={tr("Notification actions")}
+          title={tr("Notification actions")}
         >
           <MoreVertical className="size-4" aria-hidden />
         </button>

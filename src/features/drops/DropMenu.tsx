@@ -42,6 +42,7 @@ import { useToast } from "@/hooks/useToast";
 import { dropsService, type DropReaderFlags } from "@/services/drops.service";
 import type { Drop } from "@/types/api";
 import { dropBase, dropIsSound, dropIsVibe } from "./model";
+import { tr } from "@/i18n/live";
 
 /**
  * The ⋮ on a card, ported from `showDropMenu` in `screens/drop_sheets.dart`.
@@ -121,7 +122,7 @@ export function DropMenu({
 
   function failed(error: unknown) {
     toast({
-      title: "That did not work",
+      title: tr("That did not work"),
       description: errorMessage(error),
       tone: "error",
     });
@@ -136,12 +137,12 @@ export function DropMenu({
       if (on) {
         onRemoved?.();
         toast({
-          title: "You will not be shown that again.",
+          title: tr("You will not be shown that again."),
           tone: "success",
           action: { label: "Undo", onAction: () => void undoHide() },
         });
       } else {
-        toast({ title: "You will be shown that again.", tone: "success" });
+        toast({ title: tr("You will be shown that again."), tone: "success" });
       }
     },
     onError: failed,
@@ -168,7 +169,7 @@ export function DropMenu({
       await dropsService.hide(base, drop.id, false);
       setHiddenChoice(false);
       onChanged?.();
-      toast({ title: "You will be shown that again.", tone: "success" });
+      toast({ title: tr("You will be shown that again."), tone: "success" });
     } catch (error) {
       failed(error);
     }
@@ -286,7 +287,7 @@ export function DropMenu({
     if (busy) return;
     const url = drop.asset?.content_url;
     if (!url) {
-      toast({ title: "There is no picture to save.", tone: "error" });
+      toast({ title: tr("There is no picture to save."), tone: "error" });
       return;
     }
     setBusy("keep");
@@ -302,13 +303,13 @@ export function DropMenu({
       URL.revokeObjectURL(href);
       onClose();
       toast({
-        title: "Saved.",
-        description: "It is in this computer's downloads.",
+        title: tr("Saved."),
+        description: tr("It is in this computer's downloads."),
         tone: "success",
       });
     } catch (error) {
       toast({
-        title: "Could not bring the picture down.",
+        title: tr("Could not bring the picture down."),
         description: errorMessage(error),
         tone: "error",
       });
@@ -560,7 +561,7 @@ export function DropMenu({
         open={confirmTrash}
         onClose={() => setConfirmTrash(false)}
         onConfirm={() => trash.mutate()}
-        title="Take it down?"
+        title={tr("Take it down?")}
         body="It comes off everybody's feed, and off your profile."
         note="This cannot be undone."
         confirmLabel="Take it down"
@@ -692,8 +693,8 @@ function PopupMenu({
         type="button"
         tabIndex={-1}
         onClick={onClose}
-        aria-label="Close"
-        title="Close"
+        aria-label={tr("Close")}
+        title={tr("Close")}
         className="absolute inset-0 bg-[rgb(8_8_12_/_0.45)]"
       />
       <div
@@ -712,8 +713,8 @@ function PopupMenu({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
-            title="Close"
+            aria-label={tr("Close")}
+            title={tr("Close")}
             className="inline-flex size-8 shrink-0 items-center justify-center rounded-full text-dim transition-colors hover:bg-ink-6 hover:text-ink"
           >
             <X className="size-[16px]" />

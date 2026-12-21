@@ -13,6 +13,7 @@
  */
 import { Send, Trash2 } from "lucide-react";
 import { duration } from "@/utils/format";
+import { tr } from "@/i18n/live";
 
 /** How many of the readings the strip has room to draw. */
 const DRAWN_BARS = 26;
@@ -35,7 +36,7 @@ export function VoiceStrip({
       className="flex min-h-[36px] flex-1 items-center gap-2.5 rounded-[18px] border border-transparent px-2 py-0.5"
       role="status"
       aria-live="polite"
-      aria-label="Recording a voice note"
+      aria-label={tr("Recording a voice note")}
     >
       <span className="size-2 shrink-0 animate-pulse rounded-full bg-[var(--bad)]" />
       <span className="num shrink-0 text-[13px] font-bold tabular-nums text-ink">
@@ -52,7 +53,7 @@ export function VoiceStrip({
             />
           ))
         ) : (
-          <span className="text-[10.5px] font-semibold text-dim">Listening…</span>
+          <span className="text-[10.5px] font-semibold text-dim">{tr("Listening…")}</span>
         )}
       </span>
 
@@ -60,7 +61,7 @@ export function VoiceStrip({
         type="button"
         onClick={onDiscard}
         className="flex size-8 shrink-0 items-center justify-center rounded-full text-[var(--bad)] transition hover:bg-[color-mix(in_srgb,var(--bad)_12%,transparent)]"
-        aria-label="Throw this voice note away" title="Throw this voice note away"
+        aria-label={tr("Throw this voice note away")} title={tr("Throw this voice note away")}
       >
         <Trash2 className="size-4" />
       </button>
@@ -68,7 +69,7 @@ export function VoiceStrip({
         type="button"
         onClick={onSend}
         className="flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition hover:brightness-105 active:scale-95"
-        aria-label="Send this voice note" title="Send this voice note"
+        aria-label={tr("Send this voice note")} title={tr("Send this voice note")}
       >
         <Send className="size-4" />
       </button>

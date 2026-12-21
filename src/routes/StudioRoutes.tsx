@@ -2,6 +2,7 @@ import { createContext, lazy, Suspense, useContext, useState, type ReactNode } f
 import { Route, Routes, useLocation, useNavigate, type Location } from "react-router-dom";
 import { ProtectedRoute } from "./ProtectedRoute";
 import type { StudioResult } from "@/features/editor/ClipEditor";
+import { tr } from "@/i18n/live";
 
 const StudioPage = lazy(() => import("@/features/editor/ClipEditor").then(m => ({ default: m.ClipEditor })));
 const path = "/app/studio";
@@ -35,7 +36,7 @@ export function StudioRoutes({ children }: { children: ReactNode }) {
   };
   const page = (
     <ProtectedRoute>
-      <Suspense fallback={<main className="grid h-dvh place-items-center bg-zinc-950 text-white" role="status">Loading Xelvic Studio…</main>}>
+      <Suspense fallback={<main className="grid h-dvh place-items-center bg-zinc-950 text-white" role="status">{tr("Loading Xelvic Studio…")}</main>}>
         <StudioPage
           open
           files={editing ? session.files : emptyFiles}

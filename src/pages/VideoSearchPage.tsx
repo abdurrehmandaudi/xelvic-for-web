@@ -19,6 +19,7 @@ import { searchService } from "@/services/search.service";
 import { useMiniVideo } from "@/hooks/useMiniVideo";
 import { cn } from "@/utils/cn";
 import type { Drop } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 const SHELL = "mx-auto w-full max-w-[1600px] px-4 md:px-6";
 const BACK =
@@ -78,7 +79,7 @@ export function VideoSearchPage() {
     <div className="min-h-dvh text-ink">
       <header className="sticky top-0 z-30 border-b border-line bg-[color-mix(in_srgb,var(--page)_92%,transparent)] backdrop-blur-xl">
         <div className={cn(SHELL, "flex h-14 items-center gap-2")}>
-          <Link to="/app/videos" aria-label="Back to Flicks" title="Back to Flicks" className={BACK}>
+          <Link to="/app/videos" aria-label={tr("Back to Flicks")} title={tr("Back to Flicks")} className={BACK}>
             <ArrowLeft className="size-[19px]" aria-hidden />
           </Link>
           <SearchSuggest
@@ -106,7 +107,7 @@ export function VideoSearchPage() {
           {!q ? (
             <Blank
               icon={<Search className="size-11" />}
-              title="Search clips and vibes"
+              title={tr("Search clips and vibes")}
               line="Try a word like funny, cricket or music."
             />
           ) : found.isLoading ? (
@@ -134,7 +135,7 @@ export function VideoSearchPage() {
             <>
               {renamed ? (
                 <p className="mb-4 text-[13px] text-dim">
-                  Showing results for{" "}
+                  {tr("Showing results for")}{" "}
                   <span className="text-ink">{understood.join(" ")}</span>
                 </p>
               ) : null}
@@ -149,7 +150,7 @@ export function VideoSearchPage() {
 
               {vibes.length ? (
                 <section className="mt-8">
-                  <h2 className="mb-3 text-[16px] font-semibold">Vibes</h2>
+                  <h2 className="mb-3 text-[16px] font-semibold">{tr("Vibes")}</h2>
                   <div className="no-scrollbar -mx-4 flex gap-3 overflow-x-auto px-4 md:mx-0 md:grid md:grid-cols-6 md:overflow-visible md:px-0">
                     {vibes.map((vibe) => (
                       <button

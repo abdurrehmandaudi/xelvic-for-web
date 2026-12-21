@@ -4,6 +4,7 @@ import { KID, KidSticker, KidTimer, kidHeading } from "@/features/kids/style";
 import { quizPlan, quizStars, type QuizPlan } from "@/features/kids/tuning";
 import { kidPackFor } from "@/features/kids/art";
 import type { KidGameProps } from "@/features/kids/games/types";
+import { tr } from "@/i18n/live";
 
 interface Face {
   asset: string;
@@ -153,7 +154,7 @@ function QuizBoard({ level, onFinish, onTimeout }: KidGameProps) {
       </div>
 
       <p className="mt-2.5 text-center" style={kidHeading(23)}>
-        Pick the right answer
+        {tr("Pick the right answer")}
       </p>
 
       <div className="mt-2.5 flex justify-center">
@@ -221,7 +222,7 @@ function QuizBoard({ level, onFinish, onTimeout }: KidGameProps) {
           style={{ background: KID.blue, ...kidHeading(18, "#FFFFFF") }}
         >
           <ArrowRight size={20} strokeWidth={2.4} aria-hidden />
-          Next
+          {tr("Next")}
         </button>
       ) : null}
     </div>

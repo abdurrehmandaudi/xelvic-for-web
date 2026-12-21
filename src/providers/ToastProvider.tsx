@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { AlertCircle, Check, Info, X } from "lucide-react";
 import { ToastContext } from "@/context/toast";
 import { cn } from "@/utils/cn";
+import { tr } from "@/i18n/live";
 
 type ToastTone = "info" | "success" | "error";
 
@@ -106,7 +107,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => dismiss(item.id)}
                 className="-mr-1 -mt-1 rounded-lg p-1 text-on-accent/60 transition hover:bg-on-accent/10 hover:text-on-accent"
-                aria-label="Dismiss" title="Dismiss"
+                aria-label={tr("Dismiss")} title={tr("Dismiss")}
               >
                 <X className="size-3.5" />
               </button>

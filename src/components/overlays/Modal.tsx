@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { lockScroll } from "@/utils/scrollLock";
+import { tr } from "@/i18n/live";
 
 interface ModalProps {
   open: boolean;
@@ -97,7 +98,7 @@ export function Modal({
         type="button"
         className="absolute inset-0 bg-[rgb(8_8_12_/_0.58)] backdrop-blur-[3px]"
         onClick={onClose}
-        aria-label="Close" title="Close"
+        aria-label={tr("Close")} title={tr("Close")}
         tabIndex={-1}
       />
       <div
@@ -123,7 +124,7 @@ export function Modal({
               {description ? <p className="text-[12px] leading-5 text-dim">{description}</p> : null}
             </div>
             {hideClose ? null : (
-              <button type="button" onClick={onClose} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -mr-2 -mt-1" aria-label="Close" title="Close">
+              <button type="button" onClick={onClose} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -mr-2 -mt-1" aria-label={tr("Close")} title={tr("Close")}>
                 <X className="size-5" />
               </button>
             )}
@@ -294,7 +295,7 @@ export function PromptDialog({
             </button>
           ) : null}
           <button type="button" className="inline-flex min-h-10 select-none items-center justify-center gap-2 rounded-lg px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-line bg-card text-ink hover:[&:not(:disabled)]:border-accent-30 hover:[&:not(:disabled)]:bg-accent-5" onClick={onClose}>
-            Cancel
+            {tr("Cancel")}
           </button>
           <button type="submit" className="inline-flex min-h-10 select-none items-center justify-center gap-2 rounded-lg px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-transparent bg-accent text-on-accent hover:[&:not(:disabled)]:brightness-105" disabled={!trimmed || loading}>
             {loading ? "Working..." : submitLabel}

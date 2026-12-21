@@ -3,6 +3,7 @@ import { Delete, Pencil, type LucideIcon } from "lucide-react";
 import { KID, LOOK, kidHeading } from "@/features/kids/style";
 import { sudokuPlan, sudokuStars } from "@/features/kids/tuning";
 import type { KidGameProps } from "@/features/kids/games/types";
+import { tr } from "@/i18n/live";
 
 type Roll = () => number;
 
@@ -807,7 +808,7 @@ export function SudokuGame({ level, onFinish, onTimeout }: KidGameProps) {
   return (
     <div className="mx-auto flex w-full max-w-[640px] flex-1 flex-col justify-center px-2 pb-2">
       <p className="text-center" style={kidHeading(18)}>
-        Fill every row, column and box
+        {tr("Fill every row, column and box")}
       </p>
       <div className="mt-2 w-full overflow-x-auto" ref={stage}>
         <div

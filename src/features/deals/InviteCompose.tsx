@@ -11,6 +11,7 @@ import type { DealUser } from "@/types/api";
 import { DELIVERABLE_KINDS, agreementDefault, fullDay, kindWord } from "./model";
 import { VerifiedTick } from "./parts";
 import { sendInvite } from "@/store/deals";
+import { tr } from "@/i18n/live";
 
 /**
  * Write and send a brief to one creator — the second half of "invite a
@@ -75,15 +76,15 @@ export function InviteCompose({
     const cleanBrief = brief.trim();
     const value = Number.parseInt(amount.trim(), 10);
     if (!cleanTitle) {
-      toast({ title: "Give the brief a title.", tone: "error" });
+      toast({ title: tr("Give the brief a title."), tone: "error" });
       return;
     }
     if (!cleanBrief) {
-      toast({ title: "Say what content to make.", tone: "error" });
+      toast({ title: tr("Say what content to make."), tone: "error" });
       return;
     }
     if (!Number.isFinite(value) || value <= 0) {
-      toast({ title: "Enter an amount greater than zero.", tone: "error" });
+      toast({ title: tr("Enter an amount greater than zero."), tone: "error" });
       return;
     }
     setSending(true);
@@ -111,7 +112,7 @@ export function InviteCompose({
     <Modal
       open={creator !== null}
       onClose={sending ? () => undefined : onClose}
-      title="Send a brief"
+      title={tr("Send a brief")}
       size="md"
     >
       {creator ? (
@@ -128,7 +129,7 @@ export function InviteCompose({
                 {creator.verified ? <VerifiedTick size={15} /> : null}
               </div>
               <p className="mt-0.5 truncate text-[13px] text-dim" dir="ltr">
-                @{creator.username} · {count(creator.followers_count ?? 0)} followers
+                @{creator.username} · {count(creator.followers_count ?? 0)} {tr("followers")}
               </p>
             </div>
           </div>
@@ -136,7 +137,7 @@ export function InviteCompose({
           <Field label="Title">
             <input
               className="min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none w-full text-[15.5px]"
-              placeholder="A short name for the collaboration"
+              placeholder={tr("A short name for the collaboration")}
               value={title}
               maxLength={140}
               disabled={sending}
@@ -147,7 +148,7 @@ export function InviteCompose({
           <Field label="Brief">
             <textarea
               className="rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-[104px] w-full resize-y text-[15.5px] leading-[1.4]"
-              placeholder="What content should the creator make?"
+              placeholder={tr("What content should the creator make?")}
               rows={4}
               disabled={sending}
               value={brief}
@@ -196,7 +197,7 @@ export function InviteCompose({
               />
             </div>
             <p className="mt-1.5 text-[12px] text-dim">
-              Tracked only — no money moves until you mark it paid.
+              {tr("Tracked only — no money moves until you mark it paid.")}
             </p>
           </Field>
 
@@ -207,7 +208,7 @@ export function InviteCompose({
                 {deadline ? (
                   <span className="text-[15px] font-semibold">{fullDay(deadline)}</span>
                 ) : (
-                  <span className="text-[15px] text-dim">Pick a date</span>
+                  <span className="text-[15px] text-dim">{tr("Pick a date")}</span>
                 )}
                 <input
                   type="date"
@@ -217,7 +218,7 @@ export function InviteCompose({
                   disabled={sending}
                   value={deadline}
                   onChange={(event) => setDeadline(event.target.value)}
-                  aria-label="Deadline" title="Deadline"
+                  aria-label={tr("Deadline")} title={tr("Deadline")}
                 />
               </div>
               {deadline ? (
@@ -226,7 +227,7 @@ export function InviteCompose({
                   className="rounded-full p-1 text-dim transition hover:text-ink"
                   disabled={sending}
                   onClick={() => setDeadline("")}
-                  aria-label="Clear the deadline" title="Clear the deadline"
+                  aria-label={tr("Clear the deadline")} title={tr("Clear the deadline")}
                 >
                   <X className="size-[18px]" />
                 </button>
@@ -237,7 +238,7 @@ export function InviteCompose({
           <Field label="Agreement">
             <textarea
               className="rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-[112px] w-full resize-y text-[14.5px] leading-[1.45]"
-              placeholder="The terms both sides see and agree to."
+              placeholder={tr("The terms both sides see and agree to.")}
               rows={4}
               disabled={sending}
               value={agreement}
@@ -249,7 +250,7 @@ export function InviteCompose({
 
       <div className="flex justify-end gap-2 px-5 pb-5 pt-1">
         <button type="button" className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-line bg-card text-ink hover:[&:not(:disabled)]:border-accent-30 hover:[&:not(:disabled)]:bg-accent-5" disabled={sending} onClick={onClose}>
-          Cancel
+          {tr("Cancel")}
         </button>
         <button type="button" className="inline-flex min-h-11 select-none items-center justify-center gap-2 rounded-control px-[1.1rem] font-bold tracking-[-0.01em] transition-[transform,background-color,color,border-color,opacity] duration-[160ms] ease-out-soft active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-55 border border-transparent bg-accent text-on-accent hover:[&:not(:disabled)]:brightness-105" disabled={sending} onClick={() => void send()}>
           {sending ? "Sending..." : "Send invite"}

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { cn } from "@/utils/cn";
 import { useOptionalPreferences } from "@/hooks/usePreferences";
+import { tr } from "@/i18n/live";
 
 /* ─────────────────────────────────────────────────────────────── the lockup ─── */
 
@@ -43,7 +44,7 @@ export function Wordmark({
         className={cn("font-extrabold lowercase leading-none tracking-tight", textClass)}
         style={{ fontSize: Math.round(size * 0.85) }}
       >
-        xelvic
+        {tr("xelvic")}
       </span>
     </span>
   );

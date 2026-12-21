@@ -6,6 +6,7 @@ import {
   Ban,
   Bell,
   Bookmark,
+  ChevronRight,
   CircleHelp,
   Fingerprint,
   Handshake,
@@ -22,10 +23,11 @@ import {
   Users,
   Wallet,
 } from "lucide-react";
+import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
 import { ConfirmDialog, Modal } from "@/components/overlays/Modal";
 import { PrivacyConfirm } from "@/components/overlays/PrivacyConfirm";
-import { MarketPurse, MarketplaceView, type MarketTab } from "@/features/marketplace/MarketplaceView";
+import { MarketNav, MarketPurse, MarketplaceView, type MarketTab } from "@/features/marketplace/MarketplaceView";
 import { LanguageView } from "@/features/settings/LanguageView";
 import { AuthView } from "@/features/settings/AuthView";
 import { BlockedView } from "@/features/settings/BlockedView";
@@ -33,6 +35,8 @@ import { DevicesView } from "@/features/settings/DevicesView";
 import { KeptView } from "@/features/settings/KeptView";
 import { LockChatView } from "@/features/settings/LockChatView";
 import { NotificationsView } from "@/features/settings/NotificationsView";
+import { OnboardingView } from "@/features/settings/OnboardingView";
+import { PasswordForm } from "@/features/settings/PasswordForm";
 import { PermissionsView } from "@/features/settings/PermissionsView";
 import { ProfessionalView } from "@/features/professional/ProfessionalView";
 import { RefineProfileView } from "@/features/settings/RefineProfileView";
@@ -51,6 +55,7 @@ import { usePreferences } from "@/hooks/usePreferences";
 import { useTheme, type ScreenBackdrop } from "@/hooks/useTheme";
 import { useToast } from "@/hooks/useToast";
 import { authService } from "@/services/auth.service";
+import { tr } from "@/i18n/live";
 
 type SettingsView =
   | "root"
@@ -63,6 +68,8 @@ type SettingsView =
   | "showcase"
   | "marketplace"
   | "auth"
+  | "password"
+  | "onboarding"
   | "verify"
   | "kept"
   | "blocked"
@@ -79,6 +86,8 @@ const VIEWS: SettingsView[] = [
   "showcase",
   "marketplace",
   "auth",
+  "password",
+  "onboarding",
   "verify",
   "kept",
   "blocked",
@@ -137,6 +146,8 @@ export function SettingsPage() {
   const queryClient = useQueryClient();
   const view = viewFromParam(searchParams.get("section"));
   const [privacyBusy, setPrivacyBusy] = useState<string | null>(null);
+  const [previewsBusy, setPreviewsBusy] = useState(false);
+  const [previewsHelpOpen, setPreviewsHelpOpen] = useState(false);
   const [professionalBusy, setProfessionalBusy] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   /**
@@ -180,6 +191,10 @@ export function SettingsPage() {
     marketTab === "logos" || marketTab === "themes" || marketTab === "rewards"
       ? marketTab
       : "drip";
+  const [chosenAisle, setChosenAisle] = useState<MarketTab>(marketOpensOn);
+  useEffect(() => {
+    setChosenAisle(marketOpensOn);
+  }, [marketOpensOn]);
 
   /**
    * The picture the shop stands on.
@@ -255,7 +270,7 @@ export function SettingsPage() {
       updateUser(me);
     } catch (error) {
       toast({
-        title: "That setting did not change",
+        title: tr("That setting did not change"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -264,9 +279,28 @@ export function SettingsPage() {
     }
   }
 
+  async function setPreviews(on: boolean) {
+    if (previewsBusy) return;
+    setPreviewsBusy(true);
+    const before = user;
+    if (user) updateUser({ ...user, message_previews: on });
+    try {
+      const answer = await authService.setPreviews(on);
+      if (user) updateUser({ ...user, message_previews: answer.on });
+    } catch (error) {
+      if (before) updateUser(before);
+      toast({
+        title: tr("That setting did not change"),
+        description: error instanceof Error ? error.message : "Try again.",
+        tone: "error",
+      });
+    } finally {
+      setPreviewsBusy(false);
+    }
+  }
+
   /**
    * Flip the account in or out of company mode.
-   *
    * The switch that turns the professional hat on is the deals mode route —
    * `POST /deals/mode/`, which is `Deals.setCompanyMode` in the app and
    * `apps/deals/urls.py` behind it — and *not* `/auth/me/professional/`, which
@@ -290,7 +324,7 @@ export function SettingsPage() {
       updateUser(me);
     } catch (error) {
       toast({
-        title: "That setting did not change",
+        title: tr("That setting did not change"),
         description: error instanceof Error ? error.message : "Try again.",
         tone: "error",
       });
@@ -349,7 +383,7 @@ export function SettingsPage() {
     setDeleteWrong(false);
     try {
       await authService.deactivate(deletePassword);
-      toast({ title: "Your account will be deleted in 30 days. Log in again to recover it.", tone: "success" });
+      toast({ title: tr("Your account will be deleted in 30 days. Log in again to recover it."), tone: "success" });
       await logout();
       navigate("/", { replace: true });
     } catch (error) {
@@ -358,7 +392,7 @@ export function SettingsPage() {
       if (isBadPassword(error)) setDeleteWrong(true);
       else {
         toast({
-          title: "Cannot reach the server.",
+          title: tr("Cannot reach the server."),
           description: error instanceof Error ? error.message : undefined,
           tone: "error",
         });
@@ -401,11 +435,15 @@ export function SettingsPage() {
   const languageLabel =
     preferences.language === "system"
       ? t("System default")
-      : preferences.language === "hi"
-        ? "हिन्दी"
-        : preferences.language === "ar"
-          ? "العربية"
-          : "English";
+      : preferences.language === "hinglish"
+        ? "Hinglish"
+        : preferences.language === "hi"
+          ? "हिन्दी"
+          : preferences.language === "bn"
+            ? "বাংলা"
+            : preferences.language === "ar"
+              ? "العربية"
+              : "English";
 
   const profileHeaderAction: ReactNode = view === "marketplace" ? (
     // The purse, in the header, for the same reason the app's own marketplace
@@ -433,7 +471,11 @@ export function SettingsPage() {
                     ? t("Showcase")
                     : view === "auth"
                       ? t("Auth")
-                        : view === "marketplace"
+                        : view === "password"
+                          ? t("Change password")
+                          : view === "onboarding"
+                            ? t("Onboarding")
+                            : view === "marketplace"
                           ? t("Marketplace")
                           : view === "verify"
                             ? t("Get verified")
@@ -471,9 +513,35 @@ export function SettingsPage() {
       onBack={goBack}
       action={profileHeaderAction}
       backdrop={marketBackdrop}
+      nav={
+        view === "marketplace" ? (
+          <MarketNav tab={chosenAisle} onTab={setChosenAisle} />
+        ) : undefined
+      }
+      wide={view === "marketplace"}
     >
       {view === "root" ? (
         <>
+          <div className="mx-4 mt-3">
+            <button
+              type="button"
+              onClick={() => goSubpage("profile")}
+              className="group flex w-full items-center gap-3 rounded-[18px] border border-line bg-card p-4 text-left transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--ink)_3%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            >
+              <Avatar user={user} size={48} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-semibold">
+                  {user.name?.trim() || user.username}
+                </span>
+                <span className="block truncate text-[12.5px] text-dim">@{user.username}</span>
+              </span>
+              <ChevronRight
+                className="size-4 shrink-0 text-dim/60 transition-colors duration-150 group-hover:text-dim"
+                aria-hidden
+              />
+            </button>
+          </div>
+
           <SettingsGroup title={t("This phone")}>
             <SettingsRow
               icon={<Languages className="size-5" />}
@@ -523,13 +591,31 @@ export function SettingsPage() {
               }
             />
             <SettingsRow
+              icon={<Users className="size-5" />}
+              title={t("Ask before adding me to groups")}
+              note="People outside your Crew need your approval. Off: anyone can add you directly."
+              trailing={
+                <SettingsSwitch
+                  on={user.group_invites_require_approval === true}
+                  onChange={() =>
+                    void privacy({
+                      group_invites_require_approval:
+                        user.group_invites_require_approval !== true,
+                    })
+                  }
+                  disabled={privacyBusy === "group_invites_require_approval"}
+                  label={t("Ask before adding me to groups")}
+                />
+              }
+            />
+            <SettingsRow
               icon={<Sparkles className="size-5" />}
               title={t("Show my sparks")}
               note="The number over your profile, for anyone who opens it."
               trailing={
                 <SettingsSwitch
-                  on={Boolean(user.show_sparks)}
-                  onChange={() => void privacy({ show_sparks: !user.show_sparks })}
+                  on={user.show_sparks !== false}
+                  onChange={() => void privacy({ show_sparks: user.show_sparks === false })}
                   disabled={privacyBusy === "show_sparks"}
                   label={t("Show my sparks")}
                 />
@@ -547,6 +633,20 @@ export function SettingsPage() {
                   label={t("Show my birthday")}
                 />
               }
+            />
+            <SettingsRow
+              icon={<Bell className="size-5" />}
+              title={t("Message previews")}
+              note="What a notification may say out loud."
+              trailing={
+                <SettingsSwitch
+                  on={user.message_previews !== false}
+                  onChange={() => void setPreviews(user.message_previews === false)}
+                  disabled={previewsBusy}
+                  label={t("Message previews")}
+                />
+              }
+              onClick={() => setPreviewsHelpOpen(true)}
             />
             <SettingsRow
               icon={<Ban className="size-5" />}
@@ -648,12 +748,27 @@ export function SettingsPage() {
             />
           </SettingsGroup>
 
+          <SettingsGroup title={t("Help")}>
+            <SettingsRow
+              icon={<CircleHelp className="size-5" />}
+              title={t("Onboarding")}
+              note={t("Your progress, tasks and reward.")}
+              onClick={() => goSubpage("onboarding")}
+            />
+          </SettingsGroup>
+
           <SettingsGroup title={t("Account")}>
             <SettingsRow
               icon={<Fingerprint className="size-5" />}
               title={t("Auth")}
               note="Email, number, birthday and gender."
               onClick={() => goSubpage("auth")}
+            />
+            <SettingsRow
+              icon={<Lock className="size-5" />}
+              title={t("Change password")}
+              note="The key itself, with the old one asked for first."
+              onClick={() => goSubpage("password")}
             />
             <SettingsRow
               icon={<UserRound className="size-5" />}
@@ -740,10 +855,26 @@ export function SettingsPage() {
         // shelf under it, and nothing else. The title and the way out are the
         // header's above, and the purse is in it too — three shelves stacked
         // under one strip, which is what makes them one shop.
-        <MarketplaceView initialTab={marketOpensOn} />
+        <MarketplaceView
+          tab={chosenAisle}
+          item={chosenAisle === marketTab ? searchParams.get("item") : null}
+        />
       ) : null}
 
       {view === "auth" ? <AuthView /> : null}
+
+      {view === "password" ? (
+        <div className="mx-4 mt-4">
+          <p className="px-1 pb-3 text-[12.5px] leading-[1.4] text-dim">
+            {t("Set a new one. Your current password is needed first.")}
+          </p>
+          <div className="rounded-[18px] border border-line bg-card p-4 pb-5">
+            <PasswordForm />
+          </div>
+        </div>
+      ) : null}
+
+      {view === "onboarding" ? <OnboardingView /> : null}
 
       {view === "verify" ? <VerifyView /> : null}
 
@@ -763,7 +894,7 @@ export function SettingsPage() {
           setLogoutOpen(false);
           void signOut();
         }}
-        title="Sign out anyway?"
+        title={tr("Sign out anyway?")}
         body="Unsent lines and actions on this device will be discarded."
         note="This cannot be undone."
         confirmLabel="Discard and sign out"
@@ -779,7 +910,7 @@ export function SettingsPage() {
           setDeleteWrong(false);
           setDeleteAskOpen(true);
         }}
-        title="Delete your account?"
+        title={tr("Delete your account?")}
         body="Your profile is hidden right away and nobody can find you. For 30 days everything is kept — log in again in that time and the account comes back exactly as it was."
         note="After 30 days it is gone for good and cannot be recovered."
         confirmLabel="Delete account"
@@ -796,7 +927,7 @@ export function SettingsPage() {
           if (deleteBusy) return;
           setDeleteAskOpen(false);
         }}
-        title="Enter your password"
+        title={tr("Enter your password")}
         description="This confirms it is you deleting the account."
         size="sm"
       >
@@ -808,14 +939,14 @@ export function SettingsPage() {
               setDeletePassword(event.target.value);
               setDeleteWrong(false);
             }}
-            placeholder="Your password"
+            placeholder={tr("Your password")}
             className="w-full min-h-10 rounded-control border border-line bg-card px-4 py-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none"
             autoComplete="current-password"
             autoFocus
           />
           {deleteWrong ? (
             <p className="text-[12px] font-semibold text-[var(--bad)]">
-              That password is not right. Try again.
+              {tr("That password is not right. Try again.")}
             </p>
           ) : null}
           <div className="flex justify-end gap-2">
@@ -851,13 +982,32 @@ export function SettingsPage() {
       </Modal>
 
       <Modal
+        open={previewsHelpOpen}
+        onClose={() => setPreviewsHelpOpen(false)}
+        title={t("Message previews")}
+        size="sm"
+      >
+        <div className="space-y-3 p-5 pt-0">
+          <p className="text-[13.5px] leading-[1.45] font-semibold text-ink">
+            {t("On: notifications say only that a convo arrived.")}
+          </p>
+          <p className="text-[13.5px] leading-[1.45] font-semibold text-ink">
+            {t("Off: notifications show the message text.")}
+          </p>
+          <p className="text-[13.5px] leading-[1.45] text-dim">
+            {t("This changes what this browser announces, not the convo list, and only while the site is open in a tab.")}
+          </p>
+        </div>
+      </Modal>
+
+      <Modal
         open={under18Open}
         onClose={() => setUnder18Open(false)}
-        title="You are under 18"
+        title={tr("You are under 18")}
         size="sm"
       >
         <div className="space-y-4 p-5">
-          <p className="text-sm leading-6 text-dim">Sensitive content is only for people over 18.</p>
+          <p className="text-sm leading-6 text-dim">{tr("Sensitive content is only for people over 18.")}</p>
           <div className="flex justify-end">
             <Button onClick={() => setUnder18Open(false)}>{t("OK")}</Button>
           </div>

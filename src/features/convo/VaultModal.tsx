@@ -24,6 +24,7 @@ import { chatService } from "@/services/chat.service";
 import type { ThreadCard } from "@/types/api";
 import { ConvoSheet } from "./ConvoSheet";
 import { stamp, threadTitle } from "./model";
+import { tr } from "@/i18n/live";
 
 function CodePad({
   title,
@@ -113,7 +114,7 @@ function CodePad({
           disabled={busy || !code.length}
           onClick={() => setCode((current) => current.slice(0, -1))}
           className="flex h-14 items-center justify-center rounded-[18px] text-dim transition hover:bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] hover:text-ink disabled:opacity-30"
-          aria-label="Delete digit" title="Delete digit"
+          aria-label={tr("Delete digit")} title={tr("Delete digit")}
         >
           <X className="size-5" />
         </button>
@@ -154,7 +155,7 @@ function CodeForm({
   return (
     <form onSubmit={submit} className="p-5">
       <button type="button" onClick={onBack} className="mb-3 inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] px-2.5 py-1 text-[10.5px] font-bold text-dim transition hover:text-ink">
-        <ChevronLeft className="size-3.5" /> Back
+        <ChevronLeft className="size-3.5" /> {tr("Back")}
       </button>
       <h2 className="text-[18px] font-extrabold tracking-[-0.2px]">{title}</h2>
       <p className="mt-1.5 text-[11px] leading-5 text-dim">{line}</p>
@@ -173,7 +174,7 @@ function CodeForm({
               inputMode="numeric"
               autoComplete="off"
               autoFocus={field.key === fields[0].key}
-              placeholder="••••"
+              placeholder={tr("••••")}
               className="min-h-12 w-full rounded-[15px] border border-line bg-paper px-4 text-center text-[20px] font-bold tracking-[0.4em] outline-none transition focus:border-accent focus:bg-card focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent)_10%,transparent)]"
             />
             {field.note ? <span className="mt-1 block text-[10px] text-dim">{field.note}</span> : null}
@@ -262,7 +263,7 @@ export function VaultModal({
       await chatService.vaultUnlock(code);
       setUnlocked(true);
       invalidate();
-      toast({ title: "Vault open.", tone: "success" });
+      toast({ title: tr("Vault open."), tone: "success" });
     } catch (caught) {
       if (caught instanceof ApiError && caught.status === 429) {
         setError("Too many tries. Wait a few minutes.");
@@ -281,9 +282,9 @@ export function VaultModal({
       setUnlocked(false);
       setView("main");
       invalidate();
-      toast({ title: "Vault locked.", tone: "success" });
+      toast({ title: tr("Vault locked."), tone: "success" });
     } catch {
-      toast({ title: "Could not lock the vault", tone: "error" });
+      toast({ title: tr("Could not lock the vault"), tone: "error" });
     } finally {
       setBusy(null);
     }
@@ -331,7 +332,7 @@ export function VaultModal({
       setPrompt(null);
       setView("main");
       invalidate();
-      toast({ title: "The code is gone.", tone: "success" });
+      toast({ title: tr("The code is gone."), tone: "success" });
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
@@ -343,7 +344,7 @@ export function VaultModal({
     if (!state) return;
     const hide = !state.hidden;
     if (hide && !state.code_set) {
-      toast({ title: "Choose a code first.", tone: "info" });
+      toast({ title: tr("Choose a code first."), tone: "info" });
       return;
     }
     setBusy("hide");
@@ -356,7 +357,7 @@ export function VaultModal({
         tone: "success",
       });
     } catch (caught) {
-      toast({ title: "That did not change", description: errorMessage(caught), tone: "error" });
+      toast({ title: tr("That did not change"), description: errorMessage(caught), tone: "error" });
     } finally {
       setBusy(null);
     }
@@ -370,7 +371,7 @@ export function VaultModal({
       invalidate();
       toast({ title: `${threadTitle(thread)} is back in the convo list.`, tone: "success" });
     } catch (caught) {
-      toast({ title: "Could not move it out", description: errorMessage(caught), tone: "error" });
+      toast({ title: tr("Could not move it out"), description: errorMessage(caught), tone: "error" });
     } finally {
       setBusy(null);
     }
@@ -396,7 +397,7 @@ export function VaultModal({
             <Lock className="size-4" />
           </span>
           <div className="relative min-w-0 flex-1">
-            <h2 className="text-[16.5px] font-extrabold tracking-[-0.2px]">Vault</h2>
+            <h2 className="text-[16.5px] font-extrabold tracking-[-0.2px]">{tr("Vault")}</h2>
             <p className="text-[10px] text-dim">
               {stateQuery.isLoading
                 ? "Reading the shelf…"
@@ -414,8 +415,8 @@ export function VaultModal({
               type="button"
               onClick={() => void lockNow()}
               className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]"
-              title="Lock it now"
-              aria-label="Lock the vault now"
+              title={tr("Lock it now")}
+              aria-label={tr("Lock the vault now")}
               disabled={busy !== null}
             >
               <LockOpen className="size-[18px]" />
@@ -429,12 +430,12 @@ export function VaultModal({
               setError(null);
             }}
             className={cn("inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94]", view === "settings" && "text-accent")}
-            title="Vault settings"
-            aria-label="Vault settings"
+            title={tr("Vault settings")}
+            aria-label={tr("Vault settings")}
           >
             <Settings2 className="size-[18px]" />
           </button>
-          <button type="button" onClick={onClose} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -mr-1" aria-label="Close" title="Close">
+          <button type="button" onClick={onClose} className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] -mr-1" aria-label={tr("Close")} title={tr("Close")}>
             <X className="size-[18px]" />
           </button>
         </header>
@@ -451,7 +452,7 @@ export function VaultModal({
                 }}
                 className="inline-flex items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--ink)_5%,transparent)] px-2.5 py-1 text-[10.5px] font-bold text-dim transition hover:text-ink"
               >
-                <ChevronLeft className="size-3.5" /> Back to the vault
+                <ChevronLeft className="size-3.5" /> {tr("Back to the vault")}
               </button>
             </div>
             <VaultSetting
@@ -484,7 +485,7 @@ export function VaultModal({
                 />
                 <VaultSetting
                   icon={<LockOpen className="size-4" />}
-                  title="Lock it now"
+                  title={tr("Lock it now")}
                   line={`It closes on its own after ${openMinutes} minutes.`}
                   onClick={() => void lockNow()}
                   disabled={busy !== null}
@@ -492,7 +493,7 @@ export function VaultModal({
                 <div className="mx-4 my-1 h-px bg-line" />
                 <VaultSetting
                   icon={<Trash2 className="size-4" />}
-                  title="Remove the code"
+                  title={tr("Remove the code")}
                   line="The vault opens without one. Its convos stay in here."
                   danger
                   onClick={() => setConfirmRemove(true)}
@@ -500,7 +501,7 @@ export function VaultModal({
               </>
             ) : null}
             <p className="px-5 pt-4 text-[10px] leading-4 text-dim">
-              The code hides vaulted convos from whoever picks up your phone. It does not encrypt them, and nobody can recover it for you.
+              {tr("The code hides vaulted convos from whoever picks up your phone. It does not encrypt them, and nobody can recover it for you.")}
             </p>
           </div>
         ) : view === "code" && prompt ? (
@@ -549,7 +550,7 @@ export function VaultModal({
           <ErrorState error={stateQuery.error} onRetry={() => void stateQuery.refetch()} />
         ) : state?.code_set && !isOpen ? (
           <CodePad
-            title="Enter your vault code"
+            title={tr("Enter your vault code")}
             line={`The vault closes again on its own after ${openMinutes} minutes.`}
             length={length}
             busy={busy === "unlock"}
@@ -563,12 +564,12 @@ export function VaultModal({
         ) : !rows.length ? (
           <EmptyState
             icon={<Lock className="size-6" />}
-            title="Nothing in the vault"
+            title={tr("Nothing in the vault")}
             body='Hold any convo in the list and pick "Move to the vault". It leaves the list and turns up here.'
           />
         ) : (
           <div className="space-y-1.5 p-2 pb-5">
-            <p className="px-2 pb-1 pt-1 text-[9px] font-extrabold uppercase tracking-[0.14em] text-dim">Kept out of the list</p>
+            <p className="px-2 pb-1 pt-1 text-[9px] font-extrabold uppercase tracking-[0.14em] text-dim">{tr("Kept out of the list")}</p>
             {rows.map((thread) => (
               <div
                 key={thread.id}
@@ -595,7 +596,7 @@ export function VaultModal({
                   onClick={() => void takeOut(thread)}
                   disabled={busy !== null}
                   className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] text-dim"
-                  title="Back to the convo list"
+                  title={tr("Back to the convo list")}
                   aria-label={`Take ${threadTitle(thread)} out of the vault`}
                 >
                   {busy === thread.id ? <Spinner className="size-4" /> : <LogOut className="size-[18px]" />}
@@ -604,7 +605,7 @@ export function VaultModal({
                   type="button"
                   onClick={() => setSheetThread(thread)}
                   className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] text-dim"
-                  title="Convo options"
+                  title={tr("Convo options")}
                   aria-label={`Options for ${threadTitle(thread)}`}
                 >
                   <MoreVertical className="size-[18px]" />
@@ -614,7 +615,7 @@ export function VaultModal({
             <div className="flex items-start gap-2 px-5 pt-5">
               <Lock className="mt-0.5 size-3.5 shrink-0 text-dim" />
               <p className="text-[10px] leading-4 text-dim">
-                Vaulted convos stay out of the list, the unread count and search. The code hides them from whoever picks up your phone — it does not encrypt them.
+                {tr("Vaulted convos stay out of the list, the unread count and search. The code hides them from whoever picks up your phone — it does not encrypt them.")}
               </p>
             </div>
           </div>
@@ -639,7 +640,7 @@ export function VaultModal({
           setView("code");
           setError(null);
         }}
-        title="Remove the code?"
+        title={tr("Remove the code?")}
         body="The vault opens without one, and it goes back into the convo menu. Its convos stay in here."
         confirmLabel="Remove"
         destructive

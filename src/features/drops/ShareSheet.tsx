@@ -14,6 +14,7 @@ import { useToast } from "@/hooks/useToast";
 import type { Drop, ThreadCard } from "@/types/api";
 import { threadGone } from "@/features/convo/model";
 import { dropBase } from "./model";
+import { tr } from "@/i18n/live";
 
 /**
  * The share sheet, ported from `showShare` in `screens/drop_sheets.dart` and the
@@ -161,16 +162,16 @@ export function ShareSheet({
       const url = await link();
       try {
         await navigator.clipboard.writeText(url);
-        toast({ title: "Link copied", description: "It opens where the drop lives.", tone: "success" });
+        toast({ title: tr("Link copied"), description: tr("It opens where the drop lives."), tone: "success" });
       } catch {
         // A browser that refuses the clipboard is not a failure of the share:
         // the address is real and there is nowhere else to put it, so it is
         // shown rather than swallowed.
-        toast({ title: "The link is ready", description: url, tone: "info" });
+        toast({ title: tr("The link is ready"), description: url, tone: "info" });
       }
       onClose();
     } catch (error) {
-      toast({ title: "Could not share that", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("Could not share that"), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(null);
     }
@@ -193,13 +194,13 @@ export function ShareSheet({
       await navigator.share({ url, title: drop.author.name || drop.author.username });
       await dropsService.share(base, drop.id, { where: "sheet" });
       onShared?.(1);
-      toast({ title: "Sent.", tone: "success" });
+      toast({ title: tr("Sent."), tone: "success" });
       onClose();
     } catch (error) {
       // A dismissed sheet is not an error to report: the person decided not to,
       // and nothing was written. Anything else is said.
       if ((error as DOMException)?.name === "AbortError") return;
-      toast({ title: "Could not share that", description: errorMessage(error), tone: "error" });
+      toast({ title: tr("Could not share that"), description: errorMessage(error), tone: "error" });
     } finally {
       setBusy(null);
     }
@@ -253,7 +254,7 @@ export function ShareSheet({
     <Modal
       open={open}
       onClose={onClose}
-      title="Share"
+      title={tr("Share")}
       description="Where it goes decides whether anybody is told."
       size="md"
     >
@@ -267,15 +268,15 @@ export function ShareSheet({
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search people"
-              aria-label="Search people" title="Search people"
+              placeholder={tr("Search people")}
+              aria-label={tr("Search people")} title={tr("Search people")}
               className="h-10 w-full bg-transparent text-[14px] text-ink outline-none placeholder:text-dim"
             />
             {query ? (
               <button
                 type="button"
                 onClick={() => setQuery("")}
-                aria-label="Clear the search" title="Clear the search"
+                aria-label={tr("Clear the search")} title={tr("Clear the search")}
                 className="inline-flex flex-none items-center justify-center rounded-full border border-transparent text-dim transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] size-7"
               >
                 <X className="size-4" />
@@ -294,7 +295,7 @@ export function ShareSheet({
             // conversations yet" to somebody who has plenty is the kind of wrong
             // answer that makes them believe the app lost them.
             <p className="flex h-[104px] items-center justify-center px-4 text-center text-[13px] text-dim">
-              Could not load your convos.
+              {tr("Could not load your convos.")}
             </p>
           ) : shown.length ? (
             <div className="[scrollbar-width:thin] [scrollbar-color:color-mix(in_srgb,var(--dim)_30%,transparent)_transparent] [&::-webkit-scrollbar]:h-2 [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-dim-26 flex gap-3.5 overflow-x-auto px-3.5 pb-1 pt-1.5">
@@ -375,7 +376,7 @@ export function ShareSheet({
         ) : null}
 
         <p className="px-4 pb-0.5 pt-2.5 text-[12px] font-bold tracking-[0.4px] text-dim">
-          Outside app
+          {tr("Outside app")}
         </p>
         {/* Only drawn where the browser has a sheet to open: a row that could not
             hand anything anywhere would be a row that does nothing. The test is

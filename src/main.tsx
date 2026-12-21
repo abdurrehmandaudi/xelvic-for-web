@@ -19,6 +19,7 @@ import { ThemeProvider } from "@/providers/ThemeProvider";
 import { ToastProvider } from "@/providers/ToastProvider";
 import { ApiError } from "@/utils/errors";
 import { persistQueryCache, restoreQueryCache } from "@/store/queryCache";
+import { LanguageBoundary } from "@/i18n/LanguageBoundary";
 
 /**
  * The cache everyone shares.
@@ -84,7 +85,9 @@ createRoot(document.getElementById("root")!).render(
                           <PlayerProvider>
                             <UploadsProvider>
                               <MiniVideoProvider>
-                                <App />
+                                <LanguageBoundary>
+                                  <App />
+                                </LanguageBoundary>
                               </MiniVideoProvider>
                             </UploadsProvider>
                           </PlayerProvider>

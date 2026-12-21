@@ -1,6 +1,7 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 import { LoaderCircle } from "lucide-react";
 import { cn } from "@/utils/cn";
+import { tr } from "@/i18n/live";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 type Size = "sm" | "md" | "lg";
@@ -53,5 +54,5 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
 });
 
 export function Spinner({ className }: { className?: string }) {
-  return <LoaderCircle className={cn("size-5 animate-spin text-dim", className)} aria-label="Loading"  />;
+  return <LoaderCircle className={cn("size-5 animate-spin text-dim", className)} aria-label={tr("Loading")}  />;
 }

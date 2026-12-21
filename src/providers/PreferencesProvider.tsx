@@ -8,8 +8,10 @@ import {
 } from "react";
 import { PreferencesContext } from "@/context/preferences";
 import { STORAGE_KEYS } from "@/constants/storage";
+import { arabic, bengali, hinglish, hindi } from "@/i18n/strings";
+import { setLiveLanguage, type LiveLanguage } from "@/i18n/live";
 
-export type AppLanguage = "system" | "en" | "hi" | "ar";
+export type AppLanguage = "system" | "en" | "hinglish" | "hi" | "bn" | "ar";
 export type MessageSound = "silent" | "note" | "ping" | "pop" | "soft";
 export type Ringtone = "phone" | "classic" | "pulse" | "marimba";
 
@@ -42,165 +44,13 @@ const defaults: Preferences = {
   logo: "pink",
 };
 
-const hindi: Record<string, string> = {
-  "Controls": "कंट्रोल्स",
-  "This phone": "यह फ़ोन",
-  "Privacy": "प्राइवेसी",
-  "Professional": "प्रोफेशनल",
-  "How you look": "आप कैसे दिखते हैं",
-  "Account": "अकाउंट",
-  "Owner tools": "ओनर टूल्स",
-  "Language": "भाषा",
-  "Notifications": "नोटिफिकेशन",
-  "Permissions": "अनुमतियाँ",
-  "Private profile": "प्राइवेट प्रोफाइल",
-  "Show my crew count": "मेरा क्रू काउंट दिखाएँ",
-  "Show my sparks": "मेरे स्पार्क्स दिखाएँ",
-  "Show my birthday": "मेरा बर्थडे दिखाएँ",
-  "Lock chat": "चैट लॉक करें",
-  "Allow sensitive content": "सेंसिटिव कॉन्टेंट की अनुमति दें",
-  "Professional profile": "प्रोफेशनल प्रोफाइल",
-  "Marketplace": "मार्केटप्लेस",
-  "App logo": "ऐप लोगो",
-  "Profile": "प्रोफाइल",
-  "Get verified": "वेरिफाई कराएँ",
-  "Kept": "कीप किए गए",
-  "Saved": "सेव किए गए",
-  "Felt & responded": "फेल्ट और रिस्पॉन्ड",
-  "Wallet": "वॉलेट",
-  "Where you are signed in": "आप कहाँ साइन इन हैं",
-  "Log out": "लॉग आउट",
-  "Delete account": "अकाउंट डिलीट करें",
-  "Console": "कंसोल",
-  "App language": "ऐप की भाषा",
-  "System default": "सिस्टम डिफ़ॉल्ट",
-  "Follow the phone": "फ़ोन की भाषा",
-  "English": "अंग्रेज़ी",
-  "Hindi": "हिन्दी",
-  "Arabic": "अरबी",
-  "Back": "वापस",
-  "Save": "सेव करें",
-  "Saving...": "सेव हो रहा है...",
-  "Loading...": "लोड हो रहा है...",
-  "Message sound": "मैसेज की आवाज़",
-  "Original sound": "मूल साउंड",
-  "Ringtone": "रिंगटोन",
-  "Calls over the lock screen": "लॉक स्क्रीन पर कॉल",
-  "Silent": "साइलेंट",
-  "Note": "नोट",
-  "Ping": "पिंग",
-  "Pop": "पॉप",
-  "Soft": "सॉफ्ट",
-  "Phone ringtone": "फ़ोन रिंगटोन",
-  "Classic": "क्लासिक",
-  "Pulse": "पल्स",
-  "Marimba": "मरिम्बा",
-  "Allowed": "अनुमति है",
-  "Not asked": "नहीं पूछा",
-  "Blocked": "ब्लॉक है",
-  "Not available": "उपलब्ध नहीं",
-  "Camera": "कैमरा",
-  "Microphone": "माइक्रोफ़ोन",
-  "Photos and media": "फ़ोटो और मीडिया",
-  "Contacts": "कॉन्टैक्ट्स",
-  "Location": "लोकेशन",
-  "Bluetooth": "ब्लूटूथ",
-  "This device": "यह डिवाइस",
-  "Remove": "हटाएँ",
-  "Sign out everywhere else": "बाकी जगहों से साइन आउट करें",
-  "Reset password now": "अभी पासवर्ड रीसेट करें",
-  "Verify": "वेरिफाई",
-  "Submit request": "रिक्वेस्ट भेजें",
-  "Cancel": "कैंसिल",
-  "Delete": "डिलीट करें",
-  "Profile saved": "प्रोफाइल सेव हो गया",
-  "Name": "नाम",
-  "Handle": "हैंडल",
-  "Era": "ईरा",
-  "Change photo": "फ़ोटो बदलें",
-  "Change cover": "कवर बदलें",
-};
-
-const arabic: Record<string, string> = {
-  "Controls": "الإعدادات",
-  "This phone": "هذا الهاتف",
-  "Privacy": "الخصوصية",
-  "Professional": "احترافي",
-  "How you look": "كيف تبدو",
-  "Account": "الحساب",
-  "Owner tools": "أدوات المالك",
-  "Language": "اللغة",
-  "Notifications": "الإشعارات",
-  "Permissions": "الأذونات",
-  "Private profile": "ملف خاص",
-  "Show my crew count": "إظهار عدد أصدقائي",
-  "Show my sparks": "إظهار شراري",
-  "Show my birthday": "إظهار عيد ميلادي",
-  "Lock chat": "قفل المحادثة",
-  "Allow sensitive content": "السماح بالمحتوى الحساس",
-  "Professional profile": "ملف احترافي",
-  "Marketplace": "المتجر",
-  "App logo": "شعار التطبيق",
-  "Profile": "الملف الشخصي",
-  "Get verified": "اطلب التوثيق",
-  "Kept": "المحفوظون",
-  "Saved": "المحفوظات",
-  "Felt & responded": "التفاعلات",
-  "Wallet": "المحفظة",
-  "Where you are signed in": "أين سجلت الدخول",
-  "Log out": "تسجيل الخروج",
-  "Delete account": "حذف الحساب",
-  "Console": "لوحة التحكم",
-  "App language": "لغة التطبيق",
-  "System default": "لغة النظام",
-  "Follow the phone": "حسب الهاتف",
-  "English": "الإنجليزية",
-  "Hindi": "الهندية",
-  "Arabic": "العربية",
-  "Back": "رجوع",
-  "Save": "حفظ",
-  "Message sound": "صوت الرسالة",
-  "Original sound": "الصوت الأصلي",
-  "Ringtone": "نغمة الرنين",
-  "Silent": "صامت",
-  "Note": "نغمة",
-  "Ping": "بينغ",
-  "Pop": "بوب",
-  "Soft": "هادئ",
-  "Phone ringtone": "رنين الهاتف",
-  "Classic": "كلاسيكي",
-  "Pulse": "نبض",
-  "Marimba": "ماريمبا",
-  "Allowed": "مسموح",
-  "Not asked": "لم يُطلب",
-  "Blocked": "محجوب",
-  "Not available": "غير متاح",
-  "Camera": "الكاميرا",
-  "Microphone": "الميكروفون",
-  "Photos and media": "الصور والوسائط",
-  "Contacts": "جهات الاتصال",
-  "Location": "الموقع",
-  "Bluetooth": "البلوتوث",
-  "This device": "هذا الجهاز",
-  "Remove": "إزالة",
-  "Sign out everywhere else": "تسجيل الخروج من الباقي",
-  "Reset password now": "إعادة تعيين كلمة المرور",
-  "Cancel": "إلغاء",
-  "Delete": "حذف",
-  "Name": "الاسم",
-  "Handle": "المعرّف",
-  "Era": "النبذة",
-  "Change photo": "تغيير الصورة",
-  "Change cover": "تغيير الغلاف",
-};
-
 function readPreferences(): Preferences {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw) as Partial<Preferences>;
     return {
-      language: parsed.language === "en" || parsed.language === "hi" || parsed.language === "ar" ? parsed.language : "system",
+      language: ["en", "hinglish", "hi", "bn", "ar"].includes(String(parsed.language)) ? (parsed.language as AppLanguage) : "system",
       notifications: parsed.notifications !== false,
       messageSound: ["silent", "note", "ping", "pop", "soft"].includes(String(parsed.messageSound)) ? parsed.messageSound as MessageSound : defaults.messageSound,
       ringtone: ["phone", "classic", "pulse", "marimba"].includes(String(parsed.ringtone)) ? parsed.ringtone as Ringtone : defaults.ringtone,
@@ -214,7 +64,7 @@ function readPreferences(): Preferences {
 function resolvedLanguage(language: AppLanguage) {
   if (language !== "system") return language;
   const code = typeof navigator === "undefined" ? "en" : navigator.language.slice(0, 2).toLowerCase();
-  return code === "hi" || code === "ar" ? code : "en";
+  return code === "hi" || code === "bn" || code === "ar" ? code : "en";
 }
 
 function tone(context: AudioContext, frequency: number, start: number, duration: number, volume = 0.05, type: OscillatorType = "sine") {
@@ -275,7 +125,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       // Storage is optional.
     }
     const language = resolvedLanguage(preferences.language);
-    document.documentElement.lang = language;
+    document.documentElement.lang = language === "hinglish" ? "hi-Latn" : language;
     document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
     const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
     if (icon) icon.href = `/logos/${preferences.logo || "pink"}.webp`;
@@ -296,7 +146,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
   const t = useCallback((key: string) => {
     const language = resolvedLanguage(preferencesRef.current.language);
+    if (language === "hinglish") return hinglish[key] ?? key;
     if (language === "hi") return hindi[key] ?? key;
+    if (language === "bn") return bengali[key] ?? key;
     if (language === "ar") return arabic[key] ?? key;
     return key;
   }, []);
@@ -315,6 +167,8 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     }),
     [preferences, setLanguage, setNotifications, setMessageSound, setRingtone, setLogo, playMessageSound, playRingtone, t],
   );
+
+  setLiveLanguage(resolvedLanguage(preferences.language) as LiveLanguage);
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
 }

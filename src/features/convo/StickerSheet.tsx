@@ -25,6 +25,7 @@ import {
   type ShelfSticker,
   type StickerKind,
 } from "@/services/stickers.service";
+import { tr } from "@/i18n/live";
 
 type Narrow = "all" | "recent" | "saved";
 
@@ -188,7 +189,7 @@ export function StickerSheet({
       ref={root}
       className={cn(SHELF, className)}
       role="dialog"
-      aria-label="Stickers"
+      aria-label={tr("Stickers")}
     >
       <div className={SHELF_SEARCH}>
         <div className="relative flex-1">
@@ -196,8 +197,8 @@ export function StickerSheet({
           <input
             value={find}
             onChange={(event) => setFind(event.target.value)}
-            placeholder="Search stickers"
-            aria-label="Search stickers" title="Search stickers"
+            placeholder={tr("Search stickers")}
+            aria-label={tr("Search stickers")} title={tr("Search stickers")}
             className="h-8 w-full rounded-md border border-line bg-card pl-8 pr-8 text-[12px] font-medium text-ink outline-none transition placeholder:text-dim focus:border-accent"
           />
           {find ? (
@@ -205,7 +206,7 @@ export function StickerSheet({
               type="button"
               onClick={() => setFind("")}
               className="absolute right-1.5 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-full text-dim transition hover:text-ink"
-              aria-label="Clear the search" title="Clear the search"
+              aria-label={tr("Clear the search")} title={tr("Clear the search")}
             >
               <X className="size-3.5" />
             </button>
@@ -256,11 +257,11 @@ export function StickerSheet({
           </div>
         ) : failed ? (
           <div className="flex h-full items-center justify-center px-4 text-center text-[12px] text-dim">
-            The stickers did not come down. Try again in a moment.
+            {tr("The stickers did not come down. Try again in a moment.")}
           </div>
         ) : !rows.length ? (
           <div className="flex h-full items-center justify-center px-4 text-center text-[12px] text-dim">
-            No stickers came down.
+            {tr("No stickers came down.")}
           </div>
         ) : !shown.length ? (
           <div className="flex h-full items-center justify-center px-4 text-center text-[12px] text-dim">

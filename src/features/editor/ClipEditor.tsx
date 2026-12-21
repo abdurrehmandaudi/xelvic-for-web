@@ -110,6 +110,7 @@ import {
   type OverlayKeyframeField,
   type VisualOverlay,
 } from "./doc";
+import { tr } from "@/i18n/live";
 
 const STAGE_WIDTH = 1080;
 
@@ -3489,7 +3490,7 @@ export function ClipEditor({
   );
   const importAudio = (
     <label className="studio-action">
-      <Music2 size={15}/> Import audio
+      <Music2 size={15}/> {tr("Import audio")}
         <input
         type="file"
         accept="audio/*"
@@ -3507,7 +3508,7 @@ export function ClipEditor({
     <>
       <main
         className="studio-page"
-        aria-label="Xelvic Studio"
+        aria-label={tr("Xelvic Studio")}
         data-layout={layout}
         data-panel={mobilePanel}
         data-collapsed={inspectorCollapsed}
@@ -3515,24 +3516,24 @@ export function ClipEditor({
         style={{ "--inspector-width": inspectorWidth + "px", "--ratio": shape } as CSSProperties}
       >
         <header className="studio-bar">
-          <h1><span className="studio-mark" aria-hidden /><span>Xelvic Studio</span></h1>
-          <StudioMenu title="Project and drafts" align="left" label={<><FolderOpen size={17}/><span>{projectName || "Untitled project"}</span>{recoveryDraft && <i className="studio-dot" />}</>}>
+          <h1><span className="studio-mark" aria-hidden /><span>{tr("Xelvic Studio")}</span></h1>
+          <StudioMenu title={tr("Project and drafts")} align="left" label={<><FolderOpen size={17}/><span>{projectName || "Untitled project"}</span>{recoveryDraft && <i className="studio-dot" />}</>}>
             <fieldset disabled={busy} className="space-y-2">
               <div className="space-y-1 border-b border-line pb-2 text-xs text-dim">
-                {accountChanged && <p role="alert">Your account changed. Reopen the editor before saving or restoring drafts.</p>}
-                <label htmlFor="studio-project-name">Project name</label>
-                <input id="studio-project-name" value={projectName} maxLength={120} onChange={(event) => setProjectName(event.target.value)} className="mt-1 w-full rounded border border-line bg-card px-2 py-1.5 text-ink" placeholder="Untitled project" />
-                <label htmlFor="studio-drafts" className="mt-2 block">Saved drafts on this device</label>
+                {accountChanged && <p role="alert">{tr("Your account changed. Reopen the editor before saving or restoring drafts.")}</p>}
+                <label htmlFor="studio-project-name">{tr("Project name")}</label>
+                <input id="studio-project-name" value={projectName} maxLength={120} onChange={(event) => setProjectName(event.target.value)} className="mt-1 w-full rounded border border-line bg-card px-2 py-1.5 text-ink" placeholder={tr("Untitled project")} />
+                <label htmlFor="studio-drafts" className="mt-2 block">{tr("Saved drafts on this device")}</label>
                 {recoveryDraft ? (
                   <div className="flex items-center justify-between gap-2 rounded border border-accent/30 bg-accent/5 px-2 py-1.5">
-                    <span className="min-w-0 truncate text-[11px] text-dim">Recovery copy available</span>
+                    <span className="min-w-0 truncate text-[11px] text-dim">{tr("Recovery copy available")}</span>
                     <button
                       type="button"
                       className="shrink-0 text-[11px] font-semibold text-accent underline"
                       disabled={accountChanged || draftBusy || loading || !!pendingImports}
                       onClick={() => void restoreProject(recoveryDraft.id)}
                     >
-                      Restore
+                      {tr("Restore")}
                     </button>
                   </div>
                 ) : null}
@@ -3540,19 +3541,19 @@ export function ClipEditor({
                   <option value="">{drafts.length ? "Restore a draft…" : "No saved drafts"}</option>
                   {drafts.map((draft) => <option key={draft.id} value={draft.id}>{draft.name} · {new Date(draft.updatedAt).toLocaleString()}</option>)}
                 </select>
-                {draftSummary && <button type="button" className="text-[var(--bad)] underline" disabled={draftBusy || !!pendingImports} onClick={() => void removeSavedDraft()}>Delete current saved draft</button>}
+                {draftSummary && <button type="button" className="text-[var(--bad)] underline" disabled={draftBusy || !!pendingImports} onClick={() => void removeSavedDraft()}>{tr("Delete current saved draft")}</button>}
                 {draftStatus && <p role="status" aria-live="polite">{draftStatus}</p>}
                 {relinkDraftId && relinkAssets.length ? <div className="space-y-2 rounded border border-amber-500/40 bg-amber-500/10 p-2 text-[11px] text-dim">
-                  <p className="font-semibold text-amber-700">Replace missing draft media</p>
+                  <p className="font-semibold text-amber-700">{tr("Replace missing draft media")}</p>
                   {relinkAssets.map(asset => <label key={asset.asset} className="flex items-center justify-between gap-2"><span className="min-w-0 truncate">{asset.name}</span><input type="file" accept={asset.type.startsWith("audio/") ? "audio/*" : asset.type.startsWith("image/") ? "image/*" : "video/*"} aria-label={`Replacement media for ${asset.name}`} onChange={event => { const file = event.target.files?.[0]; if (file) setRelinkFiles(current => ({ ...current, [asset.asset]: file })); }} className="w-32 text-[10px]" /></label>)}
-                  <button type="button" disabled={draftBusy || relinkAssets.some(asset => !relinkFiles[asset.asset])} onClick={() => { const replacements = relinkAssets.map(asset => ({ asset: asset.asset, file: relinkFiles[asset.asset] })).filter((item): item is DraftAssetReplacement => Boolean(item.file)); void restoreProject(relinkDraftId, replacements).then(() => { setRelinkDraftId(null); setRelinkAssets([]); setRelinkFiles({}); }); }} className="rounded border border-amber-600/50 px-2 py-1 font-semibold text-amber-700 disabled:opacity-50">Relink and restore</button>
+                  <button type="button" disabled={draftBusy || relinkAssets.some(asset => !relinkFiles[asset.asset])} onClick={() => { const replacements = relinkAssets.map(asset => ({ asset: asset.asset, file: relinkFiles[asset.asset] })).filter((item): item is DraftAssetReplacement => Boolean(item.file)); void restoreProject(relinkDraftId, replacements).then(() => { setRelinkDraftId(null); setRelinkAssets([]); setRelinkFiles({}); }); }} className="rounded border border-amber-600/50 px-2 py-1 font-semibold text-amber-700 disabled:opacity-50">{tr("Relink and restore")}</button>
                 </div> : null}
                 {autosaveStatus && <p role="status" aria-live="polite">{autosaveStatus}</p>}
               </div>
-              <Button variant="ghost" size="sm" onClick={resetProject} disabled={rendering !== null || draftBusy || !!pendingImports}>New project</Button>
+              <Button variant="ghost" size="sm" onClick={resetProject} disabled={rendering !== null || draftBusy || !!pendingImports}>{tr("New project")}</Button>
               {lastExport ? (
                 <Button variant="ghost" size="sm" disabled={rendering !== null || draftBusy} onClick={() => downloadExport(lastExport)}>
-                  Download export
+                  {tr("Download export")}
                 </Button>
               ) : null}
             </fieldset>
@@ -3562,7 +3563,7 @@ export function ClipEditor({
               type="button"
               onClick={undo}
               disabled={!history.current.canUndo(editorSnapshot)}
-              aria-label="Undo" title="Undo"
+              aria-label={tr("Undo")} title={tr("Undo")}
               className="inline-flex size-8 flex-none items-center justify-center rounded-full border border-line text-dim transition-colors duration-150 hover:text-ink disabled:opacity-40"
             >
               <Undo2 className="size-[15px]" aria-hidden />
@@ -3571,7 +3572,7 @@ export function ClipEditor({
               type="button"
               onClick={redo}
               disabled={!history.current.canRedo(editorSnapshot)}
-              aria-label="Redo" title="Redo"
+              aria-label={tr("Redo")} title={tr("Redo")}
               className="inline-flex size-8 flex-none items-center justify-center rounded-full border border-line text-dim transition-colors duration-150 hover:text-ink disabled:opacity-40"
             >
               <Redo2 className="size-[15px]" aria-hidden />
@@ -3590,7 +3591,7 @@ export function ClipEditor({
           </div>
           <label className="studio-ratio">
             <select
-              aria-label="Canvas ratio"
+              aria-label={tr("Canvas ratio")}
               disabled={busy}
               value={canvasRatioSelectValue}
               onChange={event => {
@@ -3606,64 +3607,64 @@ export function ClipEditor({
                 setPreviewZoom(1);
               }}
             >
-              <option value="source">Auto · {ratioLabel(sourceShape)}</option>
+              <option value="source">{tr("Auto ·")} {ratioLabel(sourceShape)}</option>
               {studioRatios.map(([label, value]) => <option key={label} value={String(value)}>{label}</option>)}
-              <option value="custom">Custom{canvasRatioSelectValue === "custom" ? " · " + ratioLabel(shape) : "…"}</option>
+              <option value="custom">{tr("Custom")}{canvasRatioSelectValue === "custom" ? " · " + ratioLabel(shape) : "…"}</option>
             </select>
           </label>
-          <StudioMenu title="Workspace settings" label={<Settings2 size={18} />}>
+          <StudioMenu title={tr("Workspace settings")} label={<Settings2 size={18} />}>
             <fieldset className="studio-options" disabled={busy}>
               <div className="studio-mobile-history">
-                <button type="button" disabled={!history.current.canUndo(editorSnapshot)} onClick={undo}>Undo</button>
-                <button type="button" disabled={!history.current.canRedo(editorSnapshot)} onClick={redo}>Redo</button>
+                <button type="button" disabled={!history.current.canUndo(editorSnapshot)} onClick={undo}>{tr("Undo")}</button>
+                <button type="button" disabled={!history.current.canRedo(editorSnapshot)} onClick={redo}>{tr("Redo")}</button>
               </div>
-              <label className="flex items-center justify-between gap-2"><span>Preview guides</span><input type="checkbox" checked={showGuides} onChange={event => setShowGuides(event.target.checked)} /></label>
-              <label className="flex items-center justify-between gap-2"><span>Safe areas</span><input type="checkbox" checked={showSafeArea} onChange={event => setShowSafeArea(event.target.checked)} /></label>
-              <label className="flex items-center justify-between gap-2"><span>Preview quality</span><select value={previewQuality} onChange={event => setPreviewQuality(event.target.value as PreviewQuality)} className="rounded border border-line bg-card px-1 py-0.5 text-ink"><option value="draft">Draft</option><option value="balanced">Balanced</option><option value="full">Full</option></select></label>
-              <label className="flex items-center justify-between gap-2"><span>Panel width</span><select value={inspectorWidth} onChange={event => setInspectorWidth(Number(event.target.value) as 280 | 320 | 380)} className="rounded border border-line bg-card px-1 py-0.5 text-ink"><option value={280}>Narrow</option><option value={320}>Standard</option><option value={380}>Wide</option></select></label>
-              <label className="flex items-center gap-1 rounded border border-line px-1.5 py-1 text-[10px] text-dim" title="Timeline height">
-                <span>Timeline</span>
-                <select value={timelineHeight} onChange={event => setTimelineHeight(Number(event.target.value) as 260 | 360 | 480)} aria-label="Timeline height" className="bg-transparent text-ink outline-none">
-                  <option value={260}>Compact</option>
-                  <option value={360}>Standard</option>
-                  <option value={480}>Tall</option>
+              <label className="flex items-center justify-between gap-2"><span>{tr("Preview guides")}</span><input type="checkbox" checked={showGuides} onChange={event => setShowGuides(event.target.checked)} /></label>
+              <label className="flex items-center justify-between gap-2"><span>{tr("Safe areas")}</span><input type="checkbox" checked={showSafeArea} onChange={event => setShowSafeArea(event.target.checked)} /></label>
+              <label className="flex items-center justify-between gap-2"><span>{tr("Preview quality")}</span><select value={previewQuality} onChange={event => setPreviewQuality(event.target.value as PreviewQuality)} className="rounded border border-line bg-card px-1 py-0.5 text-ink"><option value="draft">{tr("Draft")}</option><option value="balanced">{tr("Balanced")}</option><option value="full">{tr("Full")}</option></select></label>
+              <label className="flex items-center justify-between gap-2"><span>{tr("Panel width")}</span><select value={inspectorWidth} onChange={event => setInspectorWidth(Number(event.target.value) as 280 | 320 | 380)} className="rounded border border-line bg-card px-1 py-0.5 text-ink"><option value={280}>{tr("Narrow")}</option><option value={320}>{tr("Standard")}</option><option value={380}>{tr("Wide")}</option></select></label>
+              <label className="flex items-center gap-1 rounded border border-line px-1.5 py-1 text-[10px] text-dim" title={tr("Timeline height")}>
+                <span>{tr("Timeline")}</span>
+                <select value={timelineHeight} onChange={event => setTimelineHeight(Number(event.target.value) as 260 | 360 | 480)} aria-label={tr("Timeline height")} className="bg-transparent text-ink outline-none">
+                  <option value={260}>{tr("Compact")}</option>
+                  <option value={360}>{tr("Standard")}</option>
+                  <option value={480}>{tr("Tall")}</option>
                 </select>
               </label>
-              <button type="button" onClick={() => setShowShortcuts(true)} aria-label="Show keyboard shortcuts" title="Keyboard shortcuts" className="rounded border border-line px-2 py-1 text-[10px] text-dim hover:text-ink">Shortcuts</button>
+              <button type="button" onClick={() => setShowShortcuts(true)} aria-label={tr("Show keyboard shortcuts")} title={tr("Keyboard shortcuts")} className="rounded border border-line px-2 py-1 text-[10px] text-dim hover:text-ink">{tr("Shortcuts")}</button>
             </fieldset>
           </StudioMenu>
           <div className="studio-save">
-            <Button variant="ghost" size="sm" title={!ownerId ? "Sign in to save drafts" : accountChanged ? "Reopen the editor after switching accounts" : !pieces.length ? "Add a video clip first" : pendingImports ? "Wait for imports to finish" : rendering !== null ? "Wait for export to finish" : "Save this draft on the device"} onClick={() => void saveProject()} disabled={!ownerId || accountChanged || !pieces.length || draftBusy || !!pendingImports || rendering !== null}>Save draft</Button>
+            <Button variant="ghost" size="sm" title={!ownerId ? "Sign in to save drafts" : accountChanged ? "Reopen the editor after switching accounts" : !pieces.length ? "Add a video clip first" : pendingImports ? "Wait for imports to finish" : rendering !== null ? "Wait for export to finish" : "Save this draft on the device"} onClick={() => void saveProject()} disabled={!ownerId || accountChanged || !pieces.length || draftBusy || !!pendingImports || rendering !== null}>{tr("Save draft")}</Button>
           </div>
           <div className="studio-export">
-            <StudioMenu title="Export settings" label={<>{exportFormat.toUpperCase()}<span> · {exportWidth} × {outputHeight}</span></>}>
+            <StudioMenu title={tr("Export settings")} label={<>{exportFormat.toUpperCase()}<span> · {exportWidth} × {outputHeight}</span></>}>
               <fieldset disabled={busy} className="studio-options">
                 <label className="flex items-center justify-between gap-2 text-[11.5px] text-dim">
-                  <span>Format</span>
-                  <select value={exportFormat} onChange={(event) => setExportFormat(event.target.value as "mp4" | "webm")} aria-label="Export format" className="rounded border border-line bg-card px-2 py-1 text-ink">
-                    <option value="mp4">MP4 (deterministic)</option>
-                    {recorderType("webm") ? <option value="webm">WebM (browser)</option> : null}
+                  <span>{tr("Format")}</span>
+                  <select value={exportFormat} onChange={(event) => setExportFormat(event.target.value as "mp4" | "webm")} aria-label={tr("Export format")} className="rounded border border-line bg-card px-2 py-1 text-ink">
+                    <option value="mp4">{tr("MP4 (deterministic)")}</option>
+                    {recorderType("webm") ? <option value="webm">{tr("WebM (browser)")}</option> : null}
                   </select>
                 </label>
                 <label className="flex items-center justify-between gap-2 text-[11.5px] text-dim">
-                  <span>Quality</span>
-                  <select value={exportQuality} onChange={(event) => { const settings = settingsForQuality(event.target.value); if (settings) { setExportVideoBitrate(settings.videoBitrate); setExportAudioBitrate(settings.audioBitrate); } }} className="rounded border border-line bg-card px-2 py-1 text-ink" aria-label="Export quality preset">
-                    <option value="draft">Draft · 2 Mbps</option>
-                    <option value="standard">Standard · 4 Mbps</option>
-                    <option value="high">High · 8 Mbps</option>
-                    <option value="master">Master · 16 Mbps</option>
-                    <option value="custom">Custom</option>
+                  <span>{tr("Quality")}</span>
+                  <select value={exportQuality} onChange={(event) => { const settings = settingsForQuality(event.target.value); if (settings) { setExportVideoBitrate(settings.videoBitrate); setExportAudioBitrate(settings.audioBitrate); } }} className="rounded border border-line bg-card px-2 py-1 text-ink" aria-label={tr("Export quality preset")}>
+                    <option value="draft">{tr("Draft · 2 Mbps")}</option>
+                    <option value="standard">{tr("Standard · 4 Mbps")}</option>
+                    <option value="high">{tr("High · 8 Mbps")}</option>
+                    <option value="master">{tr("Master · 16 Mbps")}</option>
+                    <option value="custom">{tr("Custom")}</option>
                   </select>
                 </label>
                 <label className="flex items-center justify-between gap-2 text-[11.5px] text-dim">
-                  <span>File name</span>
-                  <input value={exportName} onChange={(event) => setExportName(event.target.value)} placeholder="xelvic-edit" className="w-36 rounded border border-line bg-card px-2 py-1 text-ink" maxLength={96} />
+                  <span>{tr("File name")}</span>
+                  <input value={exportName} onChange={(event) => setExportName(event.target.value)} placeholder={tr("xelvic-edit")} className="w-36 rounded border border-line bg-card px-2 py-1 text-ink" maxLength={96} />
                 </label>
                 <label className="flex items-center justify-between gap-2 text-[11.5px] text-dim">
-                  <span>Output size</span>
-                  <select value={exportWidthSelectValue} onChange={(event) => { if (event.target.value === "custom") customWidth.current?.select(); else setExportWidth(Number(event.target.value)); }} aria-label="Output width preset" className="rounded border border-line bg-card px-2 py-1 text-ink">
+                  <span>{tr("Output size")}</span>
+                  <select value={exportWidthSelectValue} onChange={(event) => { if (event.target.value === "custom") customWidth.current?.select(); else setExportWidth(Number(event.target.value)); }} aria-label={tr("Output width preset")} className="rounded border border-line bg-card px-2 py-1 text-ink">
                     {presetExportWidths.map((width) => <option key={width} value={width}>{width} × {Math.max(2, Math.round(width / (shape || 16 / 9) / 2) * 2)}</option>)}
-                    <option value="custom">Custom</option>
+                    <option value="custom">{tr("Custom")}</option>
                   </select>
                   <input ref={customWidth} type="number" min={2} max={7680} step={2} key={exportWidth}
                     defaultValue={exportWidth} onBlur={event => {
@@ -3672,10 +3673,10 @@ export function ClipEditor({
                       else event.currentTarget.value = String(exportWidth);
                     }}
                     onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
-                    aria-label="Custom output width" className="w-20" />
+                    aria-label={tr("Custom output width")} className="w-20" />
                 </label>
                 <label className="flex items-center justify-between gap-2">
-                  Custom canvas ratio
+                  {tr("Custom canvas ratio")}
                   <input ref={customRatio} type="number" min={0.1} max={10} step="any" key={shape}
                     defaultValue={Number(shape.toFixed(5))} onBlur={event => {
                       const ratio = normalizeCanvasRatio(event.currentTarget.valueAsNumber);
@@ -3686,42 +3687,42 @@ export function ClipEditor({
                       } else event.currentTarget.value = String(Number(shape.toFixed(5)));
                     }}
                     onKeyDown={event => { if (event.key === "Enter") event.currentTarget.blur(); }}
-                    className="w-24" aria-label="Custom canvas ratio" />
+                    className="w-24" aria-label={tr("Custom canvas ratio")} />
                 </label>
                 <label className="flex items-center justify-between gap-2 text-[11.5px] text-dim">
-                  <span>Canvas background</span>
-                  <input type="color" value={background.startsWith("#") ? background : "#000000"} onChange={(event) => setBackground(event.target.value)} className="h-7 w-10 rounded border border-line bg-card" aria-label="Canvas background color" />
-                  <button type="button" className={cn("rounded border px-2 py-1 text-[10.5px]", background === "blur-video" ? "border-accent text-accent" : "border-line text-dim hover:text-ink")} onClick={() => setBackground(background === "blur-video" ? "#000000" : "blur-video")} aria-pressed={background === "blur-video"}>Blur video</button>
-                  <label className="inline-flex cursor-pointer items-center rounded border border-line px-2 py-1 text-[10.5px] text-dim hover:text-ink">Image<input type="file" accept="image/*" className="sr-only" onChange={event => { void setBackgroundImage(event.target.files?.[0] ?? null); event.target.value = ""; }} /></label>
-                  {background.startsWith("data:image/") && <button type="button" className="text-[10.5px] text-accent underline" onClick={() => setBackground("#000000")}>Clear image</button>}
-                  <div className="flex gap-1"><button type="button" className="rounded border border-line px-1.5 py-1 text-[10px] text-dim hover:text-ink" onClick={() => setBackground("linear-gradient(135deg,#ff4d8d,#6c63ff)")}>Sunset</button><button type="button" className="rounded border border-line px-1.5 py-1 text-[10px] text-dim hover:text-ink" onClick={() => setBackground("linear-gradient(135deg,#0ea5e9,#14b8a6)")}>Ocean</button></div>
+                  <span>{tr("Canvas background")}</span>
+                  <input type="color" value={background.startsWith("#") ? background : "#000000"} onChange={(event) => setBackground(event.target.value)} className="h-7 w-10 rounded border border-line bg-card" aria-label={tr("Canvas background color")} />
+                  <button type="button" className={cn("rounded border px-2 py-1 text-[10.5px]", background === "blur-video" ? "border-accent text-accent" : "border-line text-dim hover:text-ink")} onClick={() => setBackground(background === "blur-video" ? "#000000" : "blur-video")} aria-pressed={background === "blur-video"}>{tr("Blur video")}</button>
+                  <label className="inline-flex cursor-pointer items-center rounded border border-line px-2 py-1 text-[10.5px] text-dim hover:text-ink">{tr("Image")}<input type="file" accept="image/*" className="sr-only" onChange={event => { void setBackgroundImage(event.target.files?.[0] ?? null); event.target.value = ""; }} /></label>
+                  {background.startsWith("data:image/") && <button type="button" className="text-[10.5px] text-accent underline" onClick={() => setBackground("#000000")}>{tr("Clear image")}</button>}
+                  <div className="flex gap-1"><button type="button" className="rounded border border-line px-1.5 py-1 text-[10px] text-dim hover:text-ink" onClick={() => setBackground("linear-gradient(135deg,#ff4d8d,#6c63ff)")}>{tr("Sunset")}</button><button type="button" className="rounded border border-line px-1.5 py-1 text-[10px] text-dim hover:text-ink" onClick={() => setBackground("linear-gradient(135deg,#0ea5e9,#14b8a6)")}>{tr("Ocean")}</button></div>
                 </label>
                 <label className="flex items-center justify-between gap-2 text-[11.5px] text-dim">
-                  <span>Frame rate</span>
-                  <select value={exportFps} onChange={(event) => setExportFps(Number(event.target.value))} aria-label="Export frame rate" className="rounded border border-line bg-card px-2 py-1 text-ink">
-                    {[24, 25, 30, 50, 60].map((fps) => <option key={fps} value={fps}>{fps} fps</option>)}
+                  <span>{tr("Frame rate")}</span>
+                  <select value={exportFps} onChange={(event) => setExportFps(Number(event.target.value))} aria-label={tr("Export frame rate")} className="rounded border border-line bg-card px-2 py-1 text-ink">
+                    {[24, 25, 30, 50, 60].map((fps) => <option key={fps} value={fps}>{fps} {tr("fps")}</option>)}
                   </select>
                 </label>
                 <label className="flex items-center justify-between gap-2 text-[11.5px] text-dim">
-                  <span>Video bitrate</span>
-                  <select value={exportVideoBitrate} onChange={(event) => setExportVideoBitrate(Number(event.target.value))} aria-label="Export video bitrate" className="rounded border border-line bg-card px-2 py-1 text-ink">
-                    {[2_000_000, 4_000_000, 8_000_000, 16_000_000].map((bitrate) => <option key={bitrate} value={bitrate}>{bitrate / 1_000_000} Mbps</option>)}
+                  <span>{tr("Video bitrate")}</span>
+                  <select value={exportVideoBitrate} onChange={(event) => setExportVideoBitrate(Number(event.target.value))} aria-label={tr("Export video bitrate")} className="rounded border border-line bg-card px-2 py-1 text-ink">
+                    {[2_000_000, 4_000_000, 8_000_000, 16_000_000].map((bitrate) => <option key={bitrate} value={bitrate}>{bitrate / 1_000_000} {tr("Mbps")}</option>)}
                   </select>
                 </label>
                 <label className="flex items-center justify-between gap-2 text-[11.5px] text-dim">
-                  <span>Audio bitrate</span>
-                  <select value={exportAudioBitrate} onChange={(event) => setExportAudioBitrate(Number(event.target.value))} aria-label="Export audio bitrate" className="rounded border border-line bg-card px-2 py-1 text-ink">
-                    {[96_000, 128_000, 192_000, 256_000].map((bitrate) => <option key={bitrate} value={bitrate}>{bitrate / 1_000} kbps</option>)}
+                  <span>{tr("Audio bitrate")}</span>
+                  <select value={exportAudioBitrate} onChange={(event) => setExportAudioBitrate(Number(event.target.value))} aria-label={tr("Export audio bitrate")} className="rounded border border-line bg-card px-2 py-1 text-ink">
+                    {[96_000, 128_000, 192_000, 256_000].map((bitrate) => <option key={bitrate} value={bitrate}>{bitrate / 1_000} {tr("kbps")}</option>)}
                   </select>
                 </label>
-                <p className="text-[10.5px] text-dim">Estimated output: {estimatedSize} · {exportSecondsEstimate.toFixed(1)}s</p>
+                <p className="text-[10.5px] text-dim">{tr("Estimated output:")} {estimatedSize} · {exportSecondsEstimate.toFixed(1)}s</p>
               </fieldset>
             </StudioMenu>
           </div>
           <div className="studio-use">
             {rendering !== null ? (
               <Button variant="ghost" size="sm" onClick={() => { cancelRender.current = true; setRenderStage("Cancelling export…"); offlineAbort.current?.abort(); stop(); }}>
-                Cancel export
+                {tr("Cancel export")}
               </Button>
             ) : (
               <Button
@@ -3735,31 +3736,31 @@ export function ClipEditor({
               </Button>
             )}
           </div>
-          <button type="button" className="studio-exit" aria-label="Back" title="Back" disabled={busy} onClick={leaveStudio}><X size={20} /></button>
+          <button type="button" className="studio-exit" aria-label={tr("Back")} title={tr("Back")} disabled={busy} onClick={leaveStudio}><X size={20} /></button>
         </header>
         <fieldset className="studio-workspace" disabled={busy}>
-          <nav className="studio-tools" aria-label="Editing tools">
+          <nav className="studio-tools" aria-label={tr("Editing tools")}>
             {TOOLS.map(one => (
               <button key={one.key} type="button" onClick={() => setTool(one.key)} aria-pressed={tool === one.key} title={one.label}>
                 <one.icon size={18} aria-hidden />{one.label}
               </button>
             ))}
           </nav>
-          <section className="studio-player" aria-label="Preview">
+          <section className="studio-player" aria-label={tr("Preview")}>
             <div className="studio-viewbar">
               <div className="studio-zoom">
-                <button type="button" onClick={() => setPreviewZoom(value => Math.max(0.5, Math.round((value - 0.1) * 10) / 10))} disabled={previewZoom <= 0.5} aria-label="Zoom preview out" className="px-1 hover:text-ink disabled:opacity-40">−</button>
-                <button type="button" onClick={() => setPreviewZoom(1)} title="Fit preview">{previewZoom === 1 ? "Fit" : Math.round(previewZoom * 100) + "%"}</button>
-                <button type="button" onClick={() => setPreviewZoom(value => Math.min(1.5, Math.round((value + 0.1) * 10) / 10))} disabled={previewZoom >= 1.5} aria-label="Zoom preview in" className="px-1 hover:text-ink disabled:opacity-40">+</button>
+                <button type="button" onClick={() => setPreviewZoom(value => Math.max(0.5, Math.round((value - 0.1) * 10) / 10))} disabled={previewZoom <= 0.5} aria-label={tr("Zoom preview out")} className="px-1 hover:text-ink disabled:opacity-40">−</button>
+                <button type="button" onClick={() => setPreviewZoom(1)} title={tr("Fit preview")}>{previewZoom === 1 ? "Fit" : Math.round(previewZoom * 100) + "%"}</button>
+                <button type="button" onClick={() => setPreviewZoom(value => Math.min(1.5, Math.round((value + 0.1) * 10) / 10))} disabled={previewZoom >= 1.5} aria-label={tr("Zoom preview in")} className="px-1 hover:text-ink disabled:opacity-40">+</button>
               </div>
-              <button type="button" onClick={() => setShowGuides(value => !value)} aria-pressed={showGuides} aria-label="Toggle preview guides" title="Guides" className={cn("rounded border px-2 py-1 text-[10px] text-dim hover:text-ink", showGuides ? "border-accent bg-accent/10 text-accent" : "border-line")}>Guides</button>
-              <button type="button" onClick={() => setShowSafeArea(value => !value)} aria-pressed={showSafeArea} aria-label="Toggle safe area guides" title="Safe areas" className={cn("rounded border px-2 py-1 text-[10px] text-dim hover:text-ink", showSafeArea ? "border-accent bg-accent/10 text-accent" : "border-line")}>Safe area</button>
-              <select value={previewQuality} onChange={event => setPreviewQuality(event.target.value as PreviewQuality)} aria-label="Preview quality" className="bg-transparent text-ink outline-none">
-                <option value="draft">Draft</option>
-                <option value="balanced">Balanced</option>
-                <option value="full">Full</option>
+              <button type="button" onClick={() => setShowGuides(value => !value)} aria-pressed={showGuides} aria-label={tr("Toggle preview guides")} title={tr("Guides")} className={cn("rounded border px-2 py-1 text-[10px] text-dim hover:text-ink", showGuides ? "border-accent bg-accent/10 text-accent" : "border-line")}>{tr("Guides")}</button>
+              <button type="button" onClick={() => setShowSafeArea(value => !value)} aria-pressed={showSafeArea} aria-label={tr("Toggle safe area guides")} title={tr("Safe areas")} className={cn("rounded border px-2 py-1 text-[10px] text-dim hover:text-ink", showSafeArea ? "border-accent bg-accent/10 text-accent" : "border-line")}>{tr("Safe area")}</button>
+              <select value={previewQuality} onChange={event => setPreviewQuality(event.target.value as PreviewQuality)} aria-label={tr("Preview quality")} className="bg-transparent text-ink outline-none">
+                <option value="draft">{tr("Draft")}</option>
+                <option value="balanced">{tr("Balanced")}</option>
+                <option value="full">{tr("Full")}</option>
               </select>
-              <button type="button" aria-label="Toggle inspector" aria-expanded={!inspectorCollapsed} aria-controls="editor-inspector-panel" onClick={() => setInspectorCollapsed(v => !v)}><PanelRight size={15}/></button>
+              <button type="button" aria-label={tr("Toggle inspector")} aria-expanded={!inspectorCollapsed} aria-controls="editor-inspector-panel" onClick={() => setInspectorCollapsed(v => !v)}><PanelRight size={15}/></button>
             </div>
             <div ref={stageBox} className="studio-stage">
               <div className="studio-frame" style={{ transform: `scale(${previewZoom})` }}>
@@ -3768,7 +3769,7 @@ export function ClipEditor({
                   width={previewCanvas.width}
                   height={previewCanvas.height}
                   tabIndex={0}
-                  aria-label="Video preview canvas"
+                  aria-label={tr("Video preview canvas")}
                   aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Shift+ArrowUp Shift+ArrowDown Shift+ArrowLeft Shift+ArrowRight"
                   className="absolute inset-0 size-full touch-none"
                   onKeyDown={(event) => {
@@ -3873,7 +3874,7 @@ export function ClipEditor({
                 />
                 {loading ? (
                   <p className="absolute inset-0 flex items-center justify-center text-[13px] text-white/80">
-                    Reading the clip...
+                    {tr("Reading the clip...")}
                   </p>
                 ) : null}
                 <div ref={vault} className="hidden" aria-hidden />
@@ -3881,13 +3882,13 @@ export function ClipEditor({
               {!active && !loading && (
                 <label className="studio-import">
                   <Upload size={24} />
-                  <strong>Import video</strong>
-                  <span>or open a saved project above</span>
+                  <strong>{tr("Import video")}</strong>
+                  <span>{tr("or open a saved project above")}</span>
                   <input type="file" accept="video/*" multiple className="sr-only" onChange={(event) => { addPieces(event.target.files); event.target.value = ""; }} />
                 </label>
               )}
             </div>
-            <div role="group" aria-label="Playback controls" className="studio-transport">
+            <div role="group" aria-label={tr("Playback controls")} className="studio-transport">
               <input
                 type="range"
                 min={0}
@@ -3900,15 +3901,15 @@ export function ClipEditor({
                   seek(Number(event.target.value));
                   if (wasPlaying) void play();
                 }}
-                aria-label="Playhead" title="Playhead"
+                aria-label={tr("Playhead")} title={tr("Playhead")}
                 style={{ "--seek": `${total ? (at / total) * 100 : 0}%` } as CSSProperties}
                 className="studio-seek"
               />
               <span className="w-[86px] flex-none text-[11.5px] tabular-nums text-dim">
                 {clock(at)} / {clock(total)}
               </span>
-              <button type="button" onClick={() => { stop(); seek(0); }} aria-label="Jump to beginning" title="Jump to beginning" className="inline-flex size-8 flex-none items-center justify-center rounded-full border border-line text-[10px] font-semibold text-dim hover:text-ink">|&lt;</button>
-              <button type="button" onClick={() => { stop(); seek(Math.max(0, atRef.current - 1 / Math.max(1, exportFps))); }} aria-label="Previous frame" title="Previous frame" className="inline-flex size-8 flex-none items-center justify-center rounded-full border border-line text-[10px] font-semibold text-dim hover:text-ink">−1f</button>
+              <button type="button" onClick={() => { stop(); seek(0); }} aria-label={tr("Jump to beginning")} title={tr("Jump to beginning")} className="inline-flex size-8 flex-none items-center justify-center rounded-full border border-line text-[10px] font-semibold text-dim hover:text-ink">|&lt;</button>
+              <button type="button" onClick={() => { stop(); seek(Math.max(0, atRef.current - 1 / Math.max(1, exportFps))); }} aria-label={tr("Previous frame")} title={tr("Previous frame")} className="inline-flex size-8 flex-none items-center justify-center rounded-full border border-line text-[10px] font-semibold text-dim hover:text-ink">{tr("−1f")}</button>
               <button
                 type="button"
                 onClick={() => (playing ? pause() : void play())}
@@ -3917,21 +3918,21 @@ export function ClipEditor({
               >
                 {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
               </button>
-              <button type="button" onClick={() => { stop(); seek(Math.min(total, atRef.current + 1 / Math.max(1, exportFps))); }} aria-label="Next frame" title="Next frame" className="inline-flex size-8 flex-none items-center justify-center rounded-full border border-line text-[10px] font-semibold text-dim hover:text-ink">+1f</button>
-              <button type="button" onClick={() => { stop(); seek(total); }} aria-label="Jump to end" title="Jump to end" className="inline-flex size-8 flex-none items-center justify-center rounded-full border border-line text-[10px] font-semibold text-dim hover:text-ink">&gt;|</button>
-              <button type="button" onClick={() => setLoopPlayback(value => !value)} aria-pressed={loopPlayback} aria-label="Toggle loop playback" title="Loop playback" className={cn("inline-flex size-8 flex-none items-center justify-center rounded-full border text-dim transition-colors hover:text-ink", loopPlayback ? "border-accent bg-accent/10 text-accent" : "border-line")}><Repeat className="size-[15px]" aria-hidden /></button>
+              <button type="button" onClick={() => { stop(); seek(Math.min(total, atRef.current + 1 / Math.max(1, exportFps))); }} aria-label={tr("Next frame")} title={tr("Next frame")} className="inline-flex size-8 flex-none items-center justify-center rounded-full border border-line text-[10px] font-semibold text-dim hover:text-ink">{tr("+1f")}</button>
+              <button type="button" onClick={() => { stop(); seek(total); }} aria-label={tr("Jump to end")} title={tr("Jump to end")} className="inline-flex size-8 flex-none items-center justify-center rounded-full border border-line text-[10px] font-semibold text-dim hover:text-ink">&gt;|</button>
+              <button type="button" onClick={() => setLoopPlayback(value => !value)} aria-pressed={loopPlayback} aria-label={tr("Toggle loop playback")} title={tr("Loop playback")} className={cn("inline-flex size-8 flex-none items-center justify-center rounded-full border text-dim transition-colors hover:text-ink", loopPlayback ? "border-accent bg-accent/10 text-accent" : "border-line")}><Repeat className="size-[15px]" aria-hidden /></button>
               <button type="button" aria-label={previewMuted ? "Unmute preview" : "Mute preview"} onClick={() => setPreviewMuted(v => !v)}>
                 {previewMuted || !previewVolume ? <VolumeX size={16}/> : <Volume2 size={16}/>}
               </button>
-              <input type="range" min={0} max={1} step={0.05} value={previewMuted ? 0 : previewVolume} onChange={event => { setPreviewMuted(false); setPreviewVolume(Number(event.target.value)); }} aria-label="Preview volume" className="w-16 accent-[var(--accent)]" />
-              <button type="button" className="inline-flex items-center gap-1 rounded border border-line px-2 py-1 text-[10px] text-dim hover:text-ink" onClick={() => { const target = stageBox.current; if (!target) return; if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); else void target.requestFullscreen?.().catch(() => undefined); }} aria-label="Toggle preview fullscreen" title="Toggle preview fullscreen"><Maximize2 className="size-3" aria-hidden /></button>
+              <input type="range" min={0} max={1} step={0.05} value={previewMuted ? 0 : previewVolume} onChange={event => { setPreviewMuted(false); setPreviewVolume(Number(event.target.value)); }} aria-label={tr("Preview volume")} className="w-16 accent-[var(--accent)]" />
+              <button type="button" className="inline-flex items-center gap-1 rounded border border-line px-2 py-1 text-[10px] text-dim hover:text-ink" onClick={() => { const target = stageBox.current; if (!target) return; if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); else void target.requestFullscreen?.().catch(() => undefined); }} aria-label={tr("Toggle preview fullscreen")} title={tr("Toggle preview fullscreen")}><Maximize2 className="size-3" aria-hidden /></button>
             </div>
           </section>
           <div className="studio-mobile-tabs">
             <button type="button" aria-pressed={mobilePanel === "library"} onClick={() => setMobilePanel("library")}>{wordMode ? "Text & captions" : tool === "sound" ? "Audio" : "Media"}</button>
-            <button type="button" aria-pressed={mobilePanel === "inspector"} onClick={() => { setMobilePanel("inspector"); setInspectorCollapsed(false); }}>Inspector</button>
+            <button type="button" aria-pressed={mobilePanel === "inspector"} onClick={() => { setMobilePanel("inspector"); setInspectorCollapsed(false); }}>{tr("Inspector")}</button>
           </div>
-          <aside className="studio-library studio-panel" aria-label="Project assets" key={wordMode ? "words" : tool === "sound" ? "audio" : "media"}>
+          <aside className="studio-library studio-panel" aria-label={tr("Project assets")} key={wordMode ? "words" : tool === "sound" ? "audio" : "media"}>
             {wordMode ? (
               <>
                 <div className="studio-heading">
@@ -3941,11 +3942,11 @@ export function ClipEditor({
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-2 text-xs text-accent">
-                  {tool === "words" && <button type="button" onClick={addCaption} disabled={!total}>Add caption</button>}
-                  <label className="cursor-pointer underline">Import SRT/VTT<input type="file" accept=".srt,.vtt,text/plain,text/vtt" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) void importCaptions(file); event.target.value = ""; }} /></label>
-                  {words.some(word => word.start !== undefined) && <><button type="button" onClick={() => downloadCaptions("srt")}>Export SRT</button><button type="button" onClick={() => downloadCaptions("vtt")}>Export VTT</button></>}
+                  {tool === "words" && <button type="button" onClick={addCaption} disabled={!total}>{tr("Add caption")}</button>}
+                  <label className="cursor-pointer underline">{tr("Import SRT/VTT")}<input type="file" accept=".srt,.vtt,text/plain,text/vtt" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) void importCaptions(file); event.target.value = ""; }} /></label>
+                  {words.some(word => word.start !== undefined) && <><button type="button" onClick={() => downloadCaptions("srt")}>{tr("Export SRT")}</button><button type="button" onClick={() => downloadCaptions("vtt")}>{tr("Export VTT")}</button></>}
                 </div>
-                {overlappingCaptions ? <p role="status" aria-live="polite" className="rounded border border-amber-500/30 bg-amber-500/5 px-2 py-1 text-[11px] text-amber-700">{overlappingCaptions} caption overlap{overlappingCaptions === 1 ? "" : "s"} detected; adjust timing or merge adjacent captions.</p> : null}
+                {overlappingCaptions ? <p role="status" aria-live="polite" className="rounded border border-amber-500/30 bg-amber-500/5 px-2 py-1 text-[11px] text-amber-700">{overlappingCaptions} {tr("caption overlap")}{overlappingCaptions === 1 ? "" : "s"} {tr("detected; adjust timing or merge adjacent captions.")}</p> : null}
                 {words.map((word, index) => (
                   <div className="studio-caption" key={word.id} data-active={word === activeWord} onFocus={() => setSelectedWord(word.id)}>
                     <div className="flex items-center gap-2">
@@ -3964,7 +3965,7 @@ export function ClipEditor({
                           );
                         }}
                         maxLength={1000}
-                        rows={1} aria-label={`Text layer ${index + 1}`} placeholder="Words on the clip"
+                        rows={1} aria-label={`Text layer ${index + 1}`} placeholder={tr("Words on the clip")}
                         className="min-w-0 flex-1 rounded-control border border-line bg-card px-3 text-ink transition-[border-color,box-shadow] duration-[160ms] placeholder:text-dim-80 focus:border-accent focus:shadow-field-focus focus:outline-none min-h-9 py-1.5 text-[12.5px]"
                       />
                       <button
@@ -3974,7 +3975,7 @@ export function ClipEditor({
                             current.filter((_, spot) => spot !== index),
                           )
                         }
-                        aria-label="Take these words off" title="Take these words off"
+                        aria-label={tr("Take these words off")} title={tr("Take these words off")}
                         className="inline-flex size-8 flex-none items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink"
                       >
                         <X className="size-3.5" aria-hidden />
@@ -3982,70 +3983,70 @@ export function ClipEditor({
                     </div>
                     {word === activeWord && (
                       <div className="studio-caption-actions">
-                        <button type="button" disabled={index === 0} onClick={() => moveWord(index, -1)} className="text-[11px] text-dim disabled:opacity-40" aria-label="Move caption up">↑</button>
-                        <button type="button" disabled={index === words.length - 1} onClick={() => moveWord(index, 1)} className="text-[11px] text-dim disabled:opacity-40" aria-label="Move caption down">↓</button>
-                        <button type="button" onClick={() => duplicateWord(index)} className="text-[11px] text-accent underline">Duplicate</button>
+                        <button type="button" disabled={index === 0} onClick={() => moveWord(index, -1)} className="text-[11px] text-dim disabled:opacity-40" aria-label={tr("Move caption up")}>↑</button>
+                        <button type="button" disabled={index === words.length - 1} onClick={() => moveWord(index, 1)} className="text-[11px] text-dim disabled:opacity-40" aria-label={tr("Move caption down")}>↓</button>
+                        <button type="button" onClick={() => duplicateWord(index)} className="text-[11px] text-accent underline">{tr("Duplicate")}</button>
                         {word.start !== undefined && word.end !== undefined && <div className="flex gap-2 text-[11px] text-dim">
-                          <label>Start (s)<input type="number" min={0} max={word.end - 0.01} step={0.1} value={word.start} onChange={event => { const value = event.currentTarget.valueAsNumber; if (Number.isFinite(value)) setWords(current => current.map(one => one.id === word.id ? { ...one, start: Math.max(0, Math.min(value, word.end! - 0.01)) } : one)); }} className="ml-1 w-16 border border-line bg-card p-1 text-ink" /></label>
-                          <label>End (s)<input type="number" min={word.start + 0.01} step={0.1} value={word.end} onChange={event => { const value = event.currentTarget.valueAsNumber; if (Number.isFinite(value)) setWords(current => current.map(one => one.id === word.id ? { ...one, end: Math.max(word.start! + 0.01, value) } : one)); }} className="ml-1 w-16 border border-line bg-card p-1 text-ink" /></label>
+                          <label>{tr("Start (s)")}<input type="number" min={0} max={word.end - 0.01} step={0.1} value={word.start} onChange={event => { const value = event.currentTarget.valueAsNumber; if (Number.isFinite(value)) setWords(current => current.map(one => one.id === word.id ? { ...one, start: Math.max(0, Math.min(value, word.end! - 0.01)) } : one)); }} className="ml-1 w-16 border border-line bg-card p-1 text-ink" /></label>
+                          <label>{tr("End (s)")}<input type="number" min={word.start + 0.01} step={0.1} value={word.end} onChange={event => { const value = event.currentTarget.valueAsNumber; if (Number.isFinite(value)) setWords(current => current.map(one => one.id === word.id ? { ...one, end: Math.max(word.start! + 0.01, value) } : one)); }} className="ml-1 w-16 border border-line bg-card p-1 text-ink" /></label>
                         </div>}
-                        {word.start !== undefined && word.end !== undefined ? <button type="button" onClick={() => splitCaption(index)} className="text-[11px] text-accent underline">Split at playhead</button> : null}
-                        {word.start !== undefined && word.end !== undefined && words[index + 1]?.start !== undefined && words[index + 1]?.end !== undefined ? <button type="button" onClick={() => mergeCaption(index)} className="text-[11px] text-accent underline">Merge with next caption</button> : null}
+                        {word.start !== undefined && word.end !== undefined ? <button type="button" onClick={() => splitCaption(index)} className="text-[11px] text-accent underline">{tr("Split at playhead")}</button> : null}
+                        {word.start !== undefined && word.end !== undefined && words[index + 1]?.start !== undefined && words[index + 1]?.end !== undefined ? <button type="button" onClick={() => mergeCaption(index)} className="text-[11px] text-accent underline">{tr("Merge with next caption")}</button> : null}
                       </div>
                     )}
                   </div>
                 ))}
-                {!words.length && <p className="studio-note">Add text or import captions, then drag them into position on the preview.</p>}
+                {!words.length && <p className="studio-note">{tr("Add text or import captions, then drag them into position on the preview.")}</p>}
                 <div className="studio-actions">{captureVoice}{importAudio}</div>
               </>
             ) : tool === "sound" ? (
-              <div className="space-y-3" onDragOver={event => { if (Array.from(event.dataTransfer.items).some(item => item.kind === "file" && item.type.startsWith("audio/"))) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }} onDrop={event => { const files = Array.from(event.dataTransfer.files).filter(file => file.type.startsWith("audio/")); if (!files.length) return; event.preventDefault(); for (const file of files) addLayer(file, "music"); }} aria-label="Audio media drop zone">
-                <div className="studio-heading">Audio {importAudio}</div>
+              <div className="space-y-3" onDragOver={event => { if (Array.from(event.dataTransfer.items).some(item => item.kind === "file" && item.type.startsWith("audio/"))) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }} onDrop={event => { const files = Array.from(event.dataTransfer.files).filter(file => file.type.startsWith("audio/")); if (!files.length) return; event.preventDefault(); for (const file of files) addLayer(file, "music"); }} aria-label={tr("Audio media drop zone")}>
+                <div className="studio-heading">{tr("Audio")} {importAudio}</div>
                 {music.map(layer => (
                   <button key={layer.id} className="studio-audio-item" type="button" onClick={() => { stop(); seek(layer.at); }}>
                     <Music2 size={16}/><span className="truncate">{layer.file.name}</span><span>{clock(layer.seconds)}</span>
                   </button>
                 ))}
-                {!music.length && <p className="studio-note">Drop music here to add a track.</p>}
+                {!music.length && <p className="studio-note">{tr("Drop music here to add a track.")}</p>}
                 {captureVoice}
                 {voice && <div className="studio-audio-item"><Mic size={16}/>{voice.file.name}</div>}
-                <div className="studio-heading"><Layers size={16}/> Layers</div>
-                <button type="button" className="studio-audio-item" onClick={() => setTool("clips")}><Clapperboard size={16}/> Clips <span>{pieces.length}</span></button>
-                <button type="button" className="studio-audio-item" onClick={() => setTool("words")}><TypeGlyph size={16}/> Text & captions <span>{words.length}</span></button>
-                <button type="button" className="studio-audio-item" onClick={() => setTool("clips")}><Layers size={16}/> Overlays <span>{overlays.length}</span></button>
+                <div className="studio-heading"><Layers size={16}/> {tr("Layers")}</div>
+                <button type="button" className="studio-audio-item" onClick={() => setTool("clips")}><Clapperboard size={16}/> {tr("Clips")} <span>{pieces.length}</span></button>
+                <button type="button" className="studio-audio-item" onClick={() => setTool("words")}><TypeGlyph size={16}/> {tr("Text & captions")} <span>{words.length}</span></button>
+                <button type="button" className="studio-audio-item" onClick={() => setTool("clips")}><Layers size={16}/> {tr("Overlays")} <span>{overlays.length}</span></button>
               </div>
             ) : (
               <>
                 <div className="studio-heading">
-                  Media
-                  <label className="studio-primary"><Plus size={16}/> Import
+                  {tr("Media")}
+                  <label className="studio-primary"><Plus size={16}/> {tr("Import")}
                     <input type="file" accept="video/*" multiple className="sr-only" onChange={(event) => { addPieces(event.target.files); event.target.value = ""; }} />
                   </label>
                 </div>
                 <div className="studio-search">
-                  <input value={clipQuery} onChange={event => setClipQuery(event.target.value)} placeholder="Search clips" aria-label="Search clips" className="min-w-0 flex-1 rounded border border-line bg-card px-2 py-1 text-[11px] text-ink" />
-                  <button type="button" onClick={() => setClipView("list")} aria-pressed={clipView === "list"} className={cn("rounded border px-2 py-0.5 text-[10px]", clipView === "list" ? "border-accent text-accent" : "border-line text-dim")}>List</button>
-                  <button type="button" onClick={() => setClipView("grid")} aria-pressed={clipView === "grid"} className={cn("rounded border px-2 py-0.5 text-[10px]", clipView === "grid" ? "border-accent text-accent" : "border-line text-dim")}>Grid</button>
+                  <input value={clipQuery} onChange={event => setClipQuery(event.target.value)} placeholder={tr("Search clips")} aria-label={tr("Search clips")} className="min-w-0 flex-1 rounded border border-line bg-card px-2 py-1 text-[11px] text-ink" />
+                  <button type="button" onClick={() => setClipView("list")} aria-pressed={clipView === "list"} className={cn("rounded border px-2 py-0.5 text-[10px]", clipView === "list" ? "border-accent text-accent" : "border-line text-dim")}>{tr("List")}</button>
+                  <button type="button" onClick={() => setClipView("grid")} aria-pressed={clipView === "grid"} className={cn("rounded border px-2 py-0.5 text-[10px]", clipView === "grid" ? "border-accent text-accent" : "border-line text-dim")}>{tr("Grid")}</button>
                 </div>
                 <details className="studio-fold">
-                  <summary>Sort & filter <ChevronDown size={14}/></summary>
+                  <summary>{tr("Sort & filter")} <ChevronDown size={14}/></summary>
                   <div className="flex flex-wrap gap-1">
-                    <select value={clipFilter} onChange={event => setClipFilter(event.target.value as typeof clipFilter)} aria-label="Filter clips" className="w-24 rounded border border-line bg-card px-1.5 py-1 text-[11px] text-ink">
-                      <option value="all">All media</option><option value="short">≤ 60s</option><option value="long">&gt; 60s</option>
+                    <select value={clipFilter} onChange={event => setClipFilter(event.target.value as typeof clipFilter)} aria-label={tr("Filter clips")} className="w-24 rounded border border-line bg-card px-1.5 py-1 text-[11px] text-ink">
+                      <option value="all">{tr("All media")}</option><option value="short">{tr("≤ 60s")}</option><option value="long">&gt; 60s</option>
                     </select>
-                    <select value={clipSort} onChange={event => setClipSort(event.target.value as typeof clipSort)} aria-label="Sort clips" className="w-28 rounded border border-line bg-card px-1.5 py-1 text-[11px] text-ink">
-                      <option value="order">Timeline order</option><option value="recent">Recently added</option><option value="name">Name</option><option value="duration">Duration</option>
+                    <select value={clipSort} onChange={event => setClipSort(event.target.value as typeof clipSort)} aria-label={tr("Sort clips")} className="w-28 rounded border border-line bg-card px-1.5 py-1 text-[11px] text-ink">
+                      <option value="order">{tr("Timeline order")}</option><option value="recent">{tr("Recently added")}</option><option value="name">{tr("Name")}</option><option value="duration">{tr("Duration")}</option>
                     </select>
-                    <select value={clipLibraryHeight} onChange={event => setClipLibraryHeight(Number(event.target.value) as 144 | 224 | 320)} aria-label="Media library height" className="w-24 rounded border border-line bg-card px-1.5 py-1 text-[11px] text-ink">
-                      <option value={144}>Compact</option><option value={224}>Standard</option><option value={320}>Tall</option>
+                    <select value={clipLibraryHeight} onChange={event => setClipLibraryHeight(Number(event.target.value) as 144 | 224 | 320)} aria-label={tr("Media library height")} className="w-24 rounded border border-line bg-card px-1.5 py-1 text-[11px] text-ink">
+                      <option value={144}>{tr("Compact")}</option><option value={224}>{tr("Standard")}</option><option value={320}>{tr("Tall")}</option>
                     </select>
                     {active ? <label className="inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md border border-line px-2 text-[11px] font-semibold text-dim hover:text-ink">
-                      Replace selected
+                      {tr("Replace selected")}
                       <input type="file" accept="video/*" className="sr-only" onChange={(event) => { void replaceActivePiece(event.target.files?.[0] ?? null); event.target.value = ""; }} />
                     </label> : null}
                   </div>
                 </details>
-                <div style={{ maxHeight: clipLibraryHeight }} className={cn("studio-thumbs overflow-y-auto", clipView === "grid" ? "grid grid-cols-2 gap-1" : "space-y-1")} onDragOver={event => { if (event.dataTransfer.files.length) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }} onDrop={event => { if (!event.dataTransfer.files.length) return; event.preventDefault(); addPieces(event.dataTransfer.files); }} aria-label="Video media library drop zone">
+                <div style={{ maxHeight: clipLibraryHeight }} className={cn("studio-thumbs overflow-y-auto", clipView === "grid" ? "grid grid-cols-2 gap-1" : "space-y-1")} onDragOver={event => { if (event.dataTransfer.files.length) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }} onDrop={event => { if (!event.dataTransfer.files.length) return; event.preventDefault(); addPieces(event.dataTransfer.files); }} aria-label={tr("Video media library drop zone")}>
                   {visiblePieces.map(({ piece, index }) => (
                     <button key={piece.id} type="button" aria-pressed={index === chosen} title={piece.file.name}
                       draggable
@@ -4061,49 +4062,49 @@ export function ClipEditor({
                   {!visiblePieces.length ? <p className="px-2 py-2 text-[11px] text-dim">{pieces.length ? "No matching clips" : "Drop clips here"}</p> : null}
                 </div>
                 <details className="studio-fold" open={overlays.length > 0 || undefined}>
-                  <summary><Layers size={16}/> Overlays ({overlays.length}) <ChevronDown size={15}/></summary>
-                  <div className="space-y-2 border-b border-line pb-3" onDragOver={event => { if (Array.from(event.dataTransfer.items).some(item => item.kind === "file" && (item.type.startsWith("image/") || item.type.startsWith("video/")))) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }} onDrop={event => { const files = Array.from(event.dataTransfer.files).filter(file => file.type.startsWith("image/") || file.type.startsWith("video/")); if (!files.length) return; event.preventDefault(); for (const file of files) void addOverlay(file); }} aria-label="Visual overlay drop zone">
-                    <label className="inline-flex cursor-pointer rounded-md border border-line px-2 py-1 text-xs font-semibold">Add image or video overlays
+                  <summary><Layers size={16}/> {tr("Overlays (")}{overlays.length}) <ChevronDown size={15}/></summary>
+                  <div className="space-y-2 border-b border-line pb-3" onDragOver={event => { if (Array.from(event.dataTransfer.items).some(item => item.kind === "file" && (item.type.startsWith("image/") || item.type.startsWith("video/")))) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }} onDrop={event => { const files = Array.from(event.dataTransfer.files).filter(file => file.type.startsWith("image/") || file.type.startsWith("video/")); if (!files.length) return; event.preventDefault(); for (const file of files) void addOverlay(file); }} aria-label={tr("Visual overlay drop zone")}>
+                    <label className="inline-flex cursor-pointer rounded-md border border-line px-2 py-1 text-xs font-semibold">{tr("Add image or video overlays")}
                       <input type="file" accept="image/*,video/*" multiple className="sr-only" onChange={event => { for (const file of Array.from(event.target.files ?? [])) void addOverlay(file); event.target.value = ""; }} />
                     </label>
-                    <div className="flex flex-wrap gap-1.5 text-[10.5px]" aria-label="Add vector graphic">
-                      <span className="self-center text-dim">Graphics</span>
-                      {(["rectangle", "circle", "line", "arrow", "rounded", "diamond", "star", "burst"] as const).map(shape => <button key={shape} type="button" className="rounded border border-line px-2 py-1 text-dim hover:text-ink" onClick={() => addShape(shape)}>Add {shape}</button>)}
+                    <div className="flex flex-wrap gap-1.5 text-[10.5px]" aria-label={tr("Add vector graphic")}>
+                      <span className="self-center text-dim">{tr("Graphics")}</span>
+                      {(["rectangle", "circle", "line", "arrow", "rounded", "diamond", "star", "burst"] as const).map(shape => <button key={shape} type="button" className="rounded border border-line px-2 py-1 text-dim hover:text-ink" onClick={() => addShape(shape)}>{tr("Add")} {shape}</button>)}
                     </div>
                     {overlays.map(overlay => <div key={overlay.id} className="space-y-1 rounded border border-line p-2 text-xs">
-                      <div className="flex items-center justify-between gap-2"><span className="truncate">{overlay.file.name}</span><span className="flex items-center gap-1"><button type="button" className="text-dim hover:text-ink" aria-label={`Move ${overlay.file.name} forward`} onClick={() => moveOverlay(overlay.id, 1)}>↑</button><button type="button" className="text-dim hover:text-ink" aria-label={`Move ${overlay.file.name} backward`} onClick={() => moveOverlay(overlay.id, -1)}>↓</button><label className="cursor-pointer text-accent underline">Replace<input type="file" accept="image/*,video/*" className="sr-only" onChange={event => { void replaceOverlay(overlay.id, event.target.files?.[0] ?? null); event.target.value = ""; }} /></label><button type="button" aria-label={`Remove overlay ${overlay.file.name}`} onClick={() => removeOverlay(overlay.id)}>Remove</button></span></div>
-                      {overlay.kind === "video" && <><label className="flex gap-2"><input type="checkbox" checked={overlay.audio ?? false} onChange={event => { const audio = event.target.checked; setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, audio } : item)); }} />Use overlay audio</label><p className="text-[10px] text-dim">The last decoded frame holds until the overlay ends; audio stops when its source ends.</p></>}
-                      {overlay.kind === "shape" && <label className="flex items-center justify-between gap-2"><span>Graphic color</span><input type="color" value={overlay.shapeColor ?? "#ec4899"} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, shapeColor: event.target.value } : item))} className="h-7 w-10 rounded border border-line bg-card" aria-label="Graphic color" /></label>}
+                      <div className="flex items-center justify-between gap-2"><span className="truncate">{overlay.file.name}</span><span className="flex items-center gap-1"><button type="button" className="text-dim hover:text-ink" aria-label={`Move ${overlay.file.name} forward`} onClick={() => moveOverlay(overlay.id, 1)}>↑</button><button type="button" className="text-dim hover:text-ink" aria-label={`Move ${overlay.file.name} backward`} onClick={() => moveOverlay(overlay.id, -1)}>↓</button><label className="cursor-pointer text-accent underline">{tr("Replace")}<input type="file" accept="image/*,video/*" className="sr-only" onChange={event => { void replaceOverlay(overlay.id, event.target.files?.[0] ?? null); event.target.value = ""; }} /></label><button type="button" aria-label={`Remove overlay ${overlay.file.name}`} onClick={() => removeOverlay(overlay.id)}>{tr("Remove")}</button></span></div>
+                      {overlay.kind === "video" && <><label className="flex gap-2"><input type="checkbox" checked={overlay.audio ?? false} onChange={event => { const audio = event.target.checked; setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, audio } : item)); }} />{tr("Use overlay audio")}</label><p className="text-[10px] text-dim">{tr("The last decoded frame holds until the overlay ends; audio stops when its source ends.")}</p></>}
+                      {overlay.kind === "shape" && <label className="flex items-center justify-between gap-2"><span>{tr("Graphic color")}</span><input type="color" value={overlay.shapeColor ?? "#ec4899"} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, shapeColor: event.target.value } : item))} className="h-7 w-10 rounded border border-line bg-card" aria-label={tr("Graphic color")} /></label>}
                       {(["start", "end", "x", "y", "width", "height", "anchorX", "anchorY", "opacity", "rotation"] as const).map(field => <label key={field} className="flex items-center justify-between gap-2"><span>{field === "start" || field === "end" ? `${field} (seconds)` : field === "rotation" ? "rotation (degrees)" : `${field} (fraction)`}</span><input type="number" className="w-20 rounded border border-line bg-card p-1" min={field === "rotation" ? -360 : field === "end" ? 0.1 : field === "width" || field === "height" ? 0.01 : 0} max={field === "rotation" ? 360 : field === "start" || field === "end" ? total : 1} step={field === "rotation" ? 1 : field === "start" || field === "end" ? 0.1 : 0.01} value={field === "opacity" ? overlayGeometryAtTime(overlay, atRef.current).opacity : field === "rotation" ? overlayGeometryAtTime(overlay, atRef.current).rotation : field === "anchorX" ? (overlay.anchorX ?? 0.5) : field === "anchorY" ? (overlay.anchorY ?? 0.5) : (field === "x" || field === "y" || field === "width" || field === "height") ? overlayGeometryAtTime(overlay, atRef.current)[field] : overlay[field]} onChange={event => updateOverlayInspectorField(overlay.id, field, Number(event.target.value))} /></label>)}
-                      <label className="flex items-center justify-between gap-2"><span>Blend mode</span><select className="w-32 rounded border border-line bg-card p-1" value={overlay.blendMode ?? "source-over"} onChange={event => { const blendMode = event.target.value as GlobalCompositeOperation; setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, blendMode } : item)); }}><option value="source-over">Normal</option><option value="screen">Screen</option><option value="multiply">Multiply</option><option value="overlay">Overlay</option><option value="darken">Darken</option><option value="lighten">Lighten</option><option value="color-dodge">Color dodge</option><option value="color-burn">Color burn</option><option value="difference">Difference</option><option value="exclusion">Exclusion</option><option value="hard-light">Hard light</option><option value="soft-light">Soft light</option></select></label>
-                      {(overlay.kind === "image" || overlay.kind === "video") ? <div className="space-y-1 rounded border border-line p-1.5"><label className="flex items-center gap-2 text-[10.5px] text-dim"><input type="checkbox" checked={Boolean(overlay.chromaKey)} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, chromaKey: event.target.checked ? (item.chromaKey ?? { color: "#00ff00", tolerance: 0.12, softness: 0.08 }) : undefined } : item))} /> Chroma key</label>{overlay.chromaKey ? <><label className="flex items-center justify-between gap-2 text-[10.5px] text-dim">Key color<input type="color" value={overlay.chromaKey.color} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id && item.chromaKey ? { ...item, chromaKey: { ...item.chromaKey, color: event.target.value } } : item))} className="h-6 w-8 rounded border border-line" /></label><label className="flex items-center gap-1 text-[10.5px] text-dim">Tolerance<input type="range" min={0} max={1} step={0.01} value={overlay.chromaKey.tolerance} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id && item.chromaKey ? { ...item, chromaKey: { ...item.chromaKey, tolerance: Number(event.target.value) } } : item))} className="min-w-0 flex-1 accent-[var(--accent)]" /></label><label className="flex items-center gap-1 text-[10.5px] text-dim">Softness<input type="range" min={0.001} max={1} step={0.01} value={overlay.chromaKey.softness} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id && item.chromaKey ? { ...item, chromaKey: { ...item.chromaKey, softness: Number(event.target.value) } } : item))} className="min-w-0 flex-1 accent-[var(--accent)]" /></label></> : null}</div> : null}
-                        <label className="flex items-center justify-between gap-2"><span>Mask</span><select className="w-32 rounded border border-line bg-card p-1" value={overlay.mask ?? "none"} onChange={event => { const mask = event.target.value as NonNullable<typeof overlay.mask>; setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, mask } : item)); }}><option value="none">None</option><option value="rectangle">Rectangle</option><option value="circle">Circle</option><option value="ellipse">Ellipse</option><option value="rounded">Rounded</option><option value="hexagon">Hexagon</option><option value="diamond">Diamond</option></select></label>
-                      <label className="flex items-center justify-between gap-2"><span>Fit</span><select className="w-32 rounded border border-line bg-card p-1" value={overlay.fit ?? "cover"} onChange={event => { const fit = event.target.value as NonNullable<typeof overlay.fit>; setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, fit } : item)); }} aria-label="Overlay canvas fit mode"><option value="cover">Cover</option><option value="contain">Contain</option></select></label>
-                      {overlay.mask === "linear" && <label className="flex items-center justify-between gap-2"><span>Mask reveal</span><input type="range" min={0} max={1} step={0.01} value={overlay.maskProgress ?? 0.5} onChange={event => { const maskProgress = Number(event.target.value); setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, maskProgress } : item)); }} aria-label="Linear mask reveal" className="w-32 accent-[var(--accent)]" /></label>}
-                      {overlay.mask === "linear" && <label className="flex items-center gap-2 text-[10.5px] text-dim"><input type="checkbox" checked={overlay.maskInvert ?? false} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, maskInvert: event.target.checked } : item))} />Invert mask</label>}
-                      {overlay.mask && overlay.mask !== "none" && <label className="flex items-center gap-2 text-[10.5px] text-dim"><span>Feather</span><input type="range" min={0} max={24} step={1} value={overlay.maskFeather ?? 0} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, maskFeather: Number(event.target.value) } : item))} aria-label="Mask feather radius" className="w-32 accent-[var(--accent)]" /></label>}
-                      <button type="button" className={cn("self-start rounded border px-2 py-0.5 text-[10.5px]", overlay.mask === "linear" ? "border-accent text-accent" : "border-line text-dim hover:text-ink")} onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, mask: item.mask === "linear" ? "none" : "linear", maskProgress: item.mask === "linear" ? undefined : (item.maskProgress ?? 0.5) } : item))} aria-pressed={overlay.mask === "linear"}>Linear mask</button>
-                      <div className="flex items-center justify-between gap-2"><label className="flex items-center gap-2"><span>Effect</span><select className="w-32 rounded border border-line bg-card p-1" value={overlay.effect ?? "none"} onChange={event => { const effect = event.target.value as NonNullable<typeof overlay.effect>; setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effect } : item)); }}><option value="none">None</option><option value="brighten">Brighten</option><option value="contrast">Contrast</option><option value="grayscale">Grayscale</option><option value="sepia">Sepia</option><option value="saturate">Saturate</option><option value="blur">Gaussian blur</option><option value="sharpen">Sharpen</option><option value="exposure">Exposure</option><option value="temperature">Temperature</option><option value="hue">Hue</option><option value="fade">Fade</option><option value="zoom">Zoom</option><option value="mirror">Mirror</option></select></label><button type="button" className="text-[10.5px] text-accent underline" onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effect: "none", effectAmount: 1, effectKeyframes: undefined, effectStack: undefined, adjustments: undefined, adjustmentKeyframes: undefined } : item))} aria-label="Reset overlay effect">Reset effect</button></div>
-                      <div className="flex items-center gap-2 text-[10.5px] text-dim"><span>Effect intensity</span><input type="range" min={0} max={1} step={0.01} value={prepareKeyframes(overlay.effectKeyframes ?? [], overlay.effectAmount ?? 1)(atRef.current)} onChange={event => setOverlayEffectAmountAtTime(overlay.id, Number(event.target.value))} className="h-4 min-w-0 flex-1 accent-[var(--accent)]" aria-label="Overlay effect intensity" /><button type="button" className={cn("rounded border px-1.5 py-0.5", (overlay.effectKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => toggleOverlayEffectKeyframe(overlay.id)} aria-label={`${(overlay.effectKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} overlay effect keyframe`}>Key</button>{(() => { const frame = (overlay.effectKeyframes ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select value={frame.interpolation} onChange={event => setOverlayEffectKeyframeInterpolation(overlay.id, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label="Overlay effect keyframe interpolation"><option value="linear">linear</option><option value="ease-in">ease in</option><option value="ease-out">ease out</option><option value="ease-in-out">ease in/out</option><option value="hold">hold</option></select> : null; })()}</div>
-                      {overlay.effect && overlay.effect !== "none" ? <div className="flex flex-wrap items-center gap-1 text-[10px] text-dim"><button type="button" className="rounded border border-line px-1.5 py-0.5 hover:text-ink" onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effectStack: [...(item.effectStack ?? []), { effect: item.effect!, amount: item.effectAmount ?? 1 }] } : item))}>Add effect to stack</button>{(overlay.effectStack ?? []).map((item, index) => <span key={`${item.effect}-${index}`} className="inline-flex flex-wrap items-center gap-1 rounded border border-line px-1.5 py-0.5"><button type="button" className={item.enabled === false ? "text-dim line-through" : "text-ink"} onClick={() => setOverlays(items => items.map(current => current.id === overlay.id ? { ...current, effectStack: (current.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, enabled: layer.enabled === false } : layer) } : current))} aria-label={`${item.enabled === false ? "Enable" : "Disable"} stacked ${item.effect} effect`}>{item.effect}</button><input type="range" min={0} max={1} step={0.01} value={item.amount} onChange={event => setOverlays(items => items.map(current => current.id === overlay.id ? { ...current, effectStack: (current.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, amount: Number(event.target.value) } : layer) } : current))} aria-label={`${item.effect} stack intensity`} className="w-16 accent-[var(--accent)]" /><input type="range" min={0} max={Math.max(0, (item.end ?? 1) - 0.01)} step={0.01} value={item.start ?? 0} onChange={event => setOverlays(items => items.map(current => current.id === overlay.id ? { ...current, effectStack: (current.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, start: Math.min(Number(event.target.value), (layer.end ?? 1) - 0.01) } : layer) } : current))} aria-label={`${item.effect} stack start`} className="w-12 accent-[var(--accent)]" /><input type="range" min={Math.min(1, (item.start ?? 0) + 0.01)} max={1} step={0.01} value={item.end ?? 1} onChange={event => setOverlays(items => items.map(current => current.id === overlay.id ? { ...current, effectStack: (current.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, end: Math.max(Number(event.target.value), (layer.start ?? 0) + 0.01) } : layer) } : current))} aria-label={`${item.effect} stack end`} className="w-12 accent-[var(--accent)]" /><button type="button" aria-label={`Remove stacked ${item.effect} effect`} onClick={() => setOverlays(items => items.map(current => current.id === overlay.id ? { ...current, effectStack: (current.effectStack ?? []).filter((_, spot) => spot !== index) } : current))}>×</button></span>)}</div> : null}
-                      <button type="button" className="self-start rounded border border-line px-2 py-0.5 text-[10.5px] text-dim hover:text-ink" onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effect: item.effect === "glow" ? "none" : "glow" } : item))} aria-pressed={overlay.effect === "glow"}>Glow effect</button>
-                      <div className="flex flex-wrap gap-1 text-[10px] text-dim" aria-label="Overlay creative effects">{(["pixelation", "mosaic", "noise", "film-grain", "rgb-split", "glitch", "light-leak", "chromatic-aberration"] as const).map(effect => <button key={effect} type="button" className={cn("rounded border px-1.5 py-0.5 capitalize", overlay.effect === effect ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effect: item.effect === effect ? "none" : effect } : item))} aria-pressed={overlay.effect === effect}>{effect.replaceAll("-", " ")}</button>)}</div>
-                      <div className="grid grid-cols-2 gap-1 text-[10px] text-dim" aria-label="Overlay color correction controls">{COLOR_ADJUSTMENT_FIELDS.map(field => { const bounds = colorAdjustmentBounds(field); const frame = (overlay.adjustmentKeyframes?.[field] ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return <label key={field} className="flex items-center gap-1 capitalize">{field}<input type="range" min={bounds.min} max={bounds.max} step={bounds.step} value={prepareKeyframes(overlay.adjustmentKeyframes?.[field] ?? [], overlay.adjustments?.[field] ?? 0)(atRef.current)} onChange={event => setOverlayAdjustmentAtTime(overlay.id, field, Number(event.target.value))} className="min-w-0 flex-1 accent-[var(--accent)]" aria-label={`${field} adjustment`} /><button type="button" className="rounded border border-line px-1 text-[9px]" onClick={() => toggleOverlayAdjustmentKeyframe(overlay.id, field)} aria-label={`${field} adjustment keyframe`}>Key</button>{frame ? <select value={frame.interpolation} onChange={event => setOverlayAdjustmentKeyframeInterpolation(overlay.id, field, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 text-ink" aria-label={`${field} adjustment keyframe interpolation`}><option value="linear">linear</option><option value="ease-in">ease in</option><option value="ease-out">ease out</option><option value="ease-in-out">ease in/out</option><option value="hold">hold</option></select> : null}</label>; })}</div>
-                      <div className="space-y-1.5 border-t border-line pt-2"><div className="flex items-center justify-between text-[11px] text-dim"><span>Source crop</span><button type="button" className="text-accent underline" onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, crop: undefined } : item))}>Reset crop</button></div><div className="grid grid-cols-2 gap-1.5">{(["x", "y", "width", "height"] as const).map(field => { const value = normalizeCrop(overlay.crop)[field]; return <label key={field} className="flex items-center justify-between gap-1 text-[10.5px] text-dim"><span>{field}</span><input type="number" min={0.001} max={1} step={0.01} value={value} onChange={event => { const raw = Number(event.target.value); if (!Number.isFinite(raw)) return; setOverlays(items => items.map(item => item.id !== overlay.id ? item : { ...item, crop: normalizeCrop({ ...normalizeCrop(item.crop), [field]: raw }) })); }} className="w-16 rounded border border-line bg-card px-1.5 py-1 text-ink" aria-label={`Overlay crop ${field}`} /></label>; })}</div></div>
-                      <div className="flex flex-wrap gap-3 text-[11px]"><label className="flex items-center gap-1"><input type="checkbox" checked={overlay.flipX ?? false} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, flipX: event.target.checked } : item))} />Flip horizontal</label><label className="flex items-center gap-1"><input type="checkbox" checked={overlay.flipY ?? false} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, flipY: event.target.checked } : item))} />Flip vertical</label></div>
-                      <div className="flex flex-wrap gap-1.5 text-[10.5px]"><span className="self-center text-dim">Align</span><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => alignOverlay(overlay.id, "left", "top")}>Top left</button><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => alignOverlay(overlay.id, "center", "center")}>Center</button><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => alignOverlay(overlay.id, "right", "bottom")}>Bottom right</button><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? resetOverlayGeometry(item) : item))} aria-label={`Reset transform for ${overlay.file.name}`}>Reset transform</button></div>
-                      <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-dim"><span>Keyframe at {clock(atRef.current)}</span>{(["x", "y", "width", "height", "rotation", "opacity"] as const).map(field => <button key={field} type="button" className={cn("rounded border px-1.5 py-0.5", (overlay.keyframes?.[field] ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => toggleOverlayKeyframe(overlay.id, field)} aria-label={`${(overlay.keyframes?.[field] ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} ${field} keyframe`}>{field}</button>)}{(["x", "y", "width", "height", "rotation", "opacity"] as const).map(field => { const frame = (overlay.keyframes?.[field] ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select key={`${field}-interpolation`} value={frame.interpolation} onChange={event => setOverlayKeyframeInterpolation(overlay.id, field, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label={`${field} overlay keyframe interpolation`}><option value="linear">{field}: linear</option><option value="ease-in">{field}: ease in</option><option value="ease-out">{field}: ease out</option><option value="ease-in-out">{field}: ease in/out</option><option value="hold">{field}: hold</option></select> : null; })}</div>
+                      <label className="flex items-center justify-between gap-2"><span>{tr("Blend mode")}</span><select className="w-32 rounded border border-line bg-card p-1" value={overlay.blendMode ?? "source-over"} onChange={event => { const blendMode = event.target.value as GlobalCompositeOperation; setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, blendMode } : item)); }}><option value="source-over">{tr("Normal")}</option><option value="screen">{tr("Screen")}</option><option value="multiply">{tr("Multiply")}</option><option value="overlay">{tr("Overlay")}</option><option value="darken">{tr("Darken")}</option><option value="lighten">{tr("Lighten")}</option><option value="color-dodge">{tr("Color dodge")}</option><option value="color-burn">{tr("Color burn")}</option><option value="difference">{tr("Difference")}</option><option value="exclusion">{tr("Exclusion")}</option><option value="hard-light">{tr("Hard light")}</option><option value="soft-light">{tr("Soft light")}</option></select></label>
+                      {(overlay.kind === "image" || overlay.kind === "video") ? <div className="space-y-1 rounded border border-line p-1.5"><label className="flex items-center gap-2 text-[10.5px] text-dim"><input type="checkbox" checked={Boolean(overlay.chromaKey)} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, chromaKey: event.target.checked ? (item.chromaKey ?? { color: "#00ff00", tolerance: 0.12, softness: 0.08 }) : undefined } : item))} /> {tr("Chroma key")}</label>{overlay.chromaKey ? <><label className="flex items-center justify-between gap-2 text-[10.5px] text-dim">{tr("Key color")}<input type="color" value={overlay.chromaKey.color} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id && item.chromaKey ? { ...item, chromaKey: { ...item.chromaKey, color: event.target.value } } : item))} className="h-6 w-8 rounded border border-line" /></label><label className="flex items-center gap-1 text-[10.5px] text-dim">{tr("Tolerance")}<input type="range" min={0} max={1} step={0.01} value={overlay.chromaKey.tolerance} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id && item.chromaKey ? { ...item, chromaKey: { ...item.chromaKey, tolerance: Number(event.target.value) } } : item))} className="min-w-0 flex-1 accent-[var(--accent)]" /></label><label className="flex items-center gap-1 text-[10.5px] text-dim">{tr("Softness")}<input type="range" min={0.001} max={1} step={0.01} value={overlay.chromaKey.softness} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id && item.chromaKey ? { ...item, chromaKey: { ...item.chromaKey, softness: Number(event.target.value) } } : item))} className="min-w-0 flex-1 accent-[var(--accent)]" /></label></> : null}</div> : null}
+                        <label className="flex items-center justify-between gap-2"><span>{tr("Mask")}</span><select className="w-32 rounded border border-line bg-card p-1" value={overlay.mask ?? "none"} onChange={event => { const mask = event.target.value as NonNullable<typeof overlay.mask>; setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, mask } : item)); }}><option value="none">{tr("None")}</option><option value="rectangle">{tr("Rectangle")}</option><option value="circle">{tr("Circle")}</option><option value="ellipse">{tr("Ellipse")}</option><option value="rounded">{tr("Rounded")}</option><option value="hexagon">{tr("Hexagon")}</option><option value="diamond">{tr("Diamond")}</option></select></label>
+                      <label className="flex items-center justify-between gap-2"><span>{tr("Fit")}</span><select className="w-32 rounded border border-line bg-card p-1" value={overlay.fit ?? "cover"} onChange={event => { const fit = event.target.value as NonNullable<typeof overlay.fit>; setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, fit } : item)); }} aria-label={tr("Overlay canvas fit mode")}><option value="cover">{tr("Cover")}</option><option value="contain">{tr("Contain")}</option></select></label>
+                      {overlay.mask === "linear" && <label className="flex items-center justify-between gap-2"><span>{tr("Mask reveal")}</span><input type="range" min={0} max={1} step={0.01} value={overlay.maskProgress ?? 0.5} onChange={event => { const maskProgress = Number(event.target.value); setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, maskProgress } : item)); }} aria-label={tr("Linear mask reveal")} className="w-32 accent-[var(--accent)]" /></label>}
+                      {overlay.mask === "linear" && <label className="flex items-center gap-2 text-[10.5px] text-dim"><input type="checkbox" checked={overlay.maskInvert ?? false} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, maskInvert: event.target.checked } : item))} />{tr("Invert mask")}</label>}
+                      {overlay.mask && overlay.mask !== "none" && <label className="flex items-center gap-2 text-[10.5px] text-dim"><span>{tr("Feather")}</span><input type="range" min={0} max={24} step={1} value={overlay.maskFeather ?? 0} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, maskFeather: Number(event.target.value) } : item))} aria-label={tr("Mask feather radius")} className="w-32 accent-[var(--accent)]" /></label>}
+                      <button type="button" className={cn("self-start rounded border px-2 py-0.5 text-[10.5px]", overlay.mask === "linear" ? "border-accent text-accent" : "border-line text-dim hover:text-ink")} onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, mask: item.mask === "linear" ? "none" : "linear", maskProgress: item.mask === "linear" ? undefined : (item.maskProgress ?? 0.5) } : item))} aria-pressed={overlay.mask === "linear"}>{tr("Linear mask")}</button>
+                      <div className="flex items-center justify-between gap-2"><label className="flex items-center gap-2"><span>{tr("Effect")}</span><select className="w-32 rounded border border-line bg-card p-1" value={overlay.effect ?? "none"} onChange={event => { const effect = event.target.value as NonNullable<typeof overlay.effect>; setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effect } : item)); }}><option value="none">{tr("None")}</option><option value="brighten">{tr("Brighten")}</option><option value="contrast">{tr("Contrast")}</option><option value="grayscale">{tr("Grayscale")}</option><option value="sepia">{tr("Sepia")}</option><option value="saturate">{tr("Saturate")}</option><option value="blur">{tr("Gaussian blur")}</option><option value="sharpen">{tr("Sharpen")}</option><option value="exposure">{tr("Exposure")}</option><option value="temperature">{tr("Temperature")}</option><option value="hue">{tr("Hue")}</option><option value="fade">{tr("Fade")}</option><option value="zoom">{tr("Zoom")}</option><option value="mirror">{tr("Mirror")}</option></select></label><button type="button" className="text-[10.5px] text-accent underline" onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effect: "none", effectAmount: 1, effectKeyframes: undefined, effectStack: undefined, adjustments: undefined, adjustmentKeyframes: undefined } : item))} aria-label={tr("Reset overlay effect")}>{tr("Reset effect")}</button></div>
+                      <div className="flex items-center gap-2 text-[10.5px] text-dim"><span>{tr("Effect intensity")}</span><input type="range" min={0} max={1} step={0.01} value={prepareKeyframes(overlay.effectKeyframes ?? [], overlay.effectAmount ?? 1)(atRef.current)} onChange={event => setOverlayEffectAmountAtTime(overlay.id, Number(event.target.value))} className="h-4 min-w-0 flex-1 accent-[var(--accent)]" aria-label={tr("Overlay effect intensity")} /><button type="button" className={cn("rounded border px-1.5 py-0.5", (overlay.effectKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => toggleOverlayEffectKeyframe(overlay.id)} aria-label={`${(overlay.effectKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} overlay effect keyframe`}>{tr("Key")}</button>{(() => { const frame = (overlay.effectKeyframes ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select value={frame.interpolation} onChange={event => setOverlayEffectKeyframeInterpolation(overlay.id, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label={tr("Overlay effect keyframe interpolation")}><option value="linear">{tr("linear")}</option><option value="ease-in">{tr("ease in")}</option><option value="ease-out">{tr("ease out")}</option><option value="ease-in-out">{tr("ease in/out")}</option><option value="hold">{tr("hold")}</option></select> : null; })()}</div>
+                      {overlay.effect && overlay.effect !== "none" ? <div className="flex flex-wrap items-center gap-1 text-[10px] text-dim"><button type="button" className="rounded border border-line px-1.5 py-0.5 hover:text-ink" onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effectStack: [...(item.effectStack ?? []), { effect: item.effect!, amount: item.effectAmount ?? 1 }] } : item))}>{tr("Add effect to stack")}</button>{(overlay.effectStack ?? []).map((item, index) => <span key={`${item.effect}-${index}`} className="inline-flex flex-wrap items-center gap-1 rounded border border-line px-1.5 py-0.5"><button type="button" className={item.enabled === false ? "text-dim line-through" : "text-ink"} onClick={() => setOverlays(items => items.map(current => current.id === overlay.id ? { ...current, effectStack: (current.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, enabled: layer.enabled === false } : layer) } : current))} aria-label={`${item.enabled === false ? "Enable" : "Disable"} stacked ${item.effect} effect`}>{item.effect}</button><input type="range" min={0} max={1} step={0.01} value={item.amount} onChange={event => setOverlays(items => items.map(current => current.id === overlay.id ? { ...current, effectStack: (current.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, amount: Number(event.target.value) } : layer) } : current))} aria-label={`${item.effect} stack intensity`} className="w-16 accent-[var(--accent)]" /><input type="range" min={0} max={Math.max(0, (item.end ?? 1) - 0.01)} step={0.01} value={item.start ?? 0} onChange={event => setOverlays(items => items.map(current => current.id === overlay.id ? { ...current, effectStack: (current.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, start: Math.min(Number(event.target.value), (layer.end ?? 1) - 0.01) } : layer) } : current))} aria-label={`${item.effect} stack start`} className="w-12 accent-[var(--accent)]" /><input type="range" min={Math.min(1, (item.start ?? 0) + 0.01)} max={1} step={0.01} value={item.end ?? 1} onChange={event => setOverlays(items => items.map(current => current.id === overlay.id ? { ...current, effectStack: (current.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, end: Math.max(Number(event.target.value), (layer.start ?? 0) + 0.01) } : layer) } : current))} aria-label={`${item.effect} stack end`} className="w-12 accent-[var(--accent)]" /><button type="button" aria-label={`Remove stacked ${item.effect} effect`} onClick={() => setOverlays(items => items.map(current => current.id === overlay.id ? { ...current, effectStack: (current.effectStack ?? []).filter((_, spot) => spot !== index) } : current))}>×</button></span>)}</div> : null}
+                      <button type="button" className="self-start rounded border border-line px-2 py-0.5 text-[10.5px] text-dim hover:text-ink" onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effect: item.effect === "glow" ? "none" : "glow" } : item))} aria-pressed={overlay.effect === "glow"}>{tr("Glow effect")}</button>
+                      <div className="flex flex-wrap gap-1 text-[10px] text-dim" aria-label={tr("Overlay creative effects")}>{(["pixelation", "mosaic", "noise", "film-grain", "rgb-split", "glitch", "light-leak", "chromatic-aberration"] as const).map(effect => <button key={effect} type="button" className={cn("rounded border px-1.5 py-0.5 capitalize", overlay.effect === effect ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, effect: item.effect === effect ? "none" : effect } : item))} aria-pressed={overlay.effect === effect}>{effect.replaceAll("-", " ")}</button>)}</div>
+                      <div className="grid grid-cols-2 gap-1 text-[10px] text-dim" aria-label={tr("Overlay color correction controls")}>{COLOR_ADJUSTMENT_FIELDS.map(field => { const bounds = colorAdjustmentBounds(field); const frame = (overlay.adjustmentKeyframes?.[field] ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return <label key={field} className="flex items-center gap-1 capitalize">{field}<input type="range" min={bounds.min} max={bounds.max} step={bounds.step} value={prepareKeyframes(overlay.adjustmentKeyframes?.[field] ?? [], overlay.adjustments?.[field] ?? 0)(atRef.current)} onChange={event => setOverlayAdjustmentAtTime(overlay.id, field, Number(event.target.value))} className="min-w-0 flex-1 accent-[var(--accent)]" aria-label={`${field} adjustment`} /><button type="button" className="rounded border border-line px-1 text-[9px]" onClick={() => toggleOverlayAdjustmentKeyframe(overlay.id, field)} aria-label={`${field} adjustment keyframe`}>{tr("Key")}</button>{frame ? <select value={frame.interpolation} onChange={event => setOverlayAdjustmentKeyframeInterpolation(overlay.id, field, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 text-ink" aria-label={`${field} adjustment keyframe interpolation`}><option value="linear">{tr("linear")}</option><option value="ease-in">{tr("ease in")}</option><option value="ease-out">{tr("ease out")}</option><option value="ease-in-out">{tr("ease in/out")}</option><option value="hold">{tr("hold")}</option></select> : null}</label>; })}</div>
+                      <div className="space-y-1.5 border-t border-line pt-2"><div className="flex items-center justify-between text-[11px] text-dim"><span>{tr("Source crop")}</span><button type="button" className="text-accent underline" onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, crop: undefined } : item))}>{tr("Reset crop")}</button></div><div className="grid grid-cols-2 gap-1.5">{(["x", "y", "width", "height"] as const).map(field => { const value = normalizeCrop(overlay.crop)[field]; return <label key={field} className="flex items-center justify-between gap-1 text-[10.5px] text-dim"><span>{field}</span><input type="number" min={0.001} max={1} step={0.01} value={value} onChange={event => { const raw = Number(event.target.value); if (!Number.isFinite(raw)) return; setOverlays(items => items.map(item => item.id !== overlay.id ? item : { ...item, crop: normalizeCrop({ ...normalizeCrop(item.crop), [field]: raw }) })); }} className="w-16 rounded border border-line bg-card px-1.5 py-1 text-ink" aria-label={`Overlay crop ${field}`} /></label>; })}</div></div>
+                      <div className="flex flex-wrap gap-3 text-[11px]"><label className="flex items-center gap-1"><input type="checkbox" checked={overlay.flipX ?? false} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, flipX: event.target.checked } : item))} />{tr("Flip horizontal")}</label><label className="flex items-center gap-1"><input type="checkbox" checked={overlay.flipY ?? false} onChange={event => setOverlays(items => items.map(item => item.id === overlay.id ? { ...item, flipY: event.target.checked } : item))} />{tr("Flip vertical")}</label></div>
+                      <div className="flex flex-wrap gap-1.5 text-[10.5px]"><span className="self-center text-dim">{tr("Align")}</span><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => alignOverlay(overlay.id, "left", "top")}>{tr("Top left")}</button><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => alignOverlay(overlay.id, "center", "center")}>{tr("Center")}</button><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => alignOverlay(overlay.id, "right", "bottom")}>{tr("Bottom right")}</button><button type="button" className="rounded border border-line px-1.5 py-0.5 text-dim hover:text-ink" onClick={() => setOverlays(items => items.map(item => item.id === overlay.id ? resetOverlayGeometry(item) : item))} aria-label={`Reset transform for ${overlay.file.name}`}>{tr("Reset transform")}</button></div>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-dim"><span>{tr("Keyframe at")} {clock(atRef.current)}</span>{(["x", "y", "width", "height", "rotation", "opacity"] as const).map(field => <button key={field} type="button" className={cn("rounded border px-1.5 py-0.5", (overlay.keyframes?.[field] ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => toggleOverlayKeyframe(overlay.id, field)} aria-label={`${(overlay.keyframes?.[field] ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} ${field} keyframe`}>{field}</button>)}{(["x", "y", "width", "height", "rotation", "opacity"] as const).map(field => { const frame = (overlay.keyframes?.[field] ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select key={`${field}-interpolation`} value={frame.interpolation} onChange={event => setOverlayKeyframeInterpolation(overlay.id, field, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label={`${field} overlay keyframe interpolation`}><option value="linear">{field}{tr(": linear")}</option><option value="ease-in">{field}{tr(": ease in")}</option><option value="ease-out">{field}{tr(": ease out")}</option><option value="ease-in-out">{field}{tr(": ease in/out")}</option><option value="hold">{field}{tr(": hold")}</option></select> : null; })}</div>
                     </div>)}
                   </div>
                 </details>
-                <button className="studio-audio-item" type="button" onClick={() => setTool("sound")}><Mic size={16}/> Voiceover <ChevronDown size={15}/></button>
+                <button className="studio-audio-item" type="button" onClick={() => setTool("sound")}><Mic size={16}/> {tr("Voiceover")} <ChevronDown size={15}/></button>
               </>
             )}
           </aside>
-          <aside id="editor-inspector-panel" className="studio-panel studio-inspector" key={tool} aria-label="Inspector">
+          <aside id="editor-inspector-panel" className="studio-panel studio-inspector" key={tool} aria-label={tr("Inspector")}>
             {tool === "clips" || tool === "adjustments" ? (
               <>
-                <div className="studio-heading">Inspector</div>
+                <div className="studio-heading">{tr("Inspector")}</div>
                 <div className="studio-tabs">
                   {["Clip", "Trim", "Color", "Audio", "Speed"].map(tab => (
                     <button type="button" key={tab} aria-pressed={(tool === "adjustments" ? "Color" : clipTab) === tab}
@@ -4114,16 +4115,16 @@ export function ClipEditor({
                   <div className="space-y-3" key={clipTab}>
                     {tool === "adjustments" || clipTab === "Color" ? (
                       <>
-                        <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-dim"><span>Tone</span>{(["highlights", "shadows", "gamma", "sharpness", "glow"] as const).map(effect => <button key={effect} type="button" className={cn("rounded border px-1.5 py-0.5 capitalize", active.effect === effect ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => retime({ effect: active.effect === effect ? "none" : effect })}>{effect}</button>)}</div>
-                        <div className="flex flex-wrap gap-1 text-[10px] text-dim" aria-label="Primary creative effects">{(["pixelation", "mosaic", "noise", "film-grain", "rgb-split", "glitch", "light-leak", "chromatic-aberration"] as const).map(effect => <button key={effect} type="button" className={cn("rounded border px-1.5 py-0.5 capitalize", active.effect === effect ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => retime({ effect: active.effect === effect ? "none" : effect })} aria-pressed={active.effect === effect}>{effect.replaceAll("-", " ")}</button>)}</div>
-                        <div className="flex items-center justify-between gap-2 text-[11px] text-dim"><label className="flex items-center gap-2"><span>effect</span><select className="w-32 rounded border border-line bg-card p-1" value={active.effect ?? "none"} onChange={event => retime({ effect: event.target.value as Piece["effect"] })}><option value="none">None</option><option value="brighten">Brighten</option><option value="contrast">Contrast</option><option value="grayscale">Grayscale</option><option value="sepia">Sepia</option><option value="saturate">Saturate</option><option value="blur">Gaussian blur</option><option value="sharpen">Sharpen</option><option value="exposure">Exposure</option><option value="temperature">Temperature</option><option value="hue">Hue</option><option value="fade">Fade</option><option value="zoom">Zoom</option><option value="mirror">Mirror</option></select></label><button type="button" className="text-[10.5px] text-accent underline" onClick={() => retime({ effect: "none", effectAmount: 1, effectKeyframes: undefined, effectStack: undefined, adjustments: undefined, adjustmentKeyframes: undefined })} aria-label="Reset clip effect">Reset effect</button></div>
-                        <div className="flex items-center gap-2 text-[10.5px] text-dim"><span>Effect intensity</span><input type="range" min={0} max={1} step={0.01} value={prepareKeyframes(active.effectKeyframes ?? [], active.effectAmount ?? 1)(atRef.current)} onChange={event => setActiveEffectAmount(Number(event.target.value))} className="h-4 min-w-0 flex-1 accent-[var(--accent)]" aria-label="Clip effect intensity" /><button type="button" className={cn("rounded border px-1.5 py-0.5", (active.effectKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={togglePieceEffectKeyframe} aria-label={`${(active.effectKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} clip effect keyframe`}>Key</button>{(() => { const frame = (active.effectKeyframes ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select value={frame.interpolation} onChange={event => setPieceEffectKeyframeInterpolation(event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1.5 py-0.5 text-ink" aria-label="Clip effect keyframe interpolation"><option value="linear">linear</option><option value="ease-in">ease in</option><option value="ease-out">ease out</option><option value="ease-in-out">ease in/out</option><option value="hold">hold</option></select> : null; })()}</div>
-                        {active.effect && active.effect !== "none" ? <div className="flex flex-wrap items-center gap-1 text-[10px] text-dim"><button type="button" className="rounded border border-line px-1.5 py-0.5 hover:text-ink" onClick={() => retime({ effectStack: [...(active.effectStack ?? []), { effect: active.effect!, amount: active.effectAmount ?? 1 }] })}>Add effect to stack</button>{(active.effectStack ?? []).map((item, index) => <span key={`${item.effect}-${index}`} className="inline-flex flex-wrap items-center gap-1 rounded border border-line px-1.5 py-0.5"><button type="button" className={item.enabled === false ? "text-dim line-through" : "text-ink"} onClick={() => retime({ effectStack: (active.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, enabled: layer.enabled === false } : layer) })} aria-label={`${item.enabled === false ? "Enable" : "Disable"} stacked ${item.effect} effect`}>{item.effect}</button><input type="range" min={0} max={1} step={0.01} value={item.amount} onChange={event => retime({ effectStack: (active.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, amount: Number(event.target.value) } : layer) })} aria-label={`${item.effect} stack intensity`} className="w-16 accent-[var(--accent)]" /><input type="range" min={0} max={Math.max(0, (item.end ?? 1) - 0.01)} step={0.01} value={item.start ?? 0} onChange={event => retime({ effectStack: (active.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, start: Math.min(Number(event.target.value), (layer.end ?? 1) - 0.01) } : layer) })} aria-label={`${item.effect} stack start`} className="w-12 accent-[var(--accent)]" /><input type="range" min={Math.min(1, (item.start ?? 0) + 0.01)} max={1} step={0.01} value={item.end ?? 1} onChange={event => retime({ effectStack: (active.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, end: Math.max(Number(event.target.value), (layer.start ?? 0) + 0.01) } : layer) })} aria-label={`${item.effect} stack end`} className="w-12 accent-[var(--accent)]" /><button type="button" aria-label={`Remove stacked ${item.effect} effect`} onClick={() => retime({ effectStack: (active.effectStack ?? []).filter((_, spot) => spot !== index) })}>×</button></span>)}</div> : null}
-                        <div className="grid grid-cols-2 gap-1 text-[10px] text-dim" aria-label="Clip color correction controls">{COLOR_ADJUSTMENT_FIELDS.map(field => { const bounds = colorAdjustmentBounds(field); const frame = (active.adjustmentKeyframes?.[field] ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return <label key={field} className="flex items-center gap-1 capitalize">{field}<input type="range" min={bounds.min} max={bounds.max} step={bounds.step} value={prepareKeyframes(active.adjustmentKeyframes?.[field] ?? [], active.adjustments?.[field] ?? 0)(atRef.current)} onChange={event => setPieceAdjustmentAtTime(field, Number(event.target.value))} className="min-w-0 flex-1 accent-[var(--accent)]" aria-label={`${field} adjustment`} /><button type="button" className="rounded border border-line px-1 text-[9px]" onClick={() => togglePieceAdjustmentKeyframe(field)} aria-label={`${field} adjustment keyframe`}>Key</button>{frame ? <select value={frame.interpolation} onChange={event => setPieceAdjustmentKeyframeInterpolation(field, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 text-ink" aria-label={`${field} adjustment keyframe interpolation`}><option value="linear">linear</option><option value="ease-in">ease in</option><option value="ease-out">ease out</option><option value="ease-in-out">ease in/out</option><option value="hold">hold</option></select> : null}</label>; })}</div>
+                        <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-dim"><span>{tr("Tone")}</span>{(["highlights", "shadows", "gamma", "sharpness", "glow"] as const).map(effect => <button key={effect} type="button" className={cn("rounded border px-1.5 py-0.5 capitalize", active.effect === effect ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => retime({ effect: active.effect === effect ? "none" : effect })}>{effect}</button>)}</div>
+                        <div className="flex flex-wrap gap-1 text-[10px] text-dim" aria-label={tr("Primary creative effects")}>{(["pixelation", "mosaic", "noise", "film-grain", "rgb-split", "glitch", "light-leak", "chromatic-aberration"] as const).map(effect => <button key={effect} type="button" className={cn("rounded border px-1.5 py-0.5 capitalize", active.effect === effect ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => retime({ effect: active.effect === effect ? "none" : effect })} aria-pressed={active.effect === effect}>{effect.replaceAll("-", " ")}</button>)}</div>
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-dim"><label className="flex items-center gap-2"><span>{tr("effect")}</span><select className="w-32 rounded border border-line bg-card p-1" value={active.effect ?? "none"} onChange={event => retime({ effect: event.target.value as Piece["effect"] })}><option value="none">{tr("None")}</option><option value="brighten">{tr("Brighten")}</option><option value="contrast">{tr("Contrast")}</option><option value="grayscale">{tr("Grayscale")}</option><option value="sepia">{tr("Sepia")}</option><option value="saturate">{tr("Saturate")}</option><option value="blur">{tr("Gaussian blur")}</option><option value="sharpen">{tr("Sharpen")}</option><option value="exposure">{tr("Exposure")}</option><option value="temperature">{tr("Temperature")}</option><option value="hue">{tr("Hue")}</option><option value="fade">{tr("Fade")}</option><option value="zoom">{tr("Zoom")}</option><option value="mirror">{tr("Mirror")}</option></select></label><button type="button" className="text-[10.5px] text-accent underline" onClick={() => retime({ effect: "none", effectAmount: 1, effectKeyframes: undefined, effectStack: undefined, adjustments: undefined, adjustmentKeyframes: undefined })} aria-label={tr("Reset clip effect")}>{tr("Reset effect")}</button></div>
+                        <div className="flex items-center gap-2 text-[10.5px] text-dim"><span>{tr("Effect intensity")}</span><input type="range" min={0} max={1} step={0.01} value={prepareKeyframes(active.effectKeyframes ?? [], active.effectAmount ?? 1)(atRef.current)} onChange={event => setActiveEffectAmount(Number(event.target.value))} className="h-4 min-w-0 flex-1 accent-[var(--accent)]" aria-label={tr("Clip effect intensity")} /><button type="button" className={cn("rounded border px-1.5 py-0.5", (active.effectKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={togglePieceEffectKeyframe} aria-label={`${(active.effectKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} clip effect keyframe`}>{tr("Key")}</button>{(() => { const frame = (active.effectKeyframes ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select value={frame.interpolation} onChange={event => setPieceEffectKeyframeInterpolation(event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1.5 py-0.5 text-ink" aria-label={tr("Clip effect keyframe interpolation")}><option value="linear">{tr("linear")}</option><option value="ease-in">{tr("ease in")}</option><option value="ease-out">{tr("ease out")}</option><option value="ease-in-out">{tr("ease in/out")}</option><option value="hold">{tr("hold")}</option></select> : null; })()}</div>
+                        {active.effect && active.effect !== "none" ? <div className="flex flex-wrap items-center gap-1 text-[10px] text-dim"><button type="button" className="rounded border border-line px-1.5 py-0.5 hover:text-ink" onClick={() => retime({ effectStack: [...(active.effectStack ?? []), { effect: active.effect!, amount: active.effectAmount ?? 1 }] })}>{tr("Add effect to stack")}</button>{(active.effectStack ?? []).map((item, index) => <span key={`${item.effect}-${index}`} className="inline-flex flex-wrap items-center gap-1 rounded border border-line px-1.5 py-0.5"><button type="button" className={item.enabled === false ? "text-dim line-through" : "text-ink"} onClick={() => retime({ effectStack: (active.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, enabled: layer.enabled === false } : layer) })} aria-label={`${item.enabled === false ? "Enable" : "Disable"} stacked ${item.effect} effect`}>{item.effect}</button><input type="range" min={0} max={1} step={0.01} value={item.amount} onChange={event => retime({ effectStack: (active.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, amount: Number(event.target.value) } : layer) })} aria-label={`${item.effect} stack intensity`} className="w-16 accent-[var(--accent)]" /><input type="range" min={0} max={Math.max(0, (item.end ?? 1) - 0.01)} step={0.01} value={item.start ?? 0} onChange={event => retime({ effectStack: (active.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, start: Math.min(Number(event.target.value), (layer.end ?? 1) - 0.01) } : layer) })} aria-label={`${item.effect} stack start`} className="w-12 accent-[var(--accent)]" /><input type="range" min={Math.min(1, (item.start ?? 0) + 0.01)} max={1} step={0.01} value={item.end ?? 1} onChange={event => retime({ effectStack: (active.effectStack ?? []).map((layer, spot) => spot === index ? { ...layer, end: Math.max(Number(event.target.value), (layer.start ?? 0) + 0.01) } : layer) })} aria-label={`${item.effect} stack end`} className="w-12 accent-[var(--accent)]" /><button type="button" aria-label={`Remove stacked ${item.effect} effect`} onClick={() => retime({ effectStack: (active.effectStack ?? []).filter((_, spot) => spot !== index) })}>×</button></span>)}</div> : null}
+                        <div className="grid grid-cols-2 gap-1 text-[10px] text-dim" aria-label={tr("Clip color correction controls")}>{COLOR_ADJUSTMENT_FIELDS.map(field => { const bounds = colorAdjustmentBounds(field); const frame = (active.adjustmentKeyframes?.[field] ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return <label key={field} className="flex items-center gap-1 capitalize">{field}<input type="range" min={bounds.min} max={bounds.max} step={bounds.step} value={prepareKeyframes(active.adjustmentKeyframes?.[field] ?? [], active.adjustments?.[field] ?? 0)(atRef.current)} onChange={event => setPieceAdjustmentAtTime(field, Number(event.target.value))} className="min-w-0 flex-1 accent-[var(--accent)]" aria-label={`${field} adjustment`} /><button type="button" className="rounded border border-line px-1 text-[9px]" onClick={() => togglePieceAdjustmentKeyframe(field)} aria-label={`${field} adjustment keyframe`}>{tr("Key")}</button>{frame ? <select value={frame.interpolation} onChange={event => setPieceAdjustmentKeyframeInterpolation(field, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 text-ink" aria-label={`${field} adjustment keyframe interpolation`}><option value="linear">{tr("linear")}</option><option value="ease-in">{tr("ease in")}</option><option value="ease-out">{tr("ease out")}</option><option value="ease-in-out">{tr("ease in/out")}</option><option value="hold">{tr("hold")}</option></select> : null}</label>; })}</div>
                       </>
                     ) : clipTab === "Speed" ? (
                       <div>
-                        <p className="mb-1.5 text-[11.5px] font-semibold text-dim">Speed</p>
+                        <p className="mb-1.5 text-[11.5px] font-semibold text-dim">{tr("Speed")}</p>
                         <div className="flex flex-wrap gap-1.5">
                           {SPEEDS.map((speed) => (
                             <button
@@ -4143,19 +4144,19 @@ export function ClipEditor({
                           ))}
                         </div>
                         <label className="mt-2 flex items-center justify-between gap-2 text-[11px] text-dim">
-                          <span>Custom speed</span>
-                          <input type="number" min={0.25} max={4} step={0.05} value={active.speed} onChange={(event) => { const speed = Math.max(0.25, Math.min(4, Number(event.target.value) || 1)); retime({ speed }); }} className="w-20 rounded border border-line bg-card px-2 py-1 text-ink" aria-label="Custom playback speed" />
+                          <span>{tr("Custom speed")}</span>
+                          <input type="number" min={0.25} max={4} step={0.05} value={active.speed} onChange={(event) => { const speed = Math.max(0.25, Math.min(4, Number(event.target.value) || 1)); retime({ speed }); }} className="w-20 rounded border border-line bg-card px-2 py-1 text-ink" aria-label={tr("Custom playback speed")} />
                         </label>
                         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10.5px] text-dim">
-                          <span>Speed ramp</span>
-                          <button type="button" className="rounded border border-line px-2 py-1 hover:text-ink" onClick={() => applySpeedRamp("slow-fast")} disabled={Boolean(active.freeze || active.reverse)}>Slow → fast</button>
-                          <button type="button" className="rounded border border-line px-2 py-1 hover:text-ink" onClick={() => applySpeedRamp("fast-slow")} disabled={Boolean(active.freeze || active.reverse)}>Fast → slow</button>
-                          <button type="button" className="rounded border border-line px-2 py-1 hover:text-ink" onClick={() => applySpeedRamp("slow-fast-slow")} disabled={Boolean(active.freeze || active.reverse)}>Slow → fast → slow</button>
+                          <span>{tr("Speed ramp")}</span>
+                          <button type="button" className="rounded border border-line px-2 py-1 hover:text-ink" onClick={() => applySpeedRamp("slow-fast")} disabled={Boolean(active.freeze || active.reverse)}>{tr("Slow → fast")}</button>
+                          <button type="button" className="rounded border border-line px-2 py-1 hover:text-ink" onClick={() => applySpeedRamp("fast-slow")} disabled={Boolean(active.freeze || active.reverse)}>{tr("Fast → slow")}</button>
+                          <button type="button" className="rounded border border-line px-2 py-1 hover:text-ink" onClick={() => applySpeedRamp("slow-fast-slow")} disabled={Boolean(active.freeze || active.reverse)}>{tr("Slow → fast → slow")}</button>
                         </div>
                         <button type="button" className={cn("mt-2 inline-flex min-h-[30px] items-center rounded-full border px-3 text-[11px] font-semibold", active.reverse ? "border-accent bg-accent text-on-accent" : "border-line text-dim hover:text-ink")} onClick={() => { stop(); retime({ reverse: !active.reverse }); }} aria-pressed={active.reverse ?? false}>
                           {active.reverse ? "Reverse on" : "Reverse video"}
                         </button>
-                        {active.reverse && <p className="mt-1 text-[10px] text-dim">Reverse preview steps decoded frames; source audio is muted for timing parity.</p>}
+                        {active.reverse && <p className="mt-1 text-[10px] text-dim">{tr("Reverse preview steps decoded frames; source audio is muted for timing parity.")}</p>}
                       </div>
                     ) : clipTab === "Audio" ? (
                       <>
@@ -4172,22 +4173,22 @@ export function ClipEditor({
                           )}
                           {active.muted ? "Muted" : "Sound on"}
                         </button>
-                        <button type="button" className="mt-2 inline-flex min-h-[30px] items-center rounded-full border border-line px-3 text-[11px] font-semibold text-dim hover:text-ink" onClick={extractAudioFromActive} disabled={pendingImports > 0} aria-label="Extract audio from selected clip">
-                          Extract clip audio
+                        <button type="button" className="mt-2 inline-flex min-h-[30px] items-center rounded-full border border-line px-3 text-[11px] font-semibold text-dim hover:text-ink" onClick={extractAudioFromActive} disabled={pendingImports > 0} aria-label={tr("Extract audio from selected clip")}>
+                          {tr("Extract clip audio")}
                         </button>
-                        <button type="button" className="studio-action" onClick={() => setTool("sound")}>Audio mixer</button>
+                        <button type="button" className="studio-action" onClick={() => setTool("sound")}>{tr("Audio mixer")}</button>
                       </>
                     ) : clipTab === "Trim" ? (
                       <>
                         <p className="text-[12px] font-semibold text-dim">
-                          Clip {chosen + 1} of {pieces.length}
+                          {tr("Clip")} {chosen + 1} {tr("of")} {pieces.length}
                         </p>
                         <div className="flex gap-1.5">
                           <button
                             type="button"
                             onClick={() => move(-1)}
                             disabled={chosen === 0}
-                            aria-label="Move the clip earlier" title="Move the clip earlier"
+                            aria-label={tr("Move the clip earlier")} title={tr("Move the clip earlier")}
                             className="inline-flex size-8 items-center justify-center rounded-full border border-line text-dim transition-colors duration-150 hover:text-ink disabled:opacity-40"
                           >
                             <ArrowUp className="size-3.5" aria-hidden />
@@ -4196,7 +4197,7 @@ export function ClipEditor({
                             type="button"
                             onClick={() => move(1)}
                             disabled={chosen >= pieces.length - 1}
-                            aria-label="Move the clip later" title="Move the clip later"
+                            aria-label={tr("Move the clip later")} title={tr("Move the clip later")}
                             className="inline-flex size-8 items-center justify-center rounded-full border border-line text-dim transition-colors duration-150 hover:text-ink disabled:opacity-40"
                           >
                             <ArrowDown className="size-3.5" aria-hidden />
@@ -4204,13 +4205,13 @@ export function ClipEditor({
                       </div>
                         <div className="space-y-2">
                           <span className="flex items-baseline justify-between text-[11.5px] font-semibold text-dim">
-                            <span>Trim</span>
+                            <span>{tr("Trim")}</span>
                             <span className="tabular-nums">
-                              {active.start.toFixed(1)}s – {active.end.toFixed(1)}s
+                              {active.start.toFixed(1)}{tr("s –")} {active.end.toFixed(1)}s
                             </span>
                           </span>
                           <label className="flex items-center gap-2">
-                            <span className="w-8 flex-none text-[10.5px] text-dim">From</span>
+                            <span className="w-8 flex-none text-[10.5px] text-dim">{tr("From")}</span>
                             <input
                               type="range"
                               min={0}
@@ -4225,12 +4226,12 @@ export function ClipEditor({
                                   ),
                                 })
                               }
-                              aria-label="Trim from" title="Trim from"
+                              aria-label={tr("Trim from")} title={tr("Trim from")}
                               className="h-4 min-w-0 flex-1 accent-[var(--accent)]"
                             />
                           </label>
                           <label className="flex items-center gap-2">
-                            <span className="w-8 flex-none text-[10.5px] text-dim">To</span>
+                            <span className="w-8 flex-none text-[10.5px] text-dim">{tr("To")}</span>
                             <input
                               type="range"
                               min={0}
@@ -4245,13 +4246,13 @@ export function ClipEditor({
                                   ),
                                 })
                               }
-                              aria-label="Trim to" title="Trim to"
+                              aria-label={tr("Trim to")} title={tr("Trim to")}
                               className="h-4 min-w-0 flex-1 accent-[var(--accent)]"
                             />
                           </label>
                         </div>
                         <div className="space-y-1.5 border-t border-line pt-2">
-                          <div className="flex items-center justify-between text-[11px] text-dim"><span>Source crop</span><button type="button" className="text-accent underline" onClick={() => retime({ crop: undefined })}>Reset crop</button></div>
+                          <div className="flex items-center justify-between text-[11px] text-dim"><span>{tr("Source crop")}</span><button type="button" className="text-accent underline" onClick={() => retime({ crop: undefined })}>{tr("Reset crop")}</button></div>
                           <div className="grid grid-cols-2 gap-1.5">
                             {(["x", "y", "width", "height"] as const).map(field => { const value = normalizeCrop(active.crop)[field]; return <label key={field} className="flex items-center justify-between gap-1 text-[10.5px] text-dim"><span>{field}</span><input type="number" min={0.001} max={1} step={0.01} value={value} onChange={event => { const raw = Number(event.target.value); if (Number.isFinite(raw)) cropActive({ [field]: raw }); }} className="w-16 rounded border border-line bg-card px-1.5 py-1 text-ink" aria-label={`Crop ${field}`} /></label>; })}
                           </div>
@@ -4259,7 +4260,7 @@ export function ClipEditor({
                       </>
                     ) : (
                       <>
-                        <label className="flex items-center gap-2 text-[11px] text-dim"><span className="w-14">fit</span><select className="w-32 rounded border border-line bg-card p-1" value={active.fit ?? "cover"} onChange={event => retime({ fit: event.target.value as Piece["fit"] })} aria-label="Canvas fit mode"><option value="cover">Cover</option><option value="contain">Contain</option></select></label>
+                        <label className="flex items-center gap-2 text-[11px] text-dim"><span className="w-14">{tr("fit")}</span><select className="w-32 rounded border border-line bg-card p-1" value={active.fit ?? "cover"} onChange={event => retime({ fit: event.target.value as Piece["fit"] })} aria-label={tr("Canvas fit mode")}><option value="cover">{tr("Cover")}</option><option value="contain">{tr("Contain")}</option></select></label>
                         {(["scale", "x", "y", "rotation"] as const).map((field) => {
                           const base = active.transform?.[field] ?? (field === "scale" ? 1 : 0); const value = prepareKeyframes(active.keyframes?.[field] ?? [], base)(atRef.current);
                           const min = field === "scale" ? 0.5 : field === "rotation" ? -180 : -0.5;
@@ -4267,60 +4268,60 @@ export function ClipEditor({
                           const step = field === "scale" ? 0.05 : field === "rotation" ? 1 : 0.01;
                           return <label key={field} className="flex items-center gap-2 text-[11px] text-dim"><span className="w-14 capitalize">{field}</span><input type="range" min={min} max={max} step={step} value={value} onChange={(event) => transformActive({ [field]: Number(event.target.value) })} className="h-4 min-w-0 flex-1 accent-[var(--accent)]" /><output className="w-10 text-right tabular-nums">{field === "scale" ? `${value.toFixed(2)}×` : field === "rotation" ? `${Math.round(value)}°` : value.toFixed(2)}</output></label>;
                         })}
-                        <label className="flex items-center gap-2 text-[11px] text-dim"><span className="w-14">opacity</span><input type="range" min={0} max={1} step={0.01} value={prepareKeyframes(active.keyframes?.opacity ?? [], active.opacity ?? 1)(atRef.current)} onChange={(event) => setActiveOpacity(Number(event.target.value))} className="h-4 min-w-0 flex-1 accent-[var(--accent)]" /><output className="w-10 text-right tabular-nums">{Math.round(prepareKeyframes(active.keyframes?.opacity ?? [], active.opacity ?? 1)(atRef.current) * 100)}%</output></label>
+                        <label className="flex items-center gap-2 text-[11px] text-dim"><span className="w-14">{tr("opacity")}</span><input type="range" min={0} max={1} step={0.01} value={prepareKeyframes(active.keyframes?.opacity ?? [], active.opacity ?? 1)(atRef.current)} onChange={(event) => setActiveOpacity(Number(event.target.value))} className="h-4 min-w-0 flex-1 accent-[var(--accent)]" /><output className="w-10 text-right tabular-nums">{Math.round(prepareKeyframes(active.keyframes?.opacity ?? [], active.opacity ?? 1)(atRef.current) * 100)}%</output></label>
                         <div className="flex flex-wrap items-center gap-3 text-[11px] text-dim">
-                          <label className="flex items-center gap-1"><input type="checkbox" checked={active.transform?.flipX ?? false} onChange={(event) => transformActive({ flipX: event.target.checked })} />Flip horizontal</label>
-                          <label className="flex items-center gap-1"><input type="checkbox" checked={active.transform?.flipY ?? false} onChange={(event) => transformActive({ flipY: event.target.checked })} />Flip vertical</label>
-                          <button type="button" className="text-accent underline" onClick={resetPrimaryTransform} aria-label="Reset clip transform and transform keyframes">Reset</button>
+                          <label className="flex items-center gap-1"><input type="checkbox" checked={active.transform?.flipX ?? false} onChange={(event) => transformActive({ flipX: event.target.checked })} />{tr("Flip horizontal")}</label>
+                          <label className="flex items-center gap-1"><input type="checkbox" checked={active.transform?.flipY ?? false} onChange={(event) => transformActive({ flipY: event.target.checked })} />{tr("Flip vertical")}</label>
+                          <button type="button" className="text-accent underline" onClick={resetPrimaryTransform} aria-label={tr("Reset clip transform and transform keyframes")}>{tr("Reset")}</button>
                         </div>
-                        <details className="studio-fold"><summary>Keyframes <ChevronDown size={14}/></summary>
-                          <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-dim"><span>Keyframe at {clock(atRef.current)}</span>{(["x", "y", "scale", "rotation", "opacity"] as const).map(field => <button key={field} type="button" className={cn("rounded border px-1.5 py-0.5", (active.keyframes?.[field] ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => togglePieceKeyframe(field)} aria-label={`${(active.keyframes?.[field] ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} ${field} keyframe`}>{field}</button>)}{(["x", "y", "scale", "rotation", "opacity"] as const).map(field => { const frame = (active.keyframes?.[field] ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select key={`${field}-interpolation`} value={frame.interpolation} onChange={event => setPieceKeyframeInterpolation(field, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label={`${field} keyframe interpolation`}><option value="linear">{field}: linear</option><option value="ease-in">{field}: ease in</option><option value="ease-out">{field}: ease out</option><option value="ease-in-out">{field}: ease in/out</option><option value="hold">{field}: hold</option></select> : null; })}</div>
+                        <details className="studio-fold"><summary>{tr("Keyframes")} <ChevronDown size={14}/></summary>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10.5px] text-dim"><span>{tr("Keyframe at")} {clock(atRef.current)}</span>{(["x", "y", "scale", "rotation", "opacity"] as const).map(field => <button key={field} type="button" className={cn("rounded border px-1.5 py-0.5", (active.keyframes?.[field] ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "border-accent bg-accent/10 text-accent" : "border-line hover:text-ink")} onClick={() => togglePieceKeyframe(field)} aria-label={`${(active.keyframes?.[field] ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} ${field} keyframe`}>{field}</button>)}{(["x", "y", "scale", "rotation", "opacity"] as const).map(field => { const frame = (active.keyframes?.[field] ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select key={`${field}-interpolation`} value={frame.interpolation} onChange={event => setPieceKeyframeInterpolation(field, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label={`${field} keyframe interpolation`}><option value="linear">{field}{tr(": linear")}</option><option value="ease-in">{field}{tr(": ease in")}</option><option value="ease-out">{field}{tr(": ease out")}</option><option value="ease-in-out">{field}{tr(": ease in/out")}</option><option value="hold">{field}{tr(": hold")}</option></select> : null; })}</div>
                         </details>
-                        <details className="studio-fold"><summary>Crop <ChevronDown size={14}/></summary>
+                        <details className="studio-fold"><summary>{tr("Crop")} <ChevronDown size={14}/></summary>
                           <div className="space-y-1.5 border-t border-line pt-2">
-                            <div className="flex items-center justify-between text-[11px] text-dim"><span>Source crop</span><button type="button" className="text-accent underline" onClick={() => retime({ crop: undefined })}>Reset crop</button></div>
+                            <div className="flex items-center justify-between text-[11px] text-dim"><span>{tr("Source crop")}</span><button type="button" className="text-accent underline" onClick={() => retime({ crop: undefined })}>{tr("Reset crop")}</button></div>
                             <div className="grid grid-cols-2 gap-1.5">
                               {(["x", "y", "width", "height"] as const).map(field => { const value = normalizeCrop(active.crop)[field]; return <label key={field} className="flex items-center justify-between gap-1 text-[10.5px] text-dim"><span>{field}</span><input type="number" min={0.001} max={1} step={0.01} value={value} onChange={event => { const raw = Number(event.target.value); if (Number.isFinite(raw)) cropActive({ [field]: raw }); }} className="w-16 rounded border border-line bg-card px-1.5 py-1 text-ink" aria-label={`Crop ${field}`} /></label>; })}
                             </div>
                           </div>
                         </details>
-                        <button type="button" className="mt-2 inline-flex min-h-[30px] items-center rounded-full border border-line px-3 text-[11px] font-semibold text-dim hover:text-ink" onClick={extractAudioFromActive} disabled={pendingImports > 0} aria-label="Extract audio from selected clip">
-                          Extract clip audio
+                        <button type="button" className="mt-2 inline-flex min-h-[30px] items-center rounded-full border border-line px-3 text-[11px] font-semibold text-dim hover:text-ink" onClick={extractAudioFromActive} disabled={pendingImports > 0} aria-label={tr("Extract audio from selected clip")}>
+                          {tr("Extract clip audio")}
                         </button>
                       </>
                     )}
                   </div>
-                ) : <p className="studio-note">Import a clip to edit its properties.</p>}
+                ) : <p className="studio-note">{tr("Import a clip to edit its properties.")}</p>}
               </>
             ) : null}
 
             {wordMode && (
               <>
-                <div className="studio-heading">Text style</div>
+                <div className="studio-heading">{tr("Text style")}</div>
                 {words.map((word, index) => word === activeWord && (
                   <div className="studio-word" key={word.id}>
                     <div className="studio-presets">
-                      {[{ label: "Minimal", style: { font: "Manrope", size: 48, fontWeight: 500 as const, color: "#ffffff", background: undefined, strokeColor: undefined, strokeWidth: 0 } }, { label: "Cinematic", style: { font: "Georgia", size: 64, fontWeight: 700 as const, color: "#fff7ed", italic: true, shadowColor: "#000000", shadowBlur: 18 } }, { label: "Subtitle", style: { font: "Arial", size: 32, fontWeight: 600 as const, color: "#ffffff", background: "#000000", strokeWidth: 0 } }, { label: "Neon", style: { font: "Arial", size: 56, fontWeight: 800 as const, color: "#67e8f9", strokeColor: "#0e7490", strokeWidth: 2, shadowColor: "#22d3ee", shadowBlur: 20 } }, { label: "Lower third", style: { font: "Manrope", size: 30, fontWeight: 700 as const, color: "#ffffff", background: "#111827", shadowColor: "#000000", shadowBlur: 8, align: "left" as const } }, { label: "Social", style: { font: "Manrope", size: 42, fontWeight: 800 as const, color: "#ffffff", background: "#ec4899", strokeWidth: 0, shadowColor: "#000000", shadowBlur: 10 } }, { label: "Bold heading", style: { font: "Manrope", size: 72, fontWeight: 800 as const, color: "#ffffff", strokeColor: "#000000", strokeWidth: 3, shadowColor: "#000000", shadowBlur: 12 } }, { label: "Credits", style: { font: "Georgia", size: 34, fontWeight: 500 as const, color: "#f8fafc", italic: true, align: "center" as const, shadowColor: "#000000", shadowBlur: 14 } }].map(preset => <button key={preset.label} type="button" className="rounded border border-line px-2 py-0.5 text-[10.5px] text-dim hover:text-ink" onClick={() => setWords(current => current.map((one, spot) => spot === index ? { ...one, ...preset.style } : one))}><strong style={{ fontFamily: preset.style.font, fontWeight: preset.style.fontWeight, color: preset.style.color, background: preset.style.background }}>Aa</strong>{preset.label}</button>)}
+                      {[{ label: "Minimal", style: { font: "Manrope", size: 48, fontWeight: 500 as const, color: "#ffffff", background: undefined, strokeColor: undefined, strokeWidth: 0 } }, { label: "Cinematic", style: { font: "Georgia", size: 64, fontWeight: 700 as const, color: "#fff7ed", italic: true, shadowColor: "#000000", shadowBlur: 18 } }, { label: "Subtitle", style: { font: "Arial", size: 32, fontWeight: 600 as const, color: "#ffffff", background: "#000000", strokeWidth: 0 } }, { label: "Neon", style: { font: "Arial", size: 56, fontWeight: 800 as const, color: "#67e8f9", strokeColor: "#0e7490", strokeWidth: 2, shadowColor: "#22d3ee", shadowBlur: 20 } }, { label: "Lower third", style: { font: "Manrope", size: 30, fontWeight: 700 as const, color: "#ffffff", background: "#111827", shadowColor: "#000000", shadowBlur: 8, align: "left" as const } }, { label: "Social", style: { font: "Manrope", size: 42, fontWeight: 800 as const, color: "#ffffff", background: "#ec4899", strokeWidth: 0, shadowColor: "#000000", shadowBlur: 10 } }, { label: "Bold heading", style: { font: "Manrope", size: 72, fontWeight: 800 as const, color: "#ffffff", strokeColor: "#000000", strokeWidth: 3, shadowColor: "#000000", shadowBlur: 12 } }, { label: "Credits", style: { font: "Georgia", size: 34, fontWeight: 500 as const, color: "#f8fafc", italic: true, align: "center" as const, shadowColor: "#000000", shadowBlur: 14 } }].map(preset => <button key={preset.label} type="button" className="rounded border border-line px-2 py-0.5 text-[10.5px] text-dim hover:text-ink" onClick={() => setWords(current => current.map((one, spot) => spot === index ? { ...one, ...preset.style } : one))}><strong style={{ fontFamily: preset.style.font, fontWeight: preset.style.fontWeight, color: preset.style.color, background: preset.style.background }}>{tr("Aa")}</strong>{preset.label}</button>)}
                     </div>
-                    <label className="flex items-center gap-1 text-[11px] text-dim">Font <select value={word.font ?? "Manrope"} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, font: event.target.value } : one))} className="rounded border border-line bg-card px-1.5 py-1 text-ink"><option>Manrope</option><option>Arial</option><option>Georgia</option><option>Courier New</option><option>Verdana</option></select></label>
-                    <label className="flex items-center gap-1 text-[11px] text-dim">Animation <select value={word.animation ?? "none"} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, animation: event.target.value as Words["animation"] } : one))} className="rounded border border-line bg-card px-1.5 py-1 text-ink"><option value="none">None</option><option value="fade">Fade</option><option value="slide">Slide</option><option value="zoom">Zoom</option><option value="typewriter">Typewriter</option><option value="bounce">Bounce</option><option value="reveal">Reveal</option></select></label>
+                    <label className="flex items-center gap-1 text-[11px] text-dim">{tr("Font")} <select value={word.font ?? "Manrope"} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, font: event.target.value } : one))} className="rounded border border-line bg-card px-1.5 py-1 text-ink"><option>{tr("Manrope")}</option><option>{tr("Arial")}</option><option>{tr("Georgia")}</option><option>{tr("Courier New")}</option><option>{tr("Verdana")}</option></select></label>
+                    <label className="flex items-center gap-1 text-[11px] text-dim">{tr("Animation")} <select value={word.animation ?? "none"} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, animation: event.target.value as Words["animation"] } : one))} className="rounded border border-line bg-card px-1.5 py-1 text-ink"><option value="none">{tr("None")}</option><option value="fade">{tr("Fade")}</option><option value="slide">{tr("Slide")}</option><option value="zoom">{tr("Zoom")}</option><option value="typewriter">{tr("Typewriter")}</option><option value="bounce">{tr("Bounce")}</option><option value="reveal">{tr("Reveal")}</option></select></label>
                     <div className="flex items-center gap-1.5 text-[11px] text-dim">
-                      <label className="flex items-center gap-1">Weight <select value={word.fontWeight ?? 700} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, fontWeight: Number(event.target.value) as 400 | 500 | 600 | 700 | 800 } : one))} className="rounded border border-line bg-card px-1.5 py-1 text-ink"><option value={400}>Regular</option><option value={500}>Medium</option><option value={600}>Semibold</option><option value={700}>Bold</option><option value={800}>Extra bold</option></select></label>
+                      <label className="flex items-center gap-1">{tr("Weight")} <select value={word.fontWeight ?? 700} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, fontWeight: Number(event.target.value) as 400 | 500 | 600 | 700 | 800 } : one))} className="rounded border border-line bg-card px-1.5 py-1 text-ink"><option value={400}>{tr("Regular")}</option><option value={500}>{tr("Medium")}</option><option value={600}>{tr("Semibold")}</option><option value={700}>{tr("Bold")}</option><option value={800}>{tr("Extra bold")}</option></select></label>
                       <button type="button" aria-pressed={Boolean(word.italic)} onClick={() => setWords(current => current.map(one => one.id === word.id ? { ...one, italic: !one.italic } : one))} className={cn("rounded border px-2 py-1 font-serif italic", word.italic ? "border-accent bg-accent/10 text-accent" : "border-line text-dim")}>I</button>
                       <button type="button" aria-pressed={Boolean(word.underline)} onClick={() => setWords(current => current.map(one => one.id === word.id ? { ...one, underline: !one.underline } : one))} className={cn("rounded border px-2 py-1 underline", word.underline ? "border-accent bg-accent/10 text-accent" : "border-line text-dim")}>U</button>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-dim">
-                      <label className="flex items-center gap-1">Align <select value={word.align ?? "center"} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, align: event.target.value as "left" | "center" | "right" } : one))} className="rounded border border-line bg-card px-1.5 py-1 text-ink"><option value="left">Left</option><option value="center">Center</option><option value="right">Right</option></select></label>
-                    <label className="text-[11px] text-dim">Opacity <input type="number" min={0} max={1} step={0.05} value={word.opacity ?? 1} onChange={event => { const value = event.currentTarget.valueAsNumber; if (Number.isFinite(value)) setWords(current => current.map(one => one.id === word.id ? { ...one, opacity: Math.max(0, Math.min(1, value)) } : one)); }} className="ml-1 w-16 border border-line bg-card p-1 text-ink" /></label>
-                    <label className="text-[11px] text-dim">Rotation <input type="number" min={-360} max={360} step={1} value={word.rotation ?? 0} onChange={event => { const value = event.currentTarget.valueAsNumber; if (Number.isFinite(value)) setWords(current => current.map(one => one.id === word.id ? { ...one, rotation: Math.max(-360, Math.min(360, value)) } : one)); }} className="ml-1 w-16 border border-line bg-card p-1 text-ink" /></label>
-                      <label className="flex items-center gap-1">Stroke <input type="color" value={word.strokeColor ?? "#000000"} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, strokeColor: event.target.value, strokeWidth: 2 } : one))} className="h-6 w-7 rounded border border-line bg-card" /></label>
-                      <label className="flex items-center gap-1">Width <input type="number" min={0} max={12} step={1} value={word.strokeWidth ?? 0} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, strokeWidth: Math.max(0, Math.min(12, event.currentTarget.valueAsNumber || 0)) } : one))} className="w-12 rounded border border-line bg-card p-1 text-ink" /></label>
-                      <label className="flex items-center gap-1">BG <input type="color" value={word.background ?? "#000000"} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, background: event.target.value } : one))} className="h-6 w-7 rounded border border-line bg-card" /></label>
-                      {word.background ? <button type="button" onClick={() => setWords(current => current.map(one => one.id === word.id ? { ...one, background: undefined } : one))} className="underline">Clear BG</button> : null}
-                      <label className="flex items-center gap-1">Letter <input type="number" min={-8} max={24} step={1} value={word.letterSpacing ?? 0} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, letterSpacing: Math.max(-8, Math.min(24, event.currentTarget.valueAsNumber || 0)) } : one))} className="w-12 rounded border border-line bg-card p-1 text-ink" /></label>
-                      <label className="flex items-center gap-1">Line <input type="number" min={0.8} max={3} step={0.1} value={word.lineSpacing ?? 1.2} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, lineSpacing: Math.max(0.8, Math.min(3, event.currentTarget.valueAsNumber || 1.2)) } : one))} className="w-12 rounded border border-line bg-card p-1 text-ink" /></label>
-                      <label className="flex items-center gap-1">Shadow <input type="color" value={word.shadowColor ?? "#000000"} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, shadowColor: event.target.value } : one))} className="h-6 w-7 rounded border border-line bg-card" /></label>
-                      <label className="flex items-center gap-1">Blur <input type="number" min={0} max={48} step={1} value={word.shadowBlur ?? 14} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, shadowBlur: Math.max(0, Math.min(48, event.currentTarget.valueAsNumber || 0)) } : one))} className="w-12 rounded border border-line bg-card p-1 text-ink" /></label>
+                      <label className="flex items-center gap-1">{tr("Align")} <select value={word.align ?? "center"} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, align: event.target.value as "left" | "center" | "right" } : one))} className="rounded border border-line bg-card px-1.5 py-1 text-ink"><option value="left">{tr("Left")}</option><option value="center">{tr("Center")}</option><option value="right">{tr("Right")}</option></select></label>
+                    <label className="text-[11px] text-dim">{tr("Opacity")} <input type="number" min={0} max={1} step={0.05} value={word.opacity ?? 1} onChange={event => { const value = event.currentTarget.valueAsNumber; if (Number.isFinite(value)) setWords(current => current.map(one => one.id === word.id ? { ...one, opacity: Math.max(0, Math.min(1, value)) } : one)); }} className="ml-1 w-16 border border-line bg-card p-1 text-ink" /></label>
+                    <label className="text-[11px] text-dim">{tr("Rotation")} <input type="number" min={-360} max={360} step={1} value={word.rotation ?? 0} onChange={event => { const value = event.currentTarget.valueAsNumber; if (Number.isFinite(value)) setWords(current => current.map(one => one.id === word.id ? { ...one, rotation: Math.max(-360, Math.min(360, value)) } : one)); }} className="ml-1 w-16 border border-line bg-card p-1 text-ink" /></label>
+                      <label className="flex items-center gap-1">{tr("Stroke")} <input type="color" value={word.strokeColor ?? "#000000"} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, strokeColor: event.target.value, strokeWidth: 2 } : one))} className="h-6 w-7 rounded border border-line bg-card" /></label>
+                      <label className="flex items-center gap-1">{tr("Width")} <input type="number" min={0} max={12} step={1} value={word.strokeWidth ?? 0} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, strokeWidth: Math.max(0, Math.min(12, event.currentTarget.valueAsNumber || 0)) } : one))} className="w-12 rounded border border-line bg-card p-1 text-ink" /></label>
+                      <label className="flex items-center gap-1">{tr("BG")} <input type="color" value={word.background ?? "#000000"} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, background: event.target.value } : one))} className="h-6 w-7 rounded border border-line bg-card" /></label>
+                      {word.background ? <button type="button" onClick={() => setWords(current => current.map(one => one.id === word.id ? { ...one, background: undefined } : one))} className="underline">{tr("Clear BG")}</button> : null}
+                      <label className="flex items-center gap-1">{tr("Letter")} <input type="number" min={-8} max={24} step={1} value={word.letterSpacing ?? 0} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, letterSpacing: Math.max(-8, Math.min(24, event.currentTarget.valueAsNumber || 0)) } : one))} className="w-12 rounded border border-line bg-card p-1 text-ink" /></label>
+                      <label className="flex items-center gap-1">{tr("Line")} <input type="number" min={0.8} max={3} step={0.1} value={word.lineSpacing ?? 1.2} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, lineSpacing: Math.max(0.8, Math.min(3, event.currentTarget.valueAsNumber || 1.2)) } : one))} className="w-12 rounded border border-line bg-card p-1 text-ink" /></label>
+                      <label className="flex items-center gap-1">{tr("Shadow")} <input type="color" value={word.shadowColor ?? "#000000"} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, shadowColor: event.target.value } : one))} className="h-6 w-7 rounded border border-line bg-card" /></label>
+                      <label className="flex items-center gap-1">{tr("Blur")} <input type="number" min={0} max={48} step={1} value={word.shadowBlur ?? 14} onChange={event => setWords(current => current.map(one => one.id === word.id ? { ...one, shadowBlur: Math.max(0, Math.min(48, event.currentTarget.valueAsNumber || 0)) } : one))} className="w-12 rounded border border-line bg-card p-1 text-ink" /></label>
                     </div>
                     <div className="flex flex-wrap items-center gap-1.5">
                       {WORD_SIZES.map((size) => (
@@ -4367,37 +4368,37 @@ export function ClipEditor({
                     </div>
                   </div>
                 ))}
-                {!activeWord && <button type="button" className="studio-action" onClick={addWords}><Plus size={16}/> Add words</button>}
+                {!activeWord && <button type="button" className="studio-action" onClick={addWords}><Plus size={16}/> {tr("Add words")}</button>}
               </>
             )}
             {tool === "elements" && (
               <>
-                <div className="studio-heading">Elements</div>
-                <div className="mt-2 border-t border-line pt-2" aria-label="Emoji library">
-                  <p className="mb-1 text-[11px] font-semibold text-dim">Emoji</p>
+                <div className="studio-heading">{tr("Elements")}</div>
+                <div className="mt-2 border-t border-line pt-2" aria-label={tr("Emoji library")}>
+                  <p className="mb-1 text-[11px] font-semibold text-dim">{tr("Emoji")}</p>
                   <div className="flex flex-wrap gap-1">{EMOJI_LIBRARY.map(emoji => <button key={emoji} type="button" onClick={() => addEmoji(emoji)} className="grid size-8 place-items-center rounded border border-line text-lg hover:border-accent" aria-label={`Add emoji ${emoji}`}>{emoji}</button>)}</div>
                 </div>
-                <div className="mt-2 border-t border-line pt-2" aria-label="Sticker library">
-                  <p className="mb-1 text-[11px] font-semibold text-dim">Stickers</p>
+                <div className="mt-2 border-t border-line pt-2" aria-label={tr("Sticker library")}>
+                  <p className="mb-1 text-[11px] font-semibold text-dim">{tr("Stickers")}</p>
                   <div className="flex flex-wrap gap-1">{STICKER_LIBRARY.map(sticker => <button key={sticker.label} type="button" onClick={() => addSticker(sticker.emoji)} className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-1 text-[10.5px] hover:border-accent" aria-label={`Add sticker ${sticker.label}`}><span className="text-base">{sticker.emoji}</span>{sticker.label}</button>)}</div>
                 </div>
-                <div className="mt-2 border-t border-line pt-2" aria-label="Project template library">
-                  <p className="mb-1 text-[11px] font-semibold text-dim">Templates</p>
+                <div className="mt-2 border-t border-line pt-2" aria-label={tr("Project template library")}>
+                  <p className="mb-1 text-[11px] font-semibold text-dim">{tr("Templates")}</p>
                   <div className="flex flex-wrap gap-1">{TEMPLATE_LIBRARY.map(template => <button key={template.key} type="button" onClick={() => applyTemplate(template)} className="rounded border border-line px-1.5 py-1 text-[10.5px] hover:border-accent" aria-label={`Apply template ${template.label}`}>{template.label}</button>)}</div>
-                  <div className="mt-2 space-y-1.5" aria-label="Saved project templates">
-                    {savedTemplates.length ? <div className="flex flex-wrap gap-1">{savedTemplates.map(template => <span key={template.id} className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-1"><button type="button" onClick={() => applySavedTemplate(template)} className="text-[10.5px] hover:text-accent" aria-label={`Apply saved template ${template.name}`}>{template.name}</button><button type="button" onClick={() => removeSavedTemplate(template.id)} className="text-dim hover:text-bad" aria-label={`Delete saved template ${template.name}`}>×</button></span>)}</div> : <p className="text-[10px] text-dim">Save a reusable style for this browser.</p>}
-                    <div className="flex gap-1"><input value={templateName} onChange={event => setTemplateName(event.target.value)} placeholder="Template name" className="min-w-0 flex-1 rounded border border-line bg-card px-2 py-1 text-[10.5px] text-ink" aria-label="New template name" maxLength={48} /><button type="button" onClick={saveCurrentTemplate} className="rounded border border-line px-2 py-1 text-[10.5px] hover:border-accent" aria-label="Save current style as template">Save</button></div>
+                  <div className="mt-2 space-y-1.5" aria-label={tr("Saved project templates")}>
+                    {savedTemplates.length ? <div className="flex flex-wrap gap-1">{savedTemplates.map(template => <span key={template.id} className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-1"><button type="button" onClick={() => applySavedTemplate(template)} className="text-[10.5px] hover:text-accent" aria-label={`Apply saved template ${template.name}`}>{template.name}</button><button type="button" onClick={() => removeSavedTemplate(template.id)} className="text-dim hover:text-bad" aria-label={`Delete saved template ${template.name}`}>×</button></span>)}</div> : <p className="text-[10px] text-dim">{tr("Save a reusable style for this browser.")}</p>}
+                    <div className="flex gap-1"><input value={templateName} onChange={event => setTemplateName(event.target.value)} placeholder={tr("Template name")} className="min-w-0 flex-1 rounded border border-line bg-card px-2 py-1 text-[10.5px] text-ink" aria-label={tr("New template name")} maxLength={48} /><button type="button" onClick={saveCurrentTemplate} className="rounded border border-line px-2 py-1 text-[10.5px] hover:border-accent" aria-label={tr("Save current style as template")}>{tr("Save")}</button></div>
                   </div>
                 </div>
-                <div className="mt-2 border-t border-line pt-2" aria-label="Animated elements library">
-                  <p className="mb-1 text-[11px] font-semibold text-dim">Animated elements</p>
+                <div className="mt-2 border-t border-line pt-2" aria-label={tr("Animated elements library")}>
+                  <p className="mb-1 text-[11px] font-semibold text-dim">{tr("Animated elements")}</p>
                   <div className="flex flex-wrap gap-1">{ANIMATED_ELEMENT_LIBRARY.map(element => <button key={element.label} type="button" onClick={() => addAnimatedElement(element)} className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-1 text-[10.5px] hover:border-accent" aria-label={`Add animated element ${element.label}`}><span className="text-base">{element.emoji}</span>{element.label}</button>)}</div>
                 </div>
               </>
             )}
             {tool === "looks" ? (
               <div className="space-y-3">
-                <div className="studio-heading">Filters</div><div className="flex flex-wrap gap-1.5">
+                <div className="studio-heading">{tr("Filters")}</div><div className="flex flex-wrap gap-1.5">
                   {LOOKS.map((one) => (
                     <button
                       key={one.key}
@@ -4418,29 +4419,29 @@ export function ClipEditor({
                 </div>
                 <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2 text-[11px] text-dim">
                   <span>{lut ? `LUT: ${lut.title || `${lut.size}³ cube`}` : "External 3D LUT"}</span>
-                  <label className="cursor-pointer rounded border border-line px-2 py-1 hover:border-accent">Import .cube<input type="file" accept=".cube,text/plain" className="sr-only" onChange={async event => { const file = event.target.files?.[0]; event.target.value = ""; if (!file) return; try { setLut(parseCubeLut(await file.text())); setError(null); } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not import LUT."); } }} /></label>
-                  {lut ? <button type="button" className="text-accent underline" onClick={() => setLut(undefined)}>Clear LUT</button> : null}
+                  <label className="cursor-pointer rounded border border-line px-2 py-1 hover:border-accent">{tr("Import .cube")}<input type="file" accept=".cube,text/plain" className="sr-only" onChange={async event => { const file = event.target.files?.[0]; event.target.value = ""; if (!file) return; try { setLut(parseCubeLut(await file.text())); setError(null); } catch (reason) { setError(reason instanceof Error ? reason.message : "Could not import LUT."); } }} /></label>
+                  {lut ? <button type="button" className="text-accent underline" onClick={() => setLut(undefined)}>{tr("Clear LUT")}</button> : null}
                 </div>
               </div>
             ) : null}
 
             {toolPanel === "transitions" ? (
               <div className="space-y-2.5 rounded-[12px] border border-line bg-card p-3">
-                <p className="text-[11px] text-dim">Select two overlapping visual clips, choose a transition, or drag a library item onto either side of a compatible clip boundary.</p>
-                <div className="flex flex-wrap gap-1.5" aria-label="Transition library">
+                <p className="text-[11px] text-dim">{tr("Select two overlapping visual clips, choose a transition, or drag a library item onto either side of a compatible clip boundary.")}</p>
+                <div className="flex flex-wrap gap-1.5" aria-label={tr("Transition library")}>
                   {(["dissolve", "cross-dissolve", "fade", "dip-black", "dip-white", "slide-left", "slide-right", "slide-up", "slide-down", "zoom-in", "zoom-out", "blur", "push", "spin", "wipe", "flash"] as const).map(kind => <button key={kind} type="button" disabled={normalizedSelected.length !== 2} onClick={() => addNormalizedTransition(kind)} className="rounded border border-line px-2 py-1 text-[10.5px] capitalize text-dim hover:border-accent hover:text-ink disabled:opacity-40" aria-label={`Add ${kind} transition`}>{kind.replaceAll("-", " ")}</button>)}
                 </div>
                 {selectedTransition ? <div className="space-y-2 border-t border-line pt-2 text-[11px] text-dim">
-                  <label className="flex items-center justify-between gap-2"><span>Duration (seconds)</span><input type="number" min={0.05} max={Math.max(0.05, selectedTransition.duration * 4)} step={0.05} value={selectedTransition.duration} onChange={event => setNormalizedTransitionDuration(Number(event.target.value))} className="w-20 rounded border border-line bg-card px-2 py-1 text-ink" aria-label="Transition duration" /></label>
-                  <p>Active: {selectedTransition.kind.replaceAll("-", " ")} · {selectedTransition.duration.toFixed(2)}s</p>
-                  <button type="button" onClick={removeNormalizedTransitions} className="rounded border border-line px-2 py-1 text-[10.5px] text-dim hover:text-ink" aria-label="Remove selected transition">Remove transition</button>
+                  <label className="flex items-center justify-between gap-2"><span>{tr("Duration (seconds)")}</span><input type="number" min={0.05} max={Math.max(0.05, selectedTransition.duration * 4)} step={0.05} value={selectedTransition.duration} onChange={event => setNormalizedTransitionDuration(Number(event.target.value))} className="w-20 rounded border border-line bg-card px-2 py-1 text-ink" aria-label={tr("Transition duration")} /></label>
+                  <p>{tr("Active:")} {selectedTransition.kind.replaceAll("-", " ")} · {selectedTransition.duration.toFixed(2)}s</p>
+                  <button type="button" onClick={removeNormalizedTransitions} className="rounded border border-line px-2 py-1 text-[10.5px] text-dim hover:text-ink" aria-label={tr("Remove selected transition")}>{tr("Remove transition")}</button>
                 </div> : null}
               </div>
             ) : null}
 
             {tool === "sound" && (
               <>
-                <div className="studio-heading">Audio mixer</div>
+                <div className="studio-heading">{tr("Audio mixer")}</div>
                 <div className="studio-tabs">
                   {["Mix", "Clip", "Music", "Voice"].map(tab => <button key={tab} type="button" aria-pressed={audioTab === tab} onClick={() => setAudioTab(tab)}>{tab}</button>)}
                 </div>
@@ -4456,25 +4457,25 @@ export function ClipEditor({
                       { name: "Music", value: layerGain(musicChannel), onChange: gain => { if (musicChannel) setLayerGainAtTime(musicChannel.id, gain); } },
                       { name: "Master", value: masterGain, onChange: gain => { stop(); setMasterGain(gain); } },
                     ]} />
-                    <label className="flex items-center gap-2 text-[11px] text-dim"><input type="checkbox" checked={duckMusic} onChange={event => { stop(); setDuckMusic(event.target.checked); }} aria-label="Duck music under voiceover" /> Duck music under voiceover</label>
-                    {activeAudioPeak > 1 ? <p role="status" aria-live="polite" className="rounded border border-amber-500/30 bg-amber-500/5 px-2 py-1 text-[11px] text-amber-700">Potential clipping at playhead ({Math.round(activeAudioPeak * 100)}% summed gain). Lower a track or master volume.</p> : null}
-                    <div className="space-y-1" aria-label="Audio level meter">
+                    <label className="flex items-center gap-2 text-[11px] text-dim"><input type="checkbox" checked={duckMusic} onChange={event => { stop(); setDuckMusic(event.target.checked); }} aria-label={tr("Duck music under voiceover")} /> {tr("Duck music under voiceover")}</label>
+                    {activeAudioPeak > 1 ? <p role="status" aria-live="polite" className="rounded border border-amber-500/30 bg-amber-500/5 px-2 py-1 text-[11px] text-amber-700">{tr("Potential clipping at playhead (")}{Math.round(activeAudioPeak * 100)}{tr("% summed gain). Lower a track or master volume.")}</p> : null}
+                    <div className="space-y-1" aria-label={tr("Audio level meter")}>
                       <div className="flex items-center justify-between text-[11px] text-dim"><span>{realtimeAudioPeak == null ? "Playhead level" : "Realtime level"}</span><output>{Math.round(activeAudioPeak * 100)}%</output></div>
                       <div className="h-1.5 overflow-hidden rounded-full bg-line"><div className={cn("h-full rounded-full transition-[width]", activeAudioPeak > 1 ? "bg-[var(--bad)]" : "bg-accent")} style={{ width: `${Math.min(1, activeAudioPeak) * 100}%` }} /></div>
                     </div>
-                    {musicChannel && <button className="studio-action" type="button" onClick={() => void normalizeAudioLayer(musicChannel.id)}>Normalize music</button>}
+                    {musicChannel && <button className="studio-action" type="button" onClick={() => void normalizeAudioLayer(musicChannel.id)}>{tr("Normalize music")}</button>}
                   </>
                 )}
                 {audioTab === "Clip" && (
-                  <div className="space-y-1 border-b border-line pb-2" aria-label="Original clip audio">
-                    <p className="text-[11px] font-semibold text-dim">Original clip audio</p>
+                  <div className="space-y-1 border-b border-line pb-2" aria-label={tr("Original clip audio")}>
+                    <p className="text-[11px] font-semibold text-dim">{tr("Original clip audio")}</p>
                     {pieces.map(piece => <div key={piece.id} className="space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="min-w-0 flex-1 truncate text-[11px] text-dim">{piece.file.name}</span>
                         <input type="range" min={0} max={1} step={0.05} value={piece.gain ?? 1} onChange={event => { if (primaryPieceLocked(piece.id)) { setError("Unlock the primary video track before changing audio."); return; } stop(); const gain = Number(event.target.value); setPieces(current => current.map(one => one.id === piece.id ? { ...one, gain } : one)); }} aria-label={`Level for original clip ${piece.file.name}`} className="h-4 w-24 accent-[var(--accent)]" />
                         <output className="w-8 text-right text-[10px] tabular-nums text-dim">{Math.round((piece.gain ?? 1) * 100)}%</output>
                       </div>
-                      <label className="block text-[10px] text-dim">Pan {Math.round((piece.pan ?? 0) * 100)}%
+                      <label className="block text-[10px] text-dim">{tr("Pan")} {Math.round((piece.pan ?? 0) * 100)}%
                         <input type="range" min={-1} max={1} step={0.05} value={piece.pan ?? 0} onChange={event => { if (primaryPieceLocked(piece.id)) { setError("Unlock the primary video track before changing audio."); return; } stop(); const pan = Math.max(-1, Math.min(1, Number(event.target.value))); setPieces(current => current.map(one => one.id === piece.id ? { ...one, pan } : one)); }} aria-label={`Pan for original clip ${piece.file.name}`} className="block w-full accent-[var(--accent)]" />
                       </label>
                       <div className="grid grid-cols-2 gap-2 text-[10px] text-dim">
@@ -4503,7 +4504,7 @@ export function ClipEditor({
                           const peak = cachedWaveformPeakAt(layer.file, at - layer.at, 160);
                           return peak == null ? null : <output className="w-9 text-right text-[10px] tabular-nums text-dim" aria-label={`Waveform peak for ${layer.file.name}`}>{Math.round(peak * 100)}%</output>;
                         })()}
-                        <button type="button" onClick={() => void normalizeAudioLayer(layer.id)} className="text-[10px] text-accent underline" aria-label={`Normalize ${layer.file.name}`} title="Normalize to -1 dB">Normalize</button>
+                        <button type="button" onClick={() => void normalizeAudioLayer(layer.id)} className="text-[10px] text-accent underline" aria-label={`Normalize ${layer.file.name}`} title={tr("Normalize to -1 dB")}>{tr("Normalize")}</button>
                         <input
                           type="range"
                           min={0}
@@ -4522,30 +4523,30 @@ export function ClipEditor({
                               current.filter((one) => one.id !== layer.id),
                             )
                           }
-                          aria-label="Take this track off" title="Take this track off"
+                          aria-label={tr("Take this track off")} title={tr("Take this track off")}
                           className="inline-flex size-7 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink"
                         >
                           <X className="size-3.5" aria-hidden />
                         </button>
                       </div>
-                      <label className="block text-[11px] text-dim">Pan {Math.round(prepareKeyframes(layer.panKeyframes ?? [], layer.pan ?? 0)(atRef.current) * 100)}%
+                      <label className="block text-[11px] text-dim">{tr("Pan")} {Math.round(prepareKeyframes(layer.panKeyframes ?? [], layer.pan ?? 0)(atRef.current) * 100)}%
                         <input type="range" min={-1} max={1} step={0.05} value={prepareKeyframes(layer.panKeyframes ?? [], layer.pan ?? 0)(atRef.current)} aria-label={`Pan for ${layer.file.name}`} onChange={event => { const pan = Number(event.target.value); stop(); setLayerPanAtTime(layer.id, pan); }} className="block w-full accent-[var(--accent)]" />
                       </label>
                       <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[10px] text-dim" aria-label={`Audio processing for ${layer.file.name}`}>
                         {(["low", "mid", "high", "noiseReduction"] as const).map(field => <label key={field}>{field === "noiseReduction" ? "Noise reduction" : `${field} EQ`}<input type="range" min={field === "noiseReduction" ? 0 : -1} max={1} step={0.05} value={layer.processing?.[field] ?? 0} aria-label={`${field} for ${layer.file.name}`} onChange={event => { stop(); setAudioProcessing(layer.id, field, Number(event.target.value)); }} className="block w-full accent-[var(--accent)]" /></label>)}
                       </div>
                       <label className="block text-[11px] text-dim">
-                        Start at {clock(layer.at)}
+                        {tr("Start at")} {clock(layer.at)}
                         <input type="range" min={0} max={Math.max(0, total)} step={0.1} value={Math.min(layer.at, total)}
                           aria-label={`Start time for ${layer.file.name}`}
                           onChange={(event) => { const at = Number(event.target.value); stop(); setMusic(current => current.map(one => one.id === layer.id ? moveAudioLayer(one, at) : one)); }}
                           className="block w-full accent-[var(--accent)]" />
                       </label>
                       <div className="grid grid-cols-2 gap-2 text-[11px] text-dim">
-                        <label>Source trim {clock(layer.sourceStart ?? 0)}
+                        <label>{tr("Source trim")} {clock(layer.sourceStart ?? 0)}
                           <input type="range" min={0} max={Math.max(0, (layer.sourceDuration ?? (layer.sourceStart ?? 0) + layer.seconds) - layer.seconds)} step={0.1} value={Math.min(layer.sourceStart ?? 0, Math.max(0, (layer.sourceDuration ?? (layer.sourceStart ?? 0) + layer.seconds) - layer.seconds))} aria-label={`Source trim start for ${layer.file.name}`} onChange={event => { const next = Number(event.target.value); stop(); setMusic(current => current.map(one => one.id === layer.id ? trimAudioLayer(one, "start", next - (one.sourceStart ?? 0), total, one.sourceDuration) : one)); }} className="block w-full accent-[var(--accent)]" />
                         </label>
-                        <label>Length {clock(layer.seconds)}
+                        <label>{tr("Length")} {clock(layer.seconds)}
                           <input type="range" min={0.05} max={Math.max(0.05, Math.min(Math.max(0.05, total - layer.at), Math.max(0.05, (layer.sourceDuration ?? (layer.sourceStart ?? 0) + layer.seconds) - (layer.sourceStart ?? 0))))} step={0.1} value={Math.min(layer.seconds, Math.max(0.05, Math.min(Math.max(0.05, total - layer.at), Math.max(0.05, (layer.sourceDuration ?? (layer.sourceStart ?? 0) + layer.seconds) - (layer.sourceStart ?? 0)))))} aria-label={`Trimmed length for ${layer.file.name}`} onChange={event => { const next = Number(event.target.value); stop(); setMusic(current => current.map(one => one.id === layer.id ? trimAudioLayer(one, "end", next - one.seconds, total, one.sourceDuration) : one)); }} className="block w-full accent-[var(--accent)]" />
                         </label>
                       </div>
@@ -4559,9 +4560,9 @@ export function ClipEditor({
                             onChange={event => { const value = Math.max(0, Math.min(layer.seconds, Number(event.target.value) || 0)); stop(); setMusic(current => current.map(one => one.id === layer.id ? { ...one, [key]: value } : one)); }} />
                         </label>)}
                       </div>
-                      <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => toggleLayerGainKeyframe(layer.id)} className={cn("text-[11px] underline", (layer.keyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "text-accent" : "text-dim")} aria-label={`${(layer.keyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} gain keyframe for ${layer.file.name}`}>Gain keyframe at {clock(atRef.current)}</button>{(() => { const frame = (layer.keyframes ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select value={frame.interpolation} onChange={event => setLayerGainKeyframeInterpolation(layer.id, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label={`Gain keyframe interpolation for ${layer.file.name}`}><option value="linear">linear</option><option value="ease-in">ease in</option><option value="ease-out">ease out</option><option value="ease-in-out">ease in/out</option><option value="hold">hold</option></select> : null; })()}</div>
-                      <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => toggleLayerPanKeyframe(layer.id)} className={cn("text-[11px] underline", (layer.panKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "text-accent" : "text-dim")} aria-label={`${(layer.panKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} pan keyframe for ${layer.file.name}`}>Pan keyframe at {clock(atRef.current)}</button>{(() => { const frame = (layer.panKeyframes ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select value={frame.interpolation} onChange={event => setLayerPanKeyframeInterpolation(layer.id, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label={`Pan keyframe interpolation for ${layer.file.name}`}><option value="linear">linear</option><option value="ease-in">ease in</option><option value="ease-out">ease out</option><option value="ease-in-out">ease in/out</option><option value="hold">hold</option></select> : null; })()}</div>
-                      {music.findIndex(one => one.id === layer.id) > 0 ? <button type="button" onClick={() => crossfadeMusic(music.findIndex(one => one.id === layer.id))} className="text-[11px] text-accent underline">Crossfade with previous</button> : null}
+                      <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => toggleLayerGainKeyframe(layer.id)} className={cn("text-[11px] underline", (layer.keyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "text-accent" : "text-dim")} aria-label={`${(layer.keyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} gain keyframe for ${layer.file.name}`}>{tr("Gain keyframe at")} {clock(atRef.current)}</button>{(() => { const frame = (layer.keyframes ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select value={frame.interpolation} onChange={event => setLayerGainKeyframeInterpolation(layer.id, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label={`Gain keyframe interpolation for ${layer.file.name}`}><option value="linear">{tr("linear")}</option><option value="ease-in">{tr("ease in")}</option><option value="ease-out">{tr("ease out")}</option><option value="ease-in-out">{tr("ease in/out")}</option><option value="hold">{tr("hold")}</option></select> : null; })()}</div>
+                      <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => toggleLayerPanKeyframe(layer.id)} className={cn("text-[11px] underline", (layer.panKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "text-accent" : "text-dim")} aria-label={`${(layer.panKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} pan keyframe for ${layer.file.name}`}>{tr("Pan keyframe at")} {clock(atRef.current)}</button>{(() => { const frame = (layer.panKeyframes ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select value={frame.interpolation} onChange={event => setLayerPanKeyframeInterpolation(layer.id, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label={`Pan keyframe interpolation for ${layer.file.name}`}><option value="linear">{tr("linear")}</option><option value="ease-in">{tr("ease in")}</option><option value="ease-out">{tr("ease out")}</option><option value="ease-in-out">{tr("ease in/out")}</option><option value="hold">{tr("hold")}</option></select> : null; })()}</div>
+                      {music.findIndex(one => one.id === layer.id) > 0 ? <button type="button" onClick={() => crossfadeMusic(music.findIndex(one => one.id === layer.id))} className="text-[11px] text-accent underline">{tr("Crossfade with previous")}</button> : null}
                       </div>
                     ))}
                   </>
@@ -4586,14 +4587,14 @@ export function ClipEditor({
                             step={0.05}
                             value={prepareKeyframes(voice.keyframes ?? [], voice.gain)(atRef.current)}
                             onChange={(event) => setLayerGainAtTime(voice.id, Number(event.target.value))}
-                            aria-label="Voice level" title="Voice level"
+                            aria-label={tr("Voice level")} title={tr("Voice level")}
                             className="h-4 min-w-0 flex-1 accent-[var(--accent)]"
                           />
-                          <button type="button" onClick={() => void normalizeAudioLayer(voice.id)} className="text-[10px] text-accent underline" aria-label="Normalize voiceover" title="Normalize voiceover to -1 dB">Normalize</button>
+                          <button type="button" onClick={() => void normalizeAudioLayer(voice.id)} className="text-[10px] text-accent underline" aria-label={tr("Normalize voiceover")} title={tr("Normalize voiceover to -1 dB")}>{tr("Normalize")}</button>
                           <button
                             type="button"
                             onClick={() => setVoice(null)}
-                            aria-label="Take the voice off" title="Take the voice off"
+                            aria-label={tr("Take the voice off")} title={tr("Take the voice off")}
                             className="inline-flex size-7 items-center justify-center rounded-full text-dim transition-colors duration-150 hover:bg-ink-6 hover:text-ink"
                           >
                             <X className="size-3.5" aria-hidden />
@@ -4601,32 +4602,32 @@ export function ClipEditor({
                         </>
                       ) : null}
                     </div>
-                    {voice && <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[10px] text-dim" aria-label="Voice audio processing">
+                    {voice && <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[10px] text-dim" aria-label={tr("Voice audio processing")}>
                       {(["low", "mid", "high", "noiseReduction"] as const).map(field => <label key={field}>{field === "noiseReduction" ? "Noise reduction" : `${field} EQ`}<input type="range" min={field === "noiseReduction" ? 0 : -1} max={1} step={0.05} value={voice.processing?.[field] ?? 0} aria-label={`${field} for voiceover`} onChange={event => { stop(); setAudioProcessing(voice.id, field, Number(event.target.value)); }} className="block w-full accent-[var(--accent)]" /></label>)}
                     </div>}
                     {voice && <label className="block text-[11px] text-dim">
-                      Voice starts at {clock(voice.at)}
+                      {tr("Voice starts at")} {clock(voice.at)}
                       <input type="range" min={0} max={Math.max(0, total)} step={0.1} value={Math.min(voice.at, total)}
-                        aria-label="Voice start time"
+                        aria-label={tr("Voice start time")}
                       onChange={(event) => { const at = Number(event.target.value); stop(); setVoice(current => current ? moveAudioLayer(current, at) : current); }}
                         className="block w-full accent-[var(--accent)]" />
                     </label>}
                     {voice && <div className="grid grid-cols-2 gap-2 text-[11px] text-dim">
-                      <label>Source trim {clock(voice.sourceStart ?? 0)}
-                        <input type="range" min={0} max={Math.max(0, (voice.sourceDuration ?? (voice.sourceStart ?? 0) + voice.seconds) - voice.seconds)} step={0.1} value={Math.min(voice.sourceStart ?? 0, Math.max(0, (voice.sourceDuration ?? (voice.sourceStart ?? 0) + voice.seconds) - voice.seconds))} aria-label="Voice source trim start" onChange={event => { const next = Number(event.target.value); stop(); setVoice(current => current ? trimAudioLayer(current, "start", next - (current.sourceStart ?? 0), total, current.sourceDuration) : current); }} className="block w-full accent-[var(--accent)]" />
+                      <label>{tr("Source trim")} {clock(voice.sourceStart ?? 0)}
+                        <input type="range" min={0} max={Math.max(0, (voice.sourceDuration ?? (voice.sourceStart ?? 0) + voice.seconds) - voice.seconds)} step={0.1} value={Math.min(voice.sourceStart ?? 0, Math.max(0, (voice.sourceDuration ?? (voice.sourceStart ?? 0) + voice.seconds) - voice.seconds))} aria-label={tr("Voice source trim start")} onChange={event => { const next = Number(event.target.value); stop(); setVoice(current => current ? trimAudioLayer(current, "start", next - (current.sourceStart ?? 0), total, current.sourceDuration) : current); }} className="block w-full accent-[var(--accent)]" />
                       </label>
-                      <label>Length {clock(voice.seconds)}
-                        <input type="range" min={0.05} max={Math.max(0.05, Math.min(Math.max(0.05, total - voice.at), Math.max(0.05, (voice.sourceDuration ?? (voice.sourceStart ?? 0) + voice.seconds) - (voice.sourceStart ?? 0))))} step={0.1} value={Math.min(voice.seconds, Math.max(0.05, Math.min(Math.max(0.05, total - voice.at), Math.max(0.05, (voice.sourceDuration ?? (voice.sourceStart ?? 0) + voice.seconds) - (voice.sourceStart ?? 0)))))} aria-label="Trimmed voice length" onChange={event => { const next = Number(event.target.value); stop(); setVoice(current => current ? trimAudioLayer(current, "end", next - current.seconds, total, current.sourceDuration) : current); }} className="block w-full accent-[var(--accent)]" />
+                      <label>{tr("Length")} {clock(voice.seconds)}
+                        <input type="range" min={0.05} max={Math.max(0.05, Math.min(Math.max(0.05, total - voice.at), Math.max(0.05, (voice.sourceDuration ?? (voice.sourceStart ?? 0) + voice.seconds) - (voice.sourceStart ?? 0))))} step={0.1} value={Math.min(voice.seconds, Math.max(0.05, Math.min(Math.max(0.05, total - voice.at), Math.max(0.05, (voice.sourceDuration ?? (voice.sourceStart ?? 0) + voice.seconds) - (voice.sourceStart ?? 0)))))} aria-label={tr("Trimmed voice length")} onChange={event => { const next = Number(event.target.value); stop(); setVoice(current => current ? trimAudioLayer(current, "end", next - current.seconds, total, current.sourceDuration) : current); }} className="block w-full accent-[var(--accent)]" />
                       </label>
                     </div>}
-                    {voice && <label className="block text-[11px] text-dim">Voice pan {Math.round(prepareKeyframes(voice.panKeyframes ?? [], voice.pan ?? 0)(atRef.current) * 100)}%
-                      <input type="range" min={-1} max={1} step={0.05} value={prepareKeyframes(voice.panKeyframes ?? [], voice.pan ?? 0)(atRef.current)} aria-label="Voice pan" onChange={event => { const pan = Number(event.target.value); stop(); setLayerPanAtTime(voice.id, pan); }} className="block w-full accent-[var(--accent)]" />
+                    {voice && <label className="block text-[11px] text-dim">{tr("Voice pan")} {Math.round(prepareKeyframes(voice.panKeyframes ?? [], voice.pan ?? 0)(atRef.current) * 100)}%
+                      <input type="range" min={-1} max={1} step={0.05} value={prepareKeyframes(voice.panKeyframes ?? [], voice.pan ?? 0)(atRef.current)} aria-label={tr("Voice pan")} onChange={event => { const pan = Number(event.target.value); stop(); setLayerPanAtTime(voice.id, pan); }} className="block w-full accent-[var(--accent)]" />
                     </label>}
                     {voice && <div className="flex gap-2 text-[11px] text-dim">
                       {(["fadeIn", "fadeOut"] as const).map(key => <label key={key} className="min-w-0 flex-1">{key === "fadeIn" ? "Fade in (s)" : "Fade out (s)"}<input type="number" min={0} max={voice.seconds} step={0.1} value={voice[key] ?? 0} aria-label={`${key === "fadeIn" ? "Fade in" : "Fade out"} for voiceover`} className="w-full rounded border border-line bg-card px-2 py-1 text-ink" onChange={event => { const value = Math.max(0, Math.min(voice.seconds, Number(event.target.value) || 0)); stop(); setVoice(current => current ? { ...current, [key]: value } : current); }} /></label>)}
                     </div>}
-                    {voice && <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => toggleLayerGainKeyframe(voice.id)} className={cn("text-[11px] underline", (voice.keyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "text-accent" : "text-dim")} aria-label={`${(voice.keyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} voice gain keyframe`}>Gain keyframe at {clock(atRef.current)}</button>{(() => { const frame = (voice.keyframes ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select value={frame.interpolation} onChange={event => setLayerGainKeyframeInterpolation(voice.id, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label="Voice gain keyframe interpolation"><option value="linear">linear</option><option value="ease-in">ease in</option><option value="ease-out">ease out</option><option value="ease-in-out">ease in/out</option><option value="hold">hold</option></select> : null; })()}</div>}
-                    {voice && <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => toggleLayerPanKeyframe(voice.id)} className={cn("text-[11px] underline", (voice.panKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "text-accent" : "text-dim")} aria-label={`${(voice.panKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} voice pan keyframe`}>Pan keyframe at {clock(atRef.current)}</button>{(() => { const frame = (voice.panKeyframes ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select value={frame.interpolation} onChange={event => setLayerPanKeyframeInterpolation(voice.id, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label="Voice pan keyframe interpolation"><option value="linear">linear</option><option value="ease-in">ease in</option><option value="ease-out">ease out</option><option value="ease-in-out">ease in/out</option><option value="hold">hold</option></select> : null; })()}</div>}
+                    {voice && <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => toggleLayerGainKeyframe(voice.id)} className={cn("text-[11px] underline", (voice.keyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "text-accent" : "text-dim")} aria-label={`${(voice.keyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} voice gain keyframe`}>{tr("Gain keyframe at")} {clock(atRef.current)}</button>{(() => { const frame = (voice.keyframes ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select value={frame.interpolation} onChange={event => setLayerGainKeyframeInterpolation(voice.id, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label={tr("Voice gain keyframe interpolation")}><option value="linear">{tr("linear")}</option><option value="ease-in">{tr("ease in")}</option><option value="ease-out">{tr("ease out")}</option><option value="ease-in-out">{tr("ease in/out")}</option><option value="hold">{tr("hold")}</option></select> : null; })()}</div>}
+                    {voice && <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={() => toggleLayerPanKeyframe(voice.id)} className={cn("text-[11px] underline", (voice.panKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "text-accent" : "text-dim")} aria-label={`${(voice.panKeyframes ?? []).some(frame => Math.abs(frame.time - atRef.current) < 0.001) ? "Remove" : "Add"} voice pan keyframe`}>{tr("Pan keyframe at")} {clock(atRef.current)}</button>{(() => { const frame = (voice.panKeyframes ?? []).find(one => Math.abs(one.time - atRef.current) < 0.001); return frame ? <select value={frame.interpolation} onChange={event => setLayerPanKeyframeInterpolation(voice.id, event.target.value as KeyframeInterpolation)} className="rounded border border-line bg-card px-1 py-0.5 text-ink" aria-label={tr("Voice pan keyframe interpolation")}><option value="linear">{tr("linear")}</option><option value="ease-in">{tr("ease in")}</option><option value="ease-out">{tr("ease out")}</option><option value="ease-in-out">{tr("ease in/out")}</option><option value="hold">{tr("hold")}</option></select> : null; })()}</div>}
                   </>
                 )}
               </>
@@ -4634,8 +4635,7 @@ export function ClipEditor({
             {toolPanel === "cover" ? (
               <div className="space-y-2.5 rounded-[12px] border border-line bg-card p-3">
                 <p className="text-[12px] leading-[1.45] text-dim">
-                  The still the list and the player draw for this clip. The frame
-                  under the playhead is the one it takes.
+                  {tr("The still the list and the player draw for this clip. The frame under the playhead is the one it takes.")}
                 </p>
                 <button
                   type="button"
@@ -4667,18 +4667,18 @@ export function ClipEditor({
                   }}
                   className="inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-line px-3 text-[11.5px] font-semibold text-dim transition-colors duration-150 hover:text-ink"
                 >
-                  <Check className="size-3.5" aria-hidden /> Use this frame
+                  <Check className="size-3.5" aria-hidden /> {tr("Use this frame")}
                 </button>
                 <div className="flex flex-wrap items-center gap-2">
                   <label className="inline-flex cursor-pointer items-center rounded border border-line px-2 py-1 text-[10.5px] text-dim hover:text-ink">
-                    Upload cover
+                    {tr("Upload cover")}
                     <input type="file" accept="image/*" className="sr-only" onChange={event => { setCustomCover(event.target.files?.[0] ?? null); event.target.value = ""; }} />
                   </label>
-                  {cover ? <button type="button" onClick={() => { coverTransformGeneration.current += 1; coverSourceRef.current = null; setCoverSignature(""); setCoverText(""); setCover(null); }} className="text-[10.5px] text-accent underline">Reset cover</button> : null}
+                  {cover ? <button type="button" onClick={() => { coverTransformGeneration.current += 1; coverSourceRef.current = null; setCoverSignature(""); setCoverText(""); setCover(null); }} className="text-[10.5px] text-accent underline">{tr("Reset cover")}</button> : null}
                 </div>
                 {coverPreviewUrl ? <img src={coverPreviewUrl} alt="Current processed cover preview" className="max-h-40 w-full rounded border border-line object-contain bg-black" /> : null}
-                {pieces.length ? <div className="space-y-1" aria-label="Cover frame thumbnail strip">
-                  <p className="text-[10.5px] font-semibold uppercase tracking-wide text-dim">Choose frame</p>
+                {pieces.length ? <div className="space-y-1" aria-label={tr("Cover frame thumbnail strip")}>
+                  <p className="text-[10.5px] font-semibold uppercase tracking-wide text-dim">{tr("Choose frame")}</p>
                   <div className="flex gap-1 overflow-x-auto pb-1">
                     {pieces.map((piece, index) => <button key={`cover-frame-${piece.id}`} type="button" onClick={() => { stop(); setChosen(index); seek(runBefore(pieces, index)); }} aria-label={`Choose cover frame from ${piece.file.name}`} className={cn("relative size-14 shrink-0 overflow-hidden rounded border", index === chosen ? "border-accent ring-1 ring-accent" : "border-line hover:border-accent")}>
                       <video src={piece.url} muted playsInline preload="metadata" className="size-full object-cover" aria-hidden />
@@ -4686,44 +4686,44 @@ export function ClipEditor({
                     </button>)}
                   </div>
                 </div> : null}
-                {cover ? <p className="text-[11.5px] text-accent">Cover set: {cover.name}</p> : <p className="text-[11px] text-dim">No custom cover; the current composed frame will be offered.</p>}
-                {coverIsStale ? <p role="alert" className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-700">Timeline or canvas edits made this cover stale. Capture or upload a new cover before publishing.</p> : null}
+                {cover ? <p className="text-[11.5px] text-accent">{tr("Cover set:")} {cover.name}</p> : <p className="text-[11px] text-dim">{tr("No custom cover; the current composed frame will be offered.")}</p>}
+                {coverIsStale ? <p role="alert" className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-700">{tr("Timeline or canvas edits made this cover stale. Capture or upload a new cover before publishing.")}</p> : null}
                 <label className="flex items-center justify-between gap-2 text-[11px] text-dim">
-                  <span>Cover aspect</span>
-                  <select value={coverAspect} onChange={event => void changeCoverAspect(event.target.value as CoverAspect)} aria-label="Cover aspect ratio" className="rounded border border-line bg-card px-2 py-1 text-ink">
-                    <option value="source">Source</option>
-                    <option value="1:1">1:1 square</option>
-                    <option value="16:9">16:9 landscape</option>
-                    <option value="9:16">9:16 portrait</option>
+                  <span>{tr("Cover aspect")}</span>
+                  <select value={coverAspect} onChange={event => void changeCoverAspect(event.target.value as CoverAspect)} aria-label={tr("Cover aspect ratio")} className="rounded border border-line bg-card px-2 py-1 text-ink">
+                    <option value="source">{tr("Source")}</option>
+                    <option value="1:1">{tr("1:1 square")}</option>
+                    <option value="16:9">{tr("16:9 landscape")}</option>
+                    <option value="9:16">{tr("9:16 portrait")}</option>
                   </select>
                 </label>
                 <label className="flex items-center justify-between gap-2 text-[11px] text-dim">
-                  <span>Cover filter</span>
-                  <select value={coverFilter} onChange={event => void changeCoverFilter(event.target.value as CoverFilter)} aria-label="Cover filter" className="rounded border border-line bg-card px-2 py-1 text-ink">
-                    <option value="none">None</option>
-                    <option value="grayscale">Grayscale</option>
-                    <option value="sepia">Sepia</option>
-                    <option value="contrast">High contrast</option>
+                  <span>{tr("Cover filter")}</span>
+                  <select value={coverFilter} onChange={event => void changeCoverFilter(event.target.value as CoverFilter)} aria-label={tr("Cover filter")} className="rounded border border-line bg-card px-2 py-1 text-ink">
+                    <option value="none">{tr("None")}</option>
+                    <option value="grayscale">{tr("Grayscale")}</option>
+                    <option value="sepia">{tr("Sepia")}</option>
+                    <option value="contrast">{tr("High contrast")}</option>
                   </select>
                 </label>
                 <label className="flex items-center justify-between gap-2 text-[11px] text-dim">
-                  <span>Cover text</span>
-                  <input value={coverText} maxLength={120} onChange={event => void changeCoverText(event.target.value)} placeholder="Optional title" aria-label="Cover text" className="w-40 rounded border border-line bg-card px-2 py-1 text-ink" />
+                  <span>{tr("Cover text")}</span>
+                  <input value={coverText} maxLength={120} onChange={event => void changeCoverText(event.target.value)} placeholder={tr("Optional title")} aria-label={tr("Cover text")} className="w-40 rounded border border-line bg-card px-2 py-1 text-ink" />
                 </label>
               </div>
             ) : null}
           </aside>
-          <section className="studio-timeline" aria-label="Timeline workspace">
+          <section className="studio-timeline" aria-label={tr("Timeline workspace")}>
             <div className="studio-timeline-drop" onDragOver={event => { if (event.dataTransfer.types.includes("application/x-xelvic-piece")) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; } }} onDrop={event => { event.preventDefault(); const pieceId = event.dataTransfer.getData("application/x-xelvic-piece"); if (pieceId) addPieceFromLibrary(pieceId); }}>
               <Timeline
                 actions={normalizedSelected.length ? (
-                  <div className="flex flex-wrap justify-end gap-1 py-1"><button type="button" className="rounded border border-accent/50 px-2 py-1 text-[11px] text-accent hover:bg-accent/10" onClick={() => rippleDeleteNormalizedSelection("same-track")} aria-label={`Ripple delete ${normalizedSelected.length} selected clips on the same track`}>Ripple same track</button><button type="button" className="rounded border border-accent/50 px-2 py-1 text-[11px] text-accent hover:bg-accent/10" onClick={() => rippleDeleteNormalizedSelection("linked-group")} aria-label={`Ripple delete ${normalizedSelected.length} selected clips and linked group`}>Ripple linked group</button></div>
+                  <div className="flex flex-wrap justify-end gap-1 py-1"><button type="button" className="rounded border border-accent/50 px-2 py-1 text-[11px] text-accent hover:bg-accent/10" onClick={() => rippleDeleteNormalizedSelection("same-track")} aria-label={`Ripple delete ${normalizedSelected.length} selected clips on the same track`}>{tr("Ripple same track")}</button><button type="button" className="rounded border border-accent/50 px-2 py-1 text-[11px] text-accent hover:bg-accent/10" onClick={() => rippleDeleteNormalizedSelection("linked-group")} aria-label={`Ripple delete ${normalizedSelected.length} selected clips and linked group`}>{tr("Ripple linked group")}</button></div>
                 ) : (
                   <>
-                    <button type="button" onClick={split} disabled={!active}><Scissors size={14}/> Split</button>
-                    <button type="button" onClick={duplicateClip} disabled={!active}>Duplicate</button>
-                    <button type="button" onClick={freezeFrame} disabled={!active || !!active.freeze}>Freeze</button>
-                    <button type="button" onClick={() => drop(chosen)} disabled={pieces.length < 2}><Trash2 size={14}/> Delete</button>
+                    <button type="button" onClick={split} disabled={!active}><Scissors size={14}/> {tr("Split")}</button>
+                    <button type="button" onClick={duplicateClip} disabled={!active}>{tr("Duplicate")}</button>
+                    <button type="button" onClick={freezeFrame} disabled={!active || !!active.freeze}>{tr("Freeze")}</button>
+                    <button type="button" onClick={() => drop(chosen)} disabled={pieces.length < 2}><Trash2 size={14}/> {tr("Delete")}</button>
                   </>
                 )}
                 pieces={pieces} overlays={overlays} audioLayers={[...music, ...(voice ? [voice] : [])]} normalizedTimeline={normalizedTimeline} markers={markers} onAddMarker={addMarkerAt} onRemoveMarker={removeMarkerAt} inPoint={inPoint} outPoint={outPoint} onSetInPoint={(time) => setRangePoint("in", time)} onSetOutPoint={(time) => setRangePoint("out", time)} onClearRange={() => { setInPoint(undefined); setOutPoint(undefined); }}
@@ -4764,10 +4764,10 @@ export function ClipEditor({
             <p>{error}</p>
             {pieces.length && !loading && !draftBusy && !pendingImports && error.toLowerCase().includes("export") ? (
               <button type="button" className="shrink-0 font-semibold underline" onClick={() => void render()}>
-                Retry export
+                {tr("Retry export")}
               </button>
             ) : null}
-            <button type="button" aria-label="Dismiss error" onClick={() => setError(null)}><X size={16}/></button>
+            <button type="button" aria-label={tr("Dismiss error")} onClick={() => setError(null)}><X size={16}/></button>
           </div>
         ) : null}
       </main>
@@ -4780,8 +4780,8 @@ export function ClipEditor({
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/45 p-4" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) setShowShortcuts(false); }}>
           <section id="studio-shortcuts-dialog" role="dialog" aria-modal="true" aria-labelledby="studio-shortcuts-title" className="w-full max-w-md rounded-xl border border-line bg-card p-4 text-ink shadow-xl">
             <div className="mb-3 flex items-center justify-between gap-3">
-              <h2 id="studio-shortcuts-title" className="text-sm font-semibold">Keyboard shortcuts</h2>
-              <button type="button" onClick={() => setShowShortcuts(false)} aria-label="Close keyboard shortcuts" className="rounded border border-line px-2 py-1 text-xs text-dim hover:text-ink">Close</button>
+              <h2 id="studio-shortcuts-title" className="text-sm font-semibold">{tr("Keyboard shortcuts")}</h2>
+              <button type="button" onClick={() => setShowShortcuts(false)} aria-label={tr("Close keyboard shortcuts")} className="rounded border border-line px-2 py-1 text-xs text-dim hover:text-ink">{tr("Close")}</button>
             </div>
             <dl className="grid grid-cols-[1fr_auto] gap-x-5 gap-y-2 text-xs text-dim">
               {[['Space', 'Play / pause'], ['← / →', 'Seek one frame'], ['Home / End', 'Jump to start / end'], ['M', 'Add timeline marker'], ['I / O', 'Set in / out point'], ['Ctrl/Cmd + Z', 'Undo'], ['Ctrl/Cmd + Shift + Z', 'Redo'], ['Ctrl/Cmd + B', 'Split primary clip'], ['Ctrl/Cmd + D', 'Duplicate primary clip'], ['Ctrl/Cmd + C / V', 'Copy / paste selected layers'], ['Shift + arrows', 'Nudge selected layer']].map(([key, description]) => <Fragment key={key}><dt className="font-mono text-ink">{key}</dt><dd>{description}</dd></Fragment>)}

@@ -4,6 +4,7 @@ import { AuthedImage } from "@/components/media/Media";
 import { ConfirmDialog } from "@/components/overlays/Modal";
 import { cn } from "@/utils/cn";
 import type { Asset } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 /**
  * The cover over a marked post, ported from `lib/sensitive.dart`.
@@ -84,7 +85,7 @@ export function SensitiveVeil({
               onClick={() => setOpened(false)}
               className="pointer-events-auto rounded-full bg-[rgb(8_8_12_/_0.62)] px-3 py-1.5 text-[11.5px] font-bold text-white backdrop-blur transition hover:bg-[rgb(8_8_12_/_0.75)]"
             >
-              Hide
+              {tr("Hide")}
             </button>
           </div>
         ) : null}
@@ -124,7 +125,7 @@ export function SensitiveVeil({
       >
         <div className={cn("flex flex-col items-center text-center", small ? "max-w-[140px]" : "max-w-[260px]")}>
           <EyeOff className="size-6 text-ink" aria-hidden />
-          <p className="mt-2 text-[14px] font-bold">Sensitive content</p>
+          <p className="mt-2 text-[14px] font-bold">{tr("Sensitive content")}</p>
           {note && !small ? <p className="mt-0.5 text-[12px] leading-[1.3] text-dim">{note}</p> : null}
           {!small ? (
             <p className="mt-1.5 text-[12.5px] leading-[1.35] text-dim">
@@ -139,7 +140,7 @@ export function SensitiveVeil({
               onClick={() => setAsking(true)}
               className="mt-0.5 min-h-8 rounded-full px-4 text-[14px] font-bold text-accent transition hover:bg-[var(--accent-soft)]"
             >
-              Open now
+              {tr("Open now")}
             </button>
           ) : null}
         </div>
@@ -152,7 +153,7 @@ export function SensitiveVeil({
           setAsking(false);
           setOpened(true);
         }}
-        title="Sensitive content"
+        title={tr("Sensitive content")}
         body="Open it anyway?"
         confirmLabel="Open now"
       />

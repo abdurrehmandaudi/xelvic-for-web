@@ -11,6 +11,7 @@ import {
   PlusCircle,
   UserPlus,
 } from "lucide-react";
+import { tr } from "@/i18n/live";
 
 /**
  * The private-profile question, in the app's own two halves.
@@ -76,8 +77,7 @@ export function PrivacyConfirm({
           <div className="flex items-start gap-2">
             <Info className="mt-0.5 size-[15px] shrink-0 text-[color-mix(in_srgb,var(--ink)_45%,transparent)]" />
             <p className="text-[12px] leading-[1.5] text-[color-mix(in_srgb,var(--ink)_45%,transparent)]">
-              While private you cannot post new drops, vibes or audio. Your profile, name and photo stay
-              visible, and new people can ask to keep you.
+              {tr("While private you cannot post new drops, vibes or audio. Your profile, name and photo stay visible, and new people can ask to keep you.")}
             </p>
           </div>
         </div>

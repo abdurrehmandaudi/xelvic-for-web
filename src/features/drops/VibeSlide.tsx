@@ -39,6 +39,7 @@ import { ShareSheet } from "./ShareSheet";
 import { dropBase, reportDropLook } from "./model";
 import { clipRatio } from "@/features/videos/model";
 import { reportVibeLook } from "./reco";
+import { tr } from "@/i18n/live";
 
 
 export const FLOAT = "[text-shadow:0_0_6px_rgba(0,0,0,0.4)]";
@@ -721,7 +722,7 @@ export function VibeSlide({
         >
           <div
             role="presentation"
-            aria-label="Hold to play at double speed"
+            aria-label={tr("Hold to play at double speed")}
             onPointerDown={(event) => {
               event.currentTarget.setPointerCapture?.(event.pointerId);
               setFast(true);
@@ -738,7 +739,7 @@ export function VibeSlide({
               <span
                 className={cn("text-[13px] font-extrabold text-white", FLOAT)}
               >
-                2×
+                {tr("2×")}
               </span>
             ) : null}
           </div>
@@ -883,7 +884,7 @@ export function VibeSlide({
 
             {vibe.collab?.people?.length ? (
               <p className="mt-1.5 truncate text-[12px] font-semibold text-white/90">
-                with{" "}
+                {tr("with")}{" "}
                 {vibe.collab.people
                   .map((person) => person.name || person.username)
                   .join(", ")}
@@ -1010,8 +1011,8 @@ export function VibeSlide({
               <button
                 type="button"
                 onClick={() => onPlayer(false)}
-                aria-label="Close"
-                title="Close"
+                aria-label={tr("Close")}
+                title={tr("Close")}
                 className="ms-auto flex size-8 shrink-0 items-center justify-center rounded-full text-white/60 transition hover:bg-white/10 hover:text-white"
               >
                 <X className="size-[16px]" aria-hidden />
@@ -1039,7 +1040,7 @@ export function VibeSlide({
                   max={Math.max(1, total)}
                   step={1}
                   value={shown}
-                  aria-label="Seek" title="Seek"
+                  aria-label={tr("Seek")} title={tr("Seek")}
                   onPointerDown={() => {
                     setHeld(true);
                     setScrub(atMs);

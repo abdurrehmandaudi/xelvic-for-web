@@ -6,6 +6,7 @@ import { errorMessage } from "@/utils/errors";
 import { useToast } from "@/hooks/useToast";
 import { socialService } from "@/services/social.service";
 import type { UserCard } from "@/types/api";
+import { tr } from "@/i18n/live";
 
 /** What `/social/users/{id}/follow/` answers: the relation, the gate, the call to action. */
 interface PeopleState {
@@ -129,14 +130,14 @@ export function KeepButton({
         refresh();
       } else if (answer?.relation?.requested === true) {
         toast({
-          title: "Asked.",
-          description: "They will see it when they look.",
+          title: tr("Asked."),
+          description: tr("They will see it when they look."),
           tone: "success",
         });
       }
     } catch (error) {
       toast({
-        title: "That did not work",
+        title: tr("That did not work"),
         description: errorMessage(error),
         tone: "error",
       });
