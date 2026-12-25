@@ -480,7 +480,7 @@ export function SettingsPage() {
                           : view === "verify"
                             ? t("Get verified")
                             : view === "kept"
-                              ? t("Kept")
+                              ? t("Following")
                               : view === "blocked"
                                 ? t("Blocked accounts")
                                 : view === "devices"
@@ -581,21 +581,21 @@ export function SettingsPage() {
             />
             <SettingsRow
               icon={<Users className="size-5" />}
-              title={t("Show my crew count")}
+              title={t("Show my followers count")}
               note="The number only — never who they are."
               trailing={
                 <SettingsSwitch
                   on={Boolean(user.show_crew)}
                   onChange={() => void privacy({ show_crew: !user.show_crew })}
                   disabled={privacyBusy === "show_crew"}
-                  label={t("Show my crew count")}
+                  label={t("Show my followers count")}
                 />
               }
             />
             <SettingsRow
               icon={<Users className="size-5" />}
               title={t("Ask before adding me to groups")}
-              note="People outside your Crew need your approval. Off: anyone can add you directly."
+              note="People who do not follow you need your approval. Off: anyone can add you directly."
               trailing={
                 <SettingsSwitch
                   on={user.group_invites_require_approval === true}
@@ -626,7 +626,7 @@ export function SettingsPage() {
             <SettingsRow
               icon={<UserRound className="size-5" />}
               title={t("Show my birthday")}
-              note="Your crew sees it a week ahead."
+              note="Your followers see it a week ahead."
               trailing={
                 <SettingsSwitch
                   on={Boolean(user.show_dob)}
@@ -786,7 +786,7 @@ export function SettingsPage() {
             />
             <SettingsRow
               icon={<Users className="size-5" />}
-              title={t("Kept")}
+              title={t("Following")}
               note={undefined}
               value={String(user.following_count ?? 0)}
               onClick={() => goSubpage("kept")}

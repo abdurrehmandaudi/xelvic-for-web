@@ -269,7 +269,7 @@ function AudienceList({ drop, open }: { drop: Drop; open: boolean }) {
         ) : (
           <>
             <p className="text-[12px] font-semibold text-dim">
-              {`${peopleWord(first.total)} · ${count(first.crew)} crew · ${count(first.others)} others`}
+              {`${peopleWord(first.total)} · ${count(first.crew)} followers · ${count(first.others)} others`}
             </p>
             <div className="mt-2 space-y-0.5">
               {people.map((entry) => (

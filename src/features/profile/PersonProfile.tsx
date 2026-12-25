@@ -618,7 +618,7 @@ export function PersonProfile() {
   ) {
     metrics.push({
       key: "crew",
-      label: t("Crew"),
+      label: t("Followers"),
       value: profile.followers_count,
     });
   }
@@ -686,9 +686,9 @@ export function PersonProfile() {
           type="button"
           disabled={busy}
           onClick={() => void act(following ? "unfollow" : "follow")}
-          aria-label={following ? t("Let go") : t("Keep")}
+          aria-label={following ? t("Let go") : t("Follow")}
           aria-pressed={following}
-          title={following ? t("Let go") : t("Keep")}
+          title={following ? t("Let go") : t("Follow")}
           className={following ? QUIET_PILL : SOLID_PILL}
         >
           {following ? (
@@ -696,7 +696,7 @@ export function PersonProfile() {
           ) : (
             <FaUserPlus className="size-[17px]" aria-hidden />
           )}
-          {following ? t("Keeping") : t("Keep")}
+          {following ? t("Following") : t("Follow")}
         </button>
       ) : cta && action ? (
         <button
@@ -887,14 +887,14 @@ export function PersonProfile() {
                 justKept ? (
                   <ProfilePanel
                     icon={CheckCircle2}
-                    title={t(`${first} is in your Kept`)}
+                    title={t(`You are now following ${first}`)}
                     tone="var(--good)"
                     className="border-[color-mix(in_srgb,var(--good)_28%,var(--line))] bg-[linear-gradient(120deg,color-mix(in_srgb,var(--good)_7%,var(--card)),var(--card))]"
                   />
                 ) : (
                   <ProfilePanel
                     icon={UserPlus}
-                    title={t(`Keep ${first}`)}
+                    title={t(`Follow ${first}`)}
                     className="border-[color-mix(in_srgb,var(--accent)_20%,var(--line))] bg-[linear-gradient(140deg,color-mix(in_srgb,var(--accent)_5%,var(--card)),var(--card))]"
                     meta={
                       <button
@@ -903,13 +903,13 @@ export function PersonProfile() {
                         onClick={() => void act("follow")}
                         className={cn(SOLID_PILL, "shrink-0")}
                       >
-                        {t("Keep")}
+                        {t("Follow")}
                       </button>
                     }
                   >
                     <p className="max-w-[58ch] text-[12.5px] leading-5 text-dim">
                       {t(
-                        "They join your Kept, and can message you, call you and send you a moment",
+                        "They join the people you follow, and can message you, call you and send you a moment",
                       )}
                     </p>
                   </ProfilePanel>

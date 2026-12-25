@@ -24,7 +24,7 @@ export interface GoLiveInfo {
 
 const VISIBILITY: { key: string; label: string }[] = [
   { key: "public", label: "Public" },
-  { key: "followers", label: "Crew" },
+  { key: "followers", label: "Followers" },
 ];
 
 export function GoLive({

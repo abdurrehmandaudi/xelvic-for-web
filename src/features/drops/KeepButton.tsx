@@ -164,7 +164,7 @@ export function KeepButton({
       )}
     >
       <span className="relative">
-        {busy ? "..." : requested ? "Requested" : followed ? "Keeping" : "Keep"}
+        {busy ? "..." : requested ? "Requested" : followed ? "Following" : "Follow"}
       </span>
     </button>
   );

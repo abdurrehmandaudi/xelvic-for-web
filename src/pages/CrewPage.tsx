@@ -47,7 +47,7 @@ export function CrewPage() {
   const { t } = usePreferences();
   return (
     <div className="mx-auto w-full max-w-[760px] pb-[calc(96px+env(safe-area-inset-bottom,0px))] md:pb-14">
-      <PageHeader title={which === "following" ? t("Kept") : t("Crew")} back />
+      <PageHeader title={which === "following" ? t("Following") : t("Followers")} back />
       <CrewList username={username} kind={which} />
     </div>
   );
@@ -199,11 +199,11 @@ export function CrewList({
           {rows.length === 0 ? (
             <Blank
               icon={which === "following" ? <Bookmark className="size-[46px]" /> : <Users className="size-[46px]" />}
-              title={which === "following" ? t("Nobody kept yet") : t("No crew yet")}
+              title={which === "following" ? t("Not following anyone yet") : t("No followers yet")}
               line={
                 which === "following"
-                  ? t("Keep someone and they turn up here.")
-                  : t(`Nobody has kept ${ownerName} yet.`)
+                  ? t("Follow someone and they turn up here.")
+                  : t(`Nobody follows ${ownerName} yet.`)
               }
             />
           ) : matching.length === 0 ? (
@@ -241,7 +241,7 @@ export function CrewList({
                       <button
                         type="button"
                         onClick={() => setRemoving(person)}
-                        aria-label={t("Remove from your Crew")} title={t("Remove from your Crew")}
+                        aria-label={t("Remove from your followers")} title={t("Remove from your followers")}
                         className="inline-flex h-10 w-10 flex-none items-center justify-center rounded-full border border-transparent transition-[background-color,color,transform] duration-[160ms] hover:bg-ink-6 hover:text-ink active:scale-[0.94] text-[var(--bad)]"
                       >
                         <UserMinus className="size-[18px]" />
@@ -261,8 +261,8 @@ export function CrewList({
         open={Boolean(removing)}
         onClose={() => setRemoving(null)}
         onConfirm={() => void remove()}
-        title={t(`Remove ${removing ? nameOf(removing) : ""} from your Crew?`)}
-        body={t("They stop keeping you, and come off your Crew. They are not told.")}
+        title={t(`Remove ${removing ? nameOf(removing) : ""} from your followers?`)}
+        body={t("They stop following you and are removed from your followers. They are not told.")}
         confirmLabel={t("Remove")}
         destructive
         loading={busy}

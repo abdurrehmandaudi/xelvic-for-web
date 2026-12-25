@@ -89,7 +89,7 @@ export function LiveNow() {
       </div>
 
       {!rooms.length ? (
-        <p className="px-4 text-[12px] font-medium text-dim">{tr("Nobody you keep is on right now.")}</p>
+        <p className="px-4 text-[12px] font-medium text-dim">{tr("Nobody you follow is on right now.")}</p>
       ) : (
         <div className="no-scrollbar flex gap-3 overflow-x-auto px-4 pb-1">
           {rooms.map((room) => (

@@ -47,7 +47,7 @@ export function PrivacyConfirm({
   ];
   const opening: { icon: ReactNode; label: string; text: string }[] = [
     { icon: <Globe className="size-[17px]" />, label: "Anyone can see", text: "Drops, vibes and Waves go back on every shelf." },
-    { icon: <UserPlus className="size-[17px]" />, label: "Anyone can keep you", text: "New people keep you straight away, with no request." },
+    { icon: <UserPlus className="size-[17px]" />, label: "Anyone can follow you", text: "New people can follow you straight away, with no request." },
     { icon: <PlusCircle className="size-[17px]" />, label: "Posting opens again", text: "You can put up new drops, vibes and Waves." },
   ];
   return (
@@ -77,7 +77,7 @@ export function PrivacyConfirm({
           <div className="flex items-start gap-2">
             <Info className="mt-0.5 size-[15px] shrink-0 text-[color-mix(in_srgb,var(--ink)_45%,transparent)]" />
             <p className="text-[12px] leading-[1.5] text-[color-mix(in_srgb,var(--ink)_45%,transparent)]">
-              {tr("While private you cannot post new drops, vibes or Waves. Your profile, name and photo stay visible, and new people can ask to keep you.")}
+              {tr("While private you cannot post new drops, vibes or Waves. Your profile, name and photo stay visible, and new people can ask to follow you.")}
             </p>
           </div>
         </div>

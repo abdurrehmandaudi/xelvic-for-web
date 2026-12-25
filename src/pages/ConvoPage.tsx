@@ -451,7 +451,7 @@ function RequestsPanel() {
           <EmptyState
             icon={<UserPlus className="size-6" />}
             title={tr("Nothing waiting")}
-            body="First lines and Keep requests land here."
+            body="First lines and Follow requests land here."
             className="py-12"
           />
         </div>
@@ -527,7 +527,7 @@ function RequestsPanel() {
       {follow.length ? (
         <>
           <h2 className="px-1 pt-2 text-[11px] font-extrabold uppercase tracking-[1.1px] text-dim">
-            {tr("Keep requests")}
+            {tr("Follow requests")}
           </h2>
           {follow.map((request) => card(request, false))}
         </>
@@ -2088,7 +2088,7 @@ export function ConvoPage({
                   <EmptyState
                     icon={<MessageCircle className="size-6" />}
                     title={tr("No convos yet")}
-                    body="Find someone, Keep them, and start the first convo."
+                    body="Find someone, follow them, and start the first convo."
                     action={
                       <Button onClick={() => navigate("/search")}>
                         {tr("Find people")}

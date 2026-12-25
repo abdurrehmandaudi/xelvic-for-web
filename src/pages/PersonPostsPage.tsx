@@ -423,7 +423,7 @@ export function PersonPostsPage() {
             {gate?.title || t("This account is private")}
           </p>
           <p className="mx-auto mt-1 max-w-[320px] text-[12px] leading-5 text-dim">
-            {gate?.text || t("Keep this account to see what they put up.")}
+            {gate?.text || t("Follow this account to see what they put up.")}
           </p>
         </div>
       );
@@ -665,7 +665,7 @@ export function PersonPostsPage() {
                 {gate?.title || t("This account is private")}
               </p>
               <p className="mx-auto mt-1 max-w-[320px] text-[12px] leading-5 text-dim">
-                {gate?.text || t("Keep this account to see what they put up.")}
+                {gate?.text || t("Follow this account to see what they put up.")}
               </p>
             </div>
           ) : !sounds.length ? (

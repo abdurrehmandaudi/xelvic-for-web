@@ -83,7 +83,7 @@ function StudioList() {
           top=""
           icon={<ChartColumn className="size-[46px]" />}
           title={tr("Nothing of yours yet")}
-          line="Put a Vibe up and its numbers are read here — who watched, who kept you, who skipped, and how long they stayed."
+          line="Put a Vibe up and its numbers are read here — who watched, who followed you, who skipped, and how long they stayed."
         />
       </StudioFrame>
     );
@@ -164,8 +164,8 @@ function ItemRow({ item, most }: { item: VibeStudioItem; most: number }) {
           <p className="mt-0.5 truncate text-[11.5px] text-dim">
             {`${vibeCountText(item.watchers, "watcher", "watchers")} · ${vibeCountText(
               item.kept,
-              "kept you",
-              "kept you",
+              "followed you",
+              "followed you",
             )} · ${vibeLengthText(item.avg_ms)} a look`}
           </p>
         ) : (

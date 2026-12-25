@@ -2210,7 +2210,7 @@ export function PhotoEditor({
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[13px] font-extrabold">
-                  {doc.people.length}{tr("/5 · who you keep or chat with")}
+                  {doc.people.length}{tr("/5 · who you follow or chat with")}
                 </span>
                 <span className="block truncate text-[10px] text-dim">
                   {doc.people.length
@@ -2505,7 +2505,7 @@ export function PhotoEditor({
                 <div>
                   <h2 className="text-[19px] font-black">{tr("Who is in it")}</h2>
                   <p className="-mt-0.5 text-[11px] font-semibold text-dim">
-                    {doc.people.length}{tr("/5 · who you keep or chat with")}
+                    {doc.people.length}{tr("/5 · who you follow or chat with")}
                   </p>
                 </div>
                 <button

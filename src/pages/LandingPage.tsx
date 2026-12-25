@@ -17,7 +17,7 @@ import { usePageMeta } from "@/seo";
  */
 
 const PILLARS = [
-  { icon: Sparkles, title: "Drops", body: "Post a photo, a clip, a sound or a question — and keep the people who matter." },
+  { icon: Sparkles, title: "Drops", body: "Post a photo, a clip, a sound or a question — and follow the people who matter." },
   { icon: Play, title: "Vibes", body: "Short-form video you can watch, make and edit — clips, words, blur and voiceover." },
   { icon: MessageCircle, title: "Convos", body: "Private messages with voice notes, photos, clips and shared playlists inside the chat." },
   { icon: Music2, title: "Audio", body: "Tracks, playlists and a sound post — with a music picker while you create." },

@@ -270,14 +270,14 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
     },
     {
       key: "crew",
-      label: t("Crew"),
+      label: t("Followers"),
       value: me.followers_count,
       onTap: () => setPanel("crew"),
       faded: me.show_crew !== true,
     },
     {
       key: "kept",
-      label: t("Kept"),
+      label: t("Following"),
       value: me.following_count,
       onTap: () => setPanel("kept"),
     },
@@ -461,7 +461,7 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
                 <span className="min-w-0 flex-1">
                   <span className="block text-[14px] font-semibold">{t("Insights")}</span>
                   <span className="mt-0.5 block truncate text-[12px] text-dim">
-                    {t("Views, new crew, interactions and what worked")}
+                    {t("Views, new followers, interactions and what worked")}
                   </span>
                 </span>
                 <ChevronRight className="size-[18px] shrink-0 text-dim" aria-hidden />
@@ -597,7 +597,7 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
         )}
         aria-hidden={!panel}
         aria-label={
-          panel === "crew" ? t("Crew") : panel === "kept" ? t("Kept") : t("Wallet")
+          panel === "crew" ? t("Followers") : panel === "kept" ? t("Following") : t("Wallet")
         }
       >
         <div className="flex h-full w-full shrink-0 flex-col md:w-[350px]">
@@ -606,9 +606,9 @@ export function MyProfile() {  const { user, updateUser } = useAuth();
               <header className="flex shrink-0 items-center gap-3 border-b border-line px-3.5 py-2.5">
                 <h2 className="min-w-0 flex-1 truncate text-[14px] font-extrabold tracking-[-0.02em]">
                   {panel === "crew"
-                    ? t("Crew")
+                    ? t("Followers")
                     : panel === "kept"
-                      ? t("Kept")
+                      ? t("Following")
                       : t("Wallet")}
                 </h2>
                 <button

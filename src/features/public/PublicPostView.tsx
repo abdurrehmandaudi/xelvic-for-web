@@ -323,7 +323,7 @@ export function PublicPostView({
 
       {authed ? (
         <div className="flex flex-wrap items-center justify-center gap-2 border-t border-line px-4 py-3 text-center text-xs text-dim sm:px-5">
-          <span>Open Xelvic to felt, respond and keep.</span>
+          <span>Open Xelvic to felt, respond and follow.</span>
           <Link
             to={openInApp}
             className="font-bold text-accent hover:underline"

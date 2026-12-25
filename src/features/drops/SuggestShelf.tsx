@@ -207,7 +207,7 @@ export function SuggestShelf({
                       )}
                     >
                       {isKept ? <CheckCircle2 className="size-3.5" aria-hidden /> : null}
-                      {isBusy ? "..." : isKept ? "Kept" : isRequested ? "Requested" : "Keep"}
+                      {isBusy ? "..." : isKept ? "Following" : isRequested ? "Requested" : "Follow"}
                     </button>
                   </div>
                 );
@@ -297,7 +297,7 @@ export function SuggestShelf({
                 )}
               >
                 {isKept ? <CheckCircle2 className="size-3" aria-hidden /> : null}
-                {isBusy ? "..." : isKept ? "Kept" : isRequested ? "Requested" : "Keep"}
+                {isBusy ? "..." : isKept ? "Following" : isRequested ? "Requested" : "Follow"}
               </button>
             </div>
           );

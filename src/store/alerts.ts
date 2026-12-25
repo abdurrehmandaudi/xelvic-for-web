@@ -145,7 +145,7 @@ export async function answerAlertKeep(queryClient: QueryClient, alert: Alert, ke
   await socialService.answerRequest(who.id, keep);
   alertAnswered(queryClient, alert.id);
   return {
-    line: keep ? `Keeping ${who.name || who.username}.` : "Not now. They are not told.",
+    line: keep ? `Following ${who.name || who.username}.` : "Not now. They are not told.",
     bad: false,
   };
 }

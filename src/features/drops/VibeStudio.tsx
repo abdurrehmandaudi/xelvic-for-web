@@ -211,14 +211,14 @@ export function StudioSplit({
         <div className="min-w-0">
           <p className="num text-[30px] font-bold leading-none tabular-nums">{count(kept)}</p>
           <p className="mt-2 truncate text-[12px]">
-            <span className="font-semibold text-accent">{tr("With keeps")}</span>
+            <span className="font-semibold text-accent">{tr("Following you")}</span>
           </p>
           <p className="mt-px text-[11px] text-dim">{tr("people who follow you")}</p>
         </div>
         <div className="min-w-0">
           <p className="num text-[30px] font-bold leading-none tabular-nums">{count(unkept)}</p>
           <p className="mt-2 truncate text-[12px]">
-            <span className="font-semibold text-dim">{tr("Without keeps")}</span>
+            <span className="font-semibold text-dim">{tr("Not following you")}</span>
           </p>
           <p className="mt-px text-[11px] text-dim">{tr("everybody else")}</p>
         </div>
@@ -227,7 +227,7 @@ export function StudioSplit({
         className="mt-4 flex h-1.5 overflow-hidden rounded-full"
         style={{ backgroundColor: "color-mix(in srgb, var(--ink) 10%, transparent)" }}
         role="img"
-        aria-label={`${count(kept)} with keeps, ${count(unkept)} without`}
+        aria-label={`${count(kept)} following you, ${count(unkept)} not following`}
       >
         <span className="h-full bg-accent" style={{ width: `${share}%` }} />
       </div>
@@ -318,7 +318,7 @@ export function VibeStudioRead({
           figures={[
             { label: "Impressions", value: count(item.impressions), note: "times drawn" },
             { label: "Reached", value: count(item.reached), note: "people" },
-            { label: "By keepers", value: count(item.kept_impressions), note: "drawn for people who keep you" },
+            { label: "By followers", value: count(item.kept_impressions), note: "drawn for people who follow you" },
             { label: "By others", value: count(item.unkept_impressions), note: "drawn for everybody else" },
           ]}
         />
@@ -328,11 +328,11 @@ export function VibeStudioRead({
         <SectionTitle first={columns}>{tr("Rates")}</SectionTitle>
         <StudioFigures
           figures={[
-            rate("Kept you", item.rates.keep, "of the people who watched"),
+            rate("Followed you", item.rates.keep, "of the people who watched"),
             rate("Skip", item.rates.skip, "of the plays"),
             rate("Completion", item.rates.completion, "of the looks"),
             rate("Replay", item.rates.replay, "of the looks"),
-            rate("Kept per impression", item.rates.impression_keep, "of the times it was drawn"),
+            rate("Followed per impression", item.rates.impression_keep, "of the times it was drawn"),
           ]}
         />
 

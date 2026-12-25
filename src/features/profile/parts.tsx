@@ -964,8 +964,8 @@ export function MutualsModal({
             </p>
             <p className="mt-1 text-[12px] text-dim">
               {personName
-                ? t(`Nobody you and ${personName} both keep yet.`)
-                : t("Nobody you both keep yet.")}
+                ? t(`Nobody you and ${personName} both follow yet.`)
+                : t("Nobody you both follow yet.")}
             </p>
           </div>
         ) : (

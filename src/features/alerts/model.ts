@@ -49,8 +49,8 @@ export function alertLine(alert: Alert) {
   if (kind === "quote") return about === "vibe" ? "quoted your vibe" : "quoted your drop";
   if (kind === "face") return about === "memory" ? "answered your Memory" : "answered your moment";
   if (kind === "mention") return about === "moment" ? "named you in a moment" : "named you in a respond";
-  if (kind === "keep") return "started keeping you";
-  if (kind === "keep_request") return "asked to keep you";
+  if (kind === "keep") return "started following you";
+  if (kind === "keep_request") return "asked to follow you";
   if (kind === "group_add_request") {
     const title = (alert.group?.title ?? "").trim();
     return `wants to add you to ${title || "a group"}`;
@@ -119,7 +119,7 @@ export function alertSummary(alert: Alert) {
 
 export function alertMarkLabel(alert: Alert) {
   if (alert.kind === "note") return "Open the note";
-  if (alert.kind === "keep") return "Keep back";
+  if (alert.kind === "keep") return "Follow back";
   if (alert.kind === "studio" || alert.kind === "gift") return "Open it";
   if (alert.kind === "friend_moment" || alert.kind === "moment") return "Open the moment";
   if (alert.kind === "live") return "Open the live";

@@ -97,7 +97,7 @@ export function KeptView({ ownerId, onBack }: { ownerId: string; onBack: () => v
 
   return (
     <SettingsShell
-      title={t("Kept")}
+      title={t("Following")}
       onBack={onBack}
       wide
       navAlign="end"
@@ -130,8 +130,8 @@ export function KeptView({ ownerId, onBack }: { ownerId: string; onBack: () => v
           <Blank
             top=""
             icon={<MdOutlineBookmarkBorder className="size-[46px]" aria-hidden />}
-            title={t("Nobody kept yet")}
-            line={t("Keep someone and they turn up here.")}
+            title={t("Not following anyone yet")}
+            line={t("Follow someone and they turn up here.")}
           />
         </div>
       ) : matching.length === 0 ? (

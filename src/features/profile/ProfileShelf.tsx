@@ -623,7 +623,7 @@ export function ProfileShelf({
           <div className={cn("py-12 text-center", showcase ? "px-1" : "px-[18px]")}>
             <p className="text-[14px] font-semibold">{gate?.title || t("This account is private")}</p>
             <p className="mx-auto mt-1 max-w-[320px] text-[12px] leading-5 text-dim">
-              {gate?.text || t("Keep this account to see what they put up.")}
+              {gate?.text || t("Follow this account to see what they put up.")}
             </p>
           </div>
         );
@@ -637,7 +637,7 @@ export function ProfileShelf({
               <p className="mx-auto mt-1 max-w-[320px] text-[12px] leading-5 text-dim">
                 {error.status === 404
                   ? t("That account is not here.")
-                  : error.message || t("Keep this account to see what they put up.")}
+                  : error.message || t("Follow this account to see what they put up.")}
               </p>
             </div>
           );
@@ -673,7 +673,7 @@ export function ProfileShelf({
         <div className={cn("py-12 text-center", showcase ? "px-1" : "px-[18px]")}>
           <p className="text-[14px] font-semibold">{gate?.title || t("This account is private")}</p>
           <p className="mx-auto mt-1 max-w-[320px] text-[12px] leading-5 text-dim">
-            {gate?.text || t("Keep this account to see what they put up.")}
+            {gate?.text || t("Follow this account to see what they put up.")}
           </p>
         </div>
       );

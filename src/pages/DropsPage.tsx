@@ -319,7 +319,7 @@ function Aside({ people }: { people: Around[] }) {
                 id="drops-aside-keep"
                 className="text-[14px] font-semibold tracking-[-0.01em]"
               >
-                {tr("People to keep")}
+                {tr("People to follow")}
               </h2>
               <button
                 type="button"
@@ -367,10 +367,10 @@ function Aside({ people }: { people: Around[] }) {
                       {isBusy
                         ? "..."
                         : isKept
-                          ? "Kept"
+                          ? "Following"
                           : isRequested
                             ? "Asked"
-                            : "Keep"}
+                            : "Follow"}
                     </button>
                   </li>
                 );

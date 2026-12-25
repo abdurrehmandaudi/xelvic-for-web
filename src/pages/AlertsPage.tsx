@@ -356,15 +356,15 @@ export function AlertsPage() {
       }>(who.id);
       if (answer.relation?.following === true) {
         alertKeptBack(queryClient, alert.id);
-        say(`Keeping ${who.name || who.username}.`);
+        say(`Following ${who.name || who.username}.`);
       } else {
-        say(`Asked to keep ${who.name || who.username}.`, "info");
+        say(`Asked to follow ${who.name || who.username}.`, "info");
       }
       void queryClient.invalidateQueries({
         queryKey: ["profile", who.username],
       });
     } catch (error) {
-      say("Could not keep them", "error", errorMessage(error));
+      say("Could not follow them", "error", errorMessage(error));
     } finally {
       setBusy(null);
     }
@@ -1050,7 +1050,7 @@ function AlertBubble({
               )}
             >
               {busy ? <Spinner className="size-3" /> : null}
-              {alert.kind === "group_add_request" ? "Approve" : "Keep them"}
+              {alert.kind === "group_add_request" ? "Approve" : "Accept"}
             </button>
             <button
               type="button"

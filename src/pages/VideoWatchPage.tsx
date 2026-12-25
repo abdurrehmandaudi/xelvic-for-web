@@ -443,7 +443,7 @@ export function VideoWatchPage() {
                       <span className="block truncate text-[12.5px] text-dim">
                         {[
                           drop.mine ? "You" : null,
-                          typeof crew === "number" ? `${count(crew)} crew` : null,
+                          typeof crew === "number" ? `${count(crew)} followers` : null,
                         ]
                           .filter(Boolean)
                           .join(" · ")}
