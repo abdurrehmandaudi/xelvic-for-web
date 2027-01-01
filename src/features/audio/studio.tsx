@@ -1,4 +1,3 @@
-import { API_BASE } from "@/config/env";
 import { AuthedImage } from "@/components/media/Media";
 import { CoverArt, seedOf } from "@/features/audio/parts";
 import { count, duration } from "@/utils/format";
@@ -112,7 +111,15 @@ export function StudioCover({
   size,
   radius,
 }: {
-  item: { id: string; kind: string; seed?: number | null };
+  item: {
+    id: string;
+    kind: string;
+    seed?: number | null;
+    cover?: {
+      content_url?: string | null;
+      thumbnail_url?: string | null;
+    } | null;
+  };
   size: number;
   radius?: number;
 }) {
@@ -120,19 +127,22 @@ export function StudioCover({
   if (item.kind !== "sound") {
     return <CoverArt seed={seed} size={size} radius={radius} />;
   }
+  const src = item.cover?.thumbnail_url || item.cover?.content_url || null;
   return (
     <span
       className="relative block shrink-0 overflow-hidden"
       style={{ width: size, height: size, borderRadius: radius ?? size * 0.3 }}
     >
       <CoverArt seed={seed} size={size} radius={radius} />
-      <AuthedImage
-        src={`${API_BASE}/drops/drops/${encodeURIComponent(item.id)}/cover-thumbnail/`}
-        alt=""
-        quiet
-        className="absolute inset-0 size-full"
-        imgClassName="size-full"
-      />
+      {src ? (
+        <AuthedImage
+          src={src}
+          alt=""
+          quiet
+          className="absolute inset-0 size-full"
+          imgClassName="size-full"
+        />
+      ) : null}
     </span>
   );
 }

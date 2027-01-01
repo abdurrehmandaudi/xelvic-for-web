@@ -72,6 +72,11 @@ export interface StudioItem {
   score?: number | null;
   outcome?: string;
   why?: string;
+  /** A sound's still, signed by the server so the element loads it directly. */
+  cover?: {
+    content_url?: string | null;
+    thumbnail_url?: string | null;
+  } | null;
 }
 
 /**
